@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Vanta.Explorer</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>True</UseWindowsForms>
+    <TargetFramework>net10.0-windows7.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup />
+  <ItemGroup>
+    <ProjectReference Include="..\Vanta.Forms\Vanta.Forms.csproj" />
+    <ProjectReference Include="..\Vanta.Games.GTA6\Vanta.Games.GTA6.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Target Name="CopyGamePlugins" AfterTargets="Build">
+    <!-- Ask the referenced project for its effective output, including an
+         inherited /p:OutputPath (dotnet build -o). Never copy a stale bin DLL. -->
+    <MSBuild Projects="..\Vanta.Games.GTA6\Vanta.Games.GTA6.csproj" Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework)">
+      <Output TaskParameter="TargetOutputs" ItemName="GamePluginAssembly" />
+    </MSBuild>
+    <Error Condition="'@(GamePluginAssembly)' == ''" Text="GTA6 plugin output path was not resolved." />
+    <ItemGroup>
+      <GamePluginDlls Include="@(GamePluginAssembly)" />
+      <GamePluginDlls Include="..\Vanta.Games.GTA6\Vanta.Games.GTA6.strings.txt" Condition="Exists('..\Vanta.Games.GTA6\Vanta.Games.GTA6.strings.txt')" />
+      <GamePluginDlls Remove="@(GamePluginDlls)" Condition="'%(GamePluginDlls.FullPath)' == '$([System.IO.Path]::GetFullPath($(TargetDir)%(GamePluginDlls.Filename)%(GamePluginDlls.Extension)))'" />
+    </ItemGroup>
+    <Copy SourceFiles="@(GamePluginDlls)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

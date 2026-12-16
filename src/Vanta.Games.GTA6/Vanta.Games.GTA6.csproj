@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Vanta.Games.GTA6</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <TargetFramework>net10.0-windows7.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Vanta.Core.Engine.Console" Alias="Console" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Vanta.Core\Vanta.Core.csproj" />
+    <EmbeddedResource Include="Resources\bcpack-tables.bin" />
+  </ItemGroup>
+</Project>

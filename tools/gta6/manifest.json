@@ -1,0 +1,39 @@
+{
+  "build": "GTA6.Xbox.v1.0.2.1",
+  "default_game_folder": "",
+  "assets": {
+    "food_trailer_02a": { "rpf": "levels.rpf", "offset": "0x220E64010", "kind": "world" },
+    "food_trailer_senorita": { "rpf": "levels.rpf", "offset": "0x220B7C010", "kind": "world" },
+    "bank_structure": { "rpf": "levels.rpf", "offset": "0x220BAF640", "kind": "world" },
+    "gator_smlshack_03": { "rpf": "levels.rpf", "offset": "0x5DA0C1600", "kind": "world" },
+    "wtrplnt_drum": { "rpf": "levels.rpf", "offset": "0x2A8E15D10", "kind": "world" },
+
+    "ped_head": { "rpf": "packs.rpf", "offset": "0x0A54EC010", "kind": "ped", "group": "ped_male" },
+    "ped_eyes": { "rpf": "packs.rpf", "offset": "0x0A54E1010", "kind": "ped", "group": "ped_male" },
+    "ped_tshirt": { "rpf": "packs.rpf", "offset": "0x0C89D2010", "kind": "ped", "group": "ped_male" },
+    "ped_pants": { "rpf": "packs.rpf", "offset": "0x0C7D48010", "kind": "ped", "group": "ped_male" },
+    "ped_boots": { "rpf": "packs.rpf", "offset": "0x0C7297010", "kind": "ped", "group": "ped_male" },
+    "ped_hands": { "rpf": "packs.rpf", "offset": "0x0814FD010", "kind": "ped", "group": "ped_male" },
+
+    "npc_hoodie": { "rpf": "packs.rpf", "offset": "0x07C04A010", "kind": "ped", "group": "npc_swat" },
+    "npc_swat": { "rpf": "packs.rpf", "offset": "0x047879010", "kind": "ped", "group": "npc_swat" },
+
+    "demon_head": { "rpf": "packs.rpf", "offset": "0x0C9529010", "kind": "ped", "group": "sc_boss_demon" },
+    "demon_head_eyes": { "rpf": "packs.rpf", "offset": "0x0C951D010", "kind": "ped", "group": "sc_boss_demon" },
+    "demon_sceyes": { "rpf": "packs.rpf", "offset": "0x0C9577010", "kind": "ped", "group": "sc_boss_demon" },
+    "demon_scmouth": { "rpf": "packs.rpf", "offset": "0x0C9588010", "kind": "ped", "group": "sc_boss_demon" },
+    "demon_upper": { "rpf": "packs.rpf", "offset": "0x0C9465010", "kind": "ped", "group": "sc_boss_demon" },
+    "demon_lower": { "rpf": "packs.rpf", "offset": "0x0C9425010", "kind": "ped", "group": "sc_boss_demon" },
+    "demon_horns": { "rpf": "packs.rpf", "offset": "0x0C9B17010", "kind": "ped", "group": "sc_boss_demon" },
+    "demon_upper_accs": { "rpf": "packs.rpf", "offset": "0x0C9E97010", "kind": "ped", "group": "sc_boss_demon" },
+    "demon_lower_accs": { "rpf": "packs.rpf", "offset": "0x0C9B85010", "kind": "ped", "group": "sc_boss_demon" },
+
+    "alien_head": { "rpf": "packs.rpf", "offset": "0x0C9356010", "kind": "ped", "group": "sc_alien" },
+    "alien_eyes": { "rpf": "packs.rpf", "offset": "0x0C934A010", "kind": "ped", "group": "sc_alien" },
+    "alien_upper": { "rpf": "packs.rpf", "offset": "0x0C92D1010", "kind": "ped", "group": "sc_alien" },
+    "alien_lower": { "rpf": "packs.rpf", "offset": "0x0C929B010", "kind": "ped", "group": "sc_alien" },
+
+    "owl_skel": { "rpf": "packs.rpf", "offset": "0x0456E9010", "kind": "auto", "group": "crb_owl" },
+    "owl_body": { "rpf": "packs.rpf", "offset": "0x0518C0010", "kind": "ped", "group": "crb_owl" }
+  }
+}

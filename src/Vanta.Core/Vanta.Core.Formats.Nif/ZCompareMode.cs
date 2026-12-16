@@ -1,0 +1,13 @@
+namespace Vanta.Core.Formats.Nif;
+
+public enum ZCompareMode : uint
+{
+	ZCOMP_ALWAYS,
+	ZCOMP_LESS,
+	ZCOMP_EQUAL,
+	ZCOMP_LESS_EQUAL,
+	ZCOMP_GREATER,
+	ZCOMP_NOT_EQUAL,
+	ZCOMP_GREATER_EQUAL,
+	ZCOMP_NEVER
+}

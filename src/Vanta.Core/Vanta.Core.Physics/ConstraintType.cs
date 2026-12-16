@@ -1,0 +1,38 @@
+namespace Vanta.Core.Physics;
+
+public enum ConstraintType
+{
+	None,
+	AngularAxisGearMotor,
+	AngularAxisMotor,
+	AngularHinge,
+	AngularMotor,
+	AngularServo,
+	AngularSwivelHinge,
+	Area,
+	BallSocket,
+	BallSocketMotor,
+	BallSocketServo,
+	CenterDistance,
+	CenterDistanceLimit,
+	DistanceLimit,
+	DistanceServo,
+	Hinge,
+	LinearAxisBalance,
+	LinearAxisLookAt,
+	LinearAxisLimit,
+	LinearAxisMotor,
+	LinearAxisServo,
+	OneBodyAngularMotor,
+	OneBodyAngularServo,
+	OneBodyLinearMotor,
+	OneBodyLinearServo,
+	PointOnLineServo,
+	SwingLimit,
+	SwivelHinge,
+	TwistLimit,
+	TwistMotor,
+	TwistServo,
+	Volume,
+	Weld
+}

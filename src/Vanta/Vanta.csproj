@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Vanta</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>True</UseWindowsForms>
+    <TargetFramework>net10.0-windows7.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup />
+  <ItemGroup>
+    <ProjectReference Include="..\Vanta.Forms\Vanta.Forms.csproj" />
+    <ProjectReference Include="..\Vanta.Core\Vanta.Core.csproj" />
+    <GamePluginProject Include="..\Vanta.Games.GTA6\Vanta.Games.GTA6.csproj" />
+    <ProjectReference Include="@(GamePluginProject)" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Target Name="CopyGamePlugins" AfterTargets="Build">
+    <MSBuild Projects="@(GamePluginProject)" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="GamePluginDlls" />
+    </MSBuild>
+    <ItemGroup>
+      <GamePluginDlls Include="..\Vanta.Games.GTA6\Vanta.Games.GTA6.strings.txt" Condition="Exists('..\Vanta.Games.GTA6\Vanta.Games.GTA6.strings.txt')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(GamePluginDlls)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

@@ -1,0 +1,38 @@
+# Build output and local tooling
+/export/
+tools/SixNG/
+*.blend
+*.blend1
+bin/
+obj/
+*.log
+__pycache__/
+*.pyc
+.vs/
+TestResults/
+
+# AI assistant files: instructions, handoffs and settings stay local
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+CODEX.md
+HANDOFF*.md
+.claude/
+.codex/
+.gemini/
+.cursor/
+.kiro/
+src/Vanta.Games.GTA6/Integration/README.md
+src/Vanta.Games.GTA6/Integration/*/HOOKS.md
+
+# Data generated from the game files: never distributed (see NOTICE.md)
+src/Vanta.Games.GTA6.Integration.Tests/*/Data/
+src/Vanta.Games.GTA6.Integration.Tests/TestEnv.local.json
+src/Vanta.Games.GTA6/Vanta.Games.GTA6.strings.txt
+
+# Local-only projects
+discord-bot/
+
+# Internal notes and images, kept local
+docs/
+Infográfico.png

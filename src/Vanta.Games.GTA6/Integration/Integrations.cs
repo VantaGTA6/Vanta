@@ -1,0 +1,47 @@
+using System.IO;
+using Vanta.Games.GTA6.Integration.Ai;
+using Vanta.Games.GTA6.Integration.Anim;
+using Vanta.Games.GTA6.Integration.Map;
+using Vanta.Games.GTA6.Integration.Materials;
+using Vanta.Games.GTA6.Integration.Names;
+using Vanta.Games.GTA6.Integration.Ped;
+using Vanta.Games.GTA6.Integration.Physics;
+using Vanta.Games.GTA6.Integration.Text;
+using Vanta.Games.GTA6.Integration.Timecycle;
+using Vanta.Games.GTA6.Integration.Water;
+using Vanta.Games.GTA6.Integration.Toc;
+using Vanta.Games.GTA6.RPF9;
+
+namespace Vanta.Games.GTA6.Integration;
+
+/// <summary>
+/// Ponto unico de registro das features SixNG. Ordem fixa por dependencia: Names, Toc, Materials (usa Names), Anim, Map, Ped.
+/// <paramref name="dumpsDir"/> vem da Setting GTA6.SixngDumps (ver <see cref="GTA6Game.DumpsFolder"/>); pasta ausente nao lanca:
+/// cada feature fica sem dados (Dictionary/Db/Dump = null) e o Vanta segue com o comportamento anterior.
+/// </summary>
+public static class Integrations
+{
+    public static JsonTocProvider Toc { get; private set; }
+
+    public static void RegisterAll(Rpf9FileManager manager, string dumpsDir, string gameDir, bool populateTree = false)
+    {
+        if (string.IsNullOrEmpty(dumpsDir) || !Directory.Exists(dumpsDir)) dumpsDir = null;
+        new NamesIntegration { DumpsDir = dumpsDir }.Register(manager);
+        // PopulateTree=false: o carving atual continua montando a arvore (nada muda); true troca por entradas do TOC.
+        Toc = dumpsDir == null ? null : new JsonTocProvider(dumpsDir) { PopulateTree = populateTree };
+        Rpf9File.TocProvider = Toc;
+        // Arvore do Explorer pelo indice do SixNG (nomes recuperados, todas as entradas); sem indice, segue o TOC/carving.
+        // VANTA_GTA6_INDEX_TREE=0 desliga (os testes de TOC/carving usam isso).
+        if (System.Environment.GetEnvironmentVariable("VANTA_GTA6_INDEX_TREE") != "0" && SixngIndexTree.FindIndexDir(dumpsDir) is { } indexDir)
+            Rpf9File.TocProvider = new SixngIndexTree(indexDir, Toc);
+        new MaterialsIntegration { DumpsDir = dumpsDir }.Register(manager);
+        new AnimIntegration().Register(manager);
+        new MapIntegration { DumpsDir = dumpsDir }.Register(manager);
+        new PedIntegration { DumpsDir = dumpsDir, GameDir = gameDir }.Register(manager);
+        new TextIntegration { DumpsDir = dumpsDir, GameDir = gameDir }.Register(manager);
+        new TimecycleIntegration { DumpsDir = dumpsDir, GameDir = gameDir }.Register(manager);
+        new PhysicsIntegration().Register(manager);
+        new AiIntegration { GameDir = gameDir }.Register(manager);
+        new WaterIntegration { DumpsDir = dumpsDir, GameDir = gameDir }.Register(manager);
+    }
+}

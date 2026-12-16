@@ -1,0 +1,50 @@
+using System.ComponentModel;
+using System.Drawing;
+using System.Windows.Forms;
+using Vanta.Core.Engine;
+using Vanta.Forms;
+
+namespace Vanta;
+
+public partial class MainForm : SceneForm
+{
+	private Console EngineConsole = new Console();
+
+	private IContainer components;
+
+	public MainForm()
+	{
+		InitializeComponent();
+		InitializeMapProjectMenu();
+		EngineConsole.OnMessage += Console_OnMessage;
+	}
+
+	private void Console_OnMessage(object sender, ConsoleMessage e)
+	{
+		UpdateStatus(e.Message);
+	}
+
+	protected override void Dispose(bool disposing)
+	{
+		if (disposing && components != null)
+		{
+			components.Dispose();
+		}
+		base.Dispose(disposing);
+	}
+
+	private void InitializeComponent()
+	{
+		System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Vanta.MainForm));
+		base.SuspendLayout();
+		base.AutoScaleDimensions = new System.Drawing.SizeF(7f, 15f);
+		base.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+		this.BackColor = System.Drawing.SystemColors.AppWorkspace;
+		base.ClientSize = new System.Drawing.Size(1008, 729);
+		base.Icon = (System.Drawing.Icon)resources.GetObject("$this.Icon");
+		base.Name = "MainForm";
+		this.Text = "Vanta";
+		base.ResumeLayout(false);
+		base.PerformLayout();
+	}
+}
