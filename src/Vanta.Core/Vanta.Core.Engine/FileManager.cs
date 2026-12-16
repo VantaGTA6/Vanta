@@ -141,7 +141,13 @@ public abstract class FileManager
 
 	public string[] InitArchives()
 	{
-		string[] files = Directory.GetFiles(Folder, "*", SearchOption.AllDirectories);
+		string[] files = (string.IsNullOrWhiteSpace(Folder) || !Directory.Exists(Folder))
+			? System.Array.Empty<string>()
+			: Directory.GetFiles(Folder, "*", SearchOption.AllDirectories);
+		if (files.Length == 0 && Game != null && Game.RequiresGameFolder)
+		{
+			Console.Write("FileManager", "Game folder not set or not found for " + Game.Name + ": \"" + Folder + "\". No archives loaded.");
+		}
 		InitArchives(files);
 		InitArchivesComplete();
 		return files;

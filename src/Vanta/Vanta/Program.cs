@@ -30,6 +30,8 @@ internal static class Program
 		Application.SetCompatibleTextRenderingDefault(defaultValue: false);
 		if (Array.IndexOf(args, "--diagnostics") >= 0)
 			VantaDiagnostics.Start(EncodePng);
+		else
+			Vanta.Forms.GameFolderPrompt.EnsureGameFolders();
 		Application.Run(new MainForm());
 	}
 

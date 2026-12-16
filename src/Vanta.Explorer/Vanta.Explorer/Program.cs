@@ -21,6 +21,10 @@ internal static class Program
 			VantaDiagnostics.MaterialBenchmarkMode = Array.IndexOf(args, "--material-benchmark") >= 0;
 			VantaDiagnostics.Start(EncodePng);
 		}
+		else
+		{
+			Vanta.Forms.GameFolderPrompt.EnsureGameFolders();
+		}
 		Application.Run(new ExploreForm());
 	}
 

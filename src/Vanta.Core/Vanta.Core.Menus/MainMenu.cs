@@ -243,6 +243,12 @@ public class MainMenu : UIControl
 				game = game2;
 			}
 		}
+		if (game != null && game.RequiresGameFolder && !game.GameFolderOk)
+		{
+			Vanta.Core.Engine.Console.Write("MainMenu", "Not starting " + game.Name + ": the game folder is not set or not found.");
+			game = null;
+			text = string.Empty;
+		}
 		StartGame(game, galaxia);
 		if (game == null && string.IsNullOrEmpty(text))
 		{

@@ -261,6 +261,11 @@ public class PieceDef : MetaNode
 				};
 			}
 			string text = Text;
+			if (string.IsNullOrEmpty(text) && !string.IsNullOrEmpty(TextDef))
+			{
+				// TextDef texts (the test car's "PatronNumberplate") came from the removed patrons list.
+				text = "VANTA";
+			}
 			if (string.IsNullOrEmpty(text))
 			{
 				return null;
@@ -278,7 +283,8 @@ public class PieceDef : MetaNode
 
 		public Piece Instantiate(in ContentInstParams instParams)
 		{
-			return new Piece(InstantiateMesh(in instParams));
+			Mesh mesh = InstantiateMesh(in instParams);
+			return (mesh != null) ? new Piece(mesh) : null;
 		}
 
 		public Matrix3x4? GetShapeTransform()
