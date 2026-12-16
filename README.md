@@ -6,6 +6,8 @@ previews models, textures, materials, animations and physics, edits map placemen
 > Vanta ships no game files. You need your own copy of the game. Never share game files, dumps or data
 > generated from them in issues, pull requests or releases.
 
+**Community:** join the Vanta Discord at https://discord.gg/kn4qXazS9N
+
 ## What is in this repository
 
 | Path | What it is |
@@ -106,6 +108,8 @@ endorsed by Rockstar Games or Take-Two Interactive.
 ---
 
 ## Português (resumo)
+
+Discord da comunidade: https://discord.gg/kn4qXazS9N
 
 Vanta é um toolkit de modding de código aberto para GTA VI: lê os arquivos do jogo (versão Xbox v1.0.2.1), mostra
 modelos, texturas, materiais, animações e física, edita o mapa e exporta para o Blender.
