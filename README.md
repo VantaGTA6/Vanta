@@ -15,6 +15,22 @@ previews models, textures, materials, animations and physics, edits map placemen
 > Vanta ships no game files. You need your own copy of the game. Never share game files, dumps or data
 > generated from them in issues, pull requests or releases.
 
+## Screenshots
+
+Actual application captures from the Vanta community showcase.
+
+### Vanta Explorer
+
+![Vanta Explorer archive browser and 3D inspection](branding/screenshots/explorer-archive-browser.png)
+
+![Vanta Explorer experimental material preview](branding/screenshots/explorer-material-preview.png)
+
+### Vanta World Editor
+
+![Vanta World Editor 3D scene and map editing interface](branding/screenshots/world-editor.png)
+
+## Getting started
+
 | Start here | Source | Workflow |
 | --- | --- | --- |
 | Inspect a model | [Explorer](src/Vanta.Explorer) | Browse archives and preview assets before exporting a GLB. |
