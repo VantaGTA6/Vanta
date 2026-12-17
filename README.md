@@ -1,4 +1,13 @@
-# Vanta - Modding Toolkit for GTA VI
+<p align="center"><img src="branding/vanta_icon_512.png" width="88" alt="Vanta"></p>
+
+# Vanta · Modding Toolkit for GTA VI
+
+[**Join Vanta on Discord**](https://discord.gg/kn4qXazS9N) · [Build on Windows](#build-and-run) · [Contribute](#contributing) · [Report an issue](https://github.com/VantaGTA6/Vanta/issues)
+
+<p align="center">
+  <a href="src/Vanta.Explorer"><img width="49%" alt="Explorer workflow from archives to GLB" src="branding/explorer.svg"></a>
+  <a href="src/Vanta"><img width="49%" alt="World Editor placement workflow" src="branding/world-editor.svg"></a>
+</p>
 
 Vanta is an open-source modding toolkit for GTA VI. It reads the game's archives (Xbox build v1.0.2.1),
 previews models, textures, materials, animations and physics, edits map placements, and exports to Blender.
@@ -6,7 +15,13 @@ previews models, textures, materials, animations and physics, edits map placemen
 > Vanta ships no game files. You need your own copy of the game. Never share game files, dumps or data
 > generated from them in issues, pull requests or releases.
 
-**Community:** join the Vanta Discord at https://discord.gg/kn4qXazS9N
+| Start here | Source | Workflow |
+| --- | --- | --- |
+| Inspect a model | [Explorer](src/Vanta.Explorer) | Browse archives and preview assets before exporting a GLB. |
+| Edit a scene | [World Editor](src/Vanta) | [Place and transform objects](#map-editor) in a local map project. |
+| Work in Blender | [Blender add-on](tools/vanta_gta6_blender) | [Import an export](#blender-add-on) into Blender. |
+
+**More from Vanta** · [Natives](https://github.com/VantaGTA6/natives) · [Database](https://github.com/VantaGTA6/database) · [Zombies](https://github.com/VantaGTA6/zombies)
 
 ## What is in this repository
 
@@ -33,7 +48,7 @@ previews models, textures, materials, animations and physics, edits map placemen
 ## Build and run
 
 ```powershell
-git clone <this-repository-url> Vanta
+git clone https://github.com/VantaGTA6/Vanta.git
 cd Vanta
 dotnet build src\Vanta\Vanta.csproj
 dotnet build src\Vanta.Explorer\Vanta.Explorer.csproj

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="370" viewBox="0 0 700 370" role="img" aria-label="Explorer">
+<title>Explorer</title>
+<defs>
+  <radialGradient id="bg"><stop stop-color="#232348"/><stop offset="1" stop-color="#0d1023"/></radialGradient>
+  <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" stroke="#989bfa" opacity=".13" fill="none"/></pattern>
+</defs>
+<rect width="700" height="370" rx="20" fill="url(#bg)"/>
+<rect width="700" height="370" rx="20" fill="url(#grid)"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="36" y="45" font-size="16" font-weight="bold" fill="#76ebff" letter-spacing="3">01   /   ASSETS</text>
+<text x="34" y="94" font-weight="700" font-size="42" fill="#f8f8ff">Explorer</text>
+<g stroke="#76ebff" stroke-width="2" stroke-linejoin="round"><path d="M119 228l125 -47 145 39 -125 48Z" fill="#364a91" fill-opacity=".85"/><path d="M119 228l145 40 -20 -87 145 39 -270 8" fill="none" opacity=".48"/><path d="M119 184l125 -47 145 39 -125 48Z" fill="#364a91" fill-opacity=".85"/><path d="M119 184l145 40 -20 -87 145 39 -270 8" fill="none" opacity=".48"/><path d="M119 140l125 -47 145 39 -125 48Z" fill="#364a91" fill-opacity=".85"/><path d="M119 140l145 40 -20 -87 145 39 -270 8" fill="none" opacity=".48"/></g><g font-size="19" fill="#dfe2ff"><path d="M400 148h52" stroke="#7b82c9"/><circle cx="452" cy="148" r="4" fill="#76ebff"/><text x="470" y="154">Geometry</text><path d="M400 196h52" stroke="#7b82c9"/><circle cx="452" cy="196" r="4" fill="#76ebff"/><text x="470" y="202">Materials</text><path d="M400 244h52" stroke="#7b82c9"/><circle cx="452" cy="244" r="4" fill="#76ebff"/><text x="470" y="250">Rig / animation</text></g>
+<path d="M36 307H664" stroke="#484565"/>
+<text x="36" y="345" fill="#76ebff" font-size="21" font-weight="600">Browse archives   →   Preview   →   Export GLB</text>
+</g>
+</svg>

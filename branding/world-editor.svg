@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="370" viewBox="0 0 700 370" role="img" aria-label="World Editor">
+<title>World Editor</title>
+<defs>
+  <radialGradient id="bg"><stop stop-color="#232348"/><stop offset="1" stop-color="#0d1023"/></radialGradient>
+  <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" stroke="#989bfa" opacity=".13" fill="none"/></pattern>
+</defs>
+<rect width="700" height="370" rx="20" fill="url(#bg)"/>
+<rect width="700" height="370" rx="20" fill="url(#grid)"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="36" y="45" font-size="16" font-weight="bold" fill="#ff8bca" letter-spacing="3">02   /   SCENES</text>
+<text x="34" y="94" font-weight="700" font-size="42" fill="#f8f8ff">World Editor</text>
+<g transform="translate(350 200) scale(1 .55) rotate(-26)" stroke="#a88aff" stroke-width="2"><rect x="-230" y="-115" width="125" height="88" fill="#343168" rx="6"/><rect x="-78" y="-115" width="77" height="88" fill="#343168" rx="6"/><rect x="25" y="-115" width="164" height="88" fill="#343168" rx="6"/><rect x="-230" y="0" width="94" height="88" fill="#343168" rx="6"/><rect x="-110" y="0" width="150" height="88" fill="#343168" rx="6"/><rect x="67" y="0" width="122" height="88" fill="#343168" rx="6"/></g><g stroke-width="3" stroke="#ff7bbb" fill="#ff8bca"><path d="M197 240L327 192 492 223 559 152" fill="none" stroke-dasharray="8 6"/><circle cx="197" cy="240" r="7"/><circle cx="197" cy="240" r="16" fill="none" opacity=".5"/><circle cx="327" cy="192" r="7"/><circle cx="327" cy="192" r="16" fill="none" opacity=".5"/><circle cx="492" cy="223" r="7"/><circle cx="492" cy="223" r="16" fill="none" opacity=".5"/><circle cx="559" cy="152" r="7"/><circle cx="559" cy="152" r="16" fill="none" opacity=".5"/></g><path d="M327 192V117m-6 9 6-9 6 9" stroke="#70eaff" stroke-width="3" fill="none"/>
+<path d="M36 307H664" stroke="#484565"/>
+<text x="36" y="345" fill="#ff8bca" font-size="21" font-weight="600">Place   →   Transform   →   Save a map project</text>
+</g>
+</svg>
