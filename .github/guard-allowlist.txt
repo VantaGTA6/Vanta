@@ -1,0 +1,5 @@
+# Reviewed exceptions for tools/guard_repo.ps1.
+# One per line: <rule> <path-glob>   (rule = game-data, artefact, local-file, large-file, executable,
+# machine-path, secret, key-material, or * for any). Globs use PowerShell -like syntax against the
+# repository-relative path; content findings also carry ":<line>", so end such globs with "*".
+# Add a line only after checking the file by hand, and say why in a comment above it.
