@@ -44,7 +44,11 @@ public abstract class RenderableCacheLookup
 	/// is kept far away, it never leaves holes next to the camera.</summary>
 	public static float AlwaysLoadDistance = 150f;
 
-	/// <summary>Loads allowed above the limit because the item was near the camera.</summary>
+	/// <summary>The limit is the eviction target; loads are refused only above this multiple of it (unless
+	/// near the camera). A hard cap at the limit itself starves far LODs, so the skyline disappears.</summary>
+	public static double HardLimitFactor = 1.5;
+
+	/// <summary>Loads allowed above the limit (near the camera, or still under the hard limit).</summary>
 	public int OverBudgetLoads;
 
 	public abstract int CurrentLoadedCount { get; }
@@ -152,8 +156,9 @@ public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVa
 				continue;
 			}
 			LoadedCount++;
-			bool fits = CacheLimit - Interlocked.Read(in CacheUse) >= result.DataSize;
-			if (!fits && result.LoadPriority < AlwaysLoadDistance)
+			long useAfter = Interlocked.Read(in CacheUse) + result.DataSize;
+			bool fits = useAfter <= CacheLimit;
+			if (!fits && (result.LoadPriority < AlwaysLoadDistance || useAfter <= CacheLimit * HardLimitFactor))
 			{
 				fits = true;
 				OverBudgetLoads++;
