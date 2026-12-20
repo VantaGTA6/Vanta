@@ -358,6 +358,9 @@ public class ExploreForm : Form
 		var pedMenu = new ToolStripMenuItem("Ped Viewer...") { Name = "LocalPedViewerMenu" };
 		pedMenu.Click += (_, _) => ChooseLocalPed();
 		ToolsMenu.DropDownItems.Add(pedMenu);
+		var nativePedMenu = new ToolStripMenuItem("Native Peds...") { Name = "NativePedViewerMenu" };
+		nativePedMenu.Click += (_, _) => OpenNativePeds();
+		ToolsMenu.DropDownItems.Add(nativePedMenu);
 		var particleMenu = new ToolStripMenuItem("Particle Viewer...") { Name = "LocalParticleViewerMenu" };
 		particleMenu.Click += (_, _) => ChooseLocalParticle();
 		ToolsMenu.DropDownItems.Add(particleMenu);
@@ -367,6 +370,18 @@ public class ExploreForm : Form
 		var propMenu = new ToolStripMenuItem("Open local prop...") { Name = "LocalPropOpenMenu" };
 		propMenu.Click += (_, _) => ChooseLocalProp();
 		FileMenu.DropDownItems.Insert(2, propMenu);
+	}
+
+	/// <summary>Open the native ped panel for the first game file manager that can list native peds.</summary>
+	private void OpenNativePeds()
+	{
+		var manager = FileManagers?.FirstOrDefault(m => m is INativePedProvider);
+		if (manager == null)
+		{
+			MessageBox.Show(this, "No loaded game can list native peds. Set the game folder first.", "Native Peds", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			return;
+		}
+		new NativePedForm((INativePedProvider)manager, manager).Show(this);
 	}
 
 	private void ChooseLocalProp()

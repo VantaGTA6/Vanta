@@ -301,7 +301,7 @@ public partial class Rpf9FileManager : FileManager
 		string ped = Export.Gta6BlenderExport.PedModelFromName(file.Name);
 		return ped == null
 			? new[] { "Exportar para Blender (.glb)..." }
-			: new[] { "Exportar para Blender (.glb)...", $"Exportar ped inteiro {ped} para Blender (SixNG)..." };
+			: new[] { "Exportar para Blender (.glb)...", $"Exportar ped inteiro {ped} para Blender (.glb + cabelo)..." };
 	}
 
 	public override string ExportForBlender(GameArchiveFileInfo file, int option, string folder)
@@ -311,10 +311,8 @@ public partial class Rpf9FileManager : FileManager
 		Export.Gta6BlenderExport.Result r;
 		if (option == 1 && Export.Gta6BlenderExport.PedModelFromName(file.Name) is { } ped)
 		{
-			string gameDir = Folder;
-			if (Environment.GetEnvironmentVariable("SIXNG_GAME") is { Length: > 0 } g)
-				gameDir = g;
-			r = Export.Gta6BlenderExport.ExportPed(ped, null, folder, gameDir);
+			var loader = PedLoader() ?? throw new InvalidOperationException(_pedUnavailable);
+			r = Export.Gta6BlenderExport.ExportPed(loader, ped, 0, folder);
 		}
 		else
 		{
