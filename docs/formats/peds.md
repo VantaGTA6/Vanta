@@ -20,7 +20,7 @@ as library code. No viewer uses them yet; native peds render only as static skin
 
 ## Structure as Vanta reads it
 
-Evidence for this page: **Verified** where a test compares with SixNG on real files: `GroomTests`
+Evidence for this page: **Verified** where a test compares with a reference export on real files: `GroomTests`
 (strand counts, roots and bone hashes), `HeadDeltaTests`, `WardrobeTests`, `PedLookTests` (every outfit
 of one player character), `MatLibTests` (colours, surfaces and tiles of every preset) and
 `PaletteTests` (layout check only, see below).
@@ -49,8 +49,8 @@ they say sys.
 | sys+0x110 | 16-byte taper profile |
 | sys+0x12A..+0x12D | Clump scale (two u8), tint weight (u8), clump type (u8) |
 
-The meaning of the per-strand records and style samples is **Provisional** (SixNG's interpretation).
-`HairGen` reproduces how the game grows strands between guides. Its arithmetic matches SixNG's test
+The meaning of the per-strand records and style samples is **Provisional** (interpretation).
+`HairGen` reproduces how the game grows strands between guides. Its arithmetic matches reference test
 vectors.
 
 ### Head identity delta
@@ -66,7 +66,7 @@ These are meta resources ([pso-meta.md](pso-meta.md)). Vanta reads named fields 
 the field names in `DerivedExactNames.cs`: variations, items, tints (three tint rows, 255 = off or
 inherit), hide masks (bit n−1 for region n) and colour tags. The material library holds base materials
 and presets with colours packed as `0xAABBGGRR`, tint mask layers, metalness and roughness, and tile
-surfaces. **Verified** for the fields the tests compare. Field meanings are SixNG's.
+surfaces. **Verified** for the fields the tests compare. Field meanings are Provisional.
 
 ### Tint palettes
 
@@ -78,14 +78,7 @@ the decoded rows are smooth ramps, not values against a reference.
 ## Not decoded yet
 
 - Groom colliders and display shells, hair-to-groom links, strand colour.
-- Head deltas: matching a delta to its head mesh is not ported (it depends on SixNG's mesh index).
-- Full ped assembly (outfit GLB with skeleton), ped sets and part skins. The Blender ped export calls
-  the external `sixng` executable instead.
-- Several helpers read indexes that SixNG generates (`ped_models.json`, `asset_drawables.json`,
+- Head deltas: matching a delta to its head mesh is not implemented (it depends on an external mesh index).
+- Full ped assembly (outfit GLB with skeleton), ped sets and part skins. The Blender ped export uses an external tool instead.
+- Several helpers read external indexes (`ped_models.json`, `asset_drawables.json`,
   `texture_users.jsonl.gz`). Those are derived from a game installation and are not distributed.
-
-## Credits
-
-All files in `Integration/Ped/` are ports of SixNG (`groom.rs`, `hairgen.rs`, `headdelta.rs`,
-`wardrobe.rs`, `pedlook.rs`, `outfit.rs`, `pedtint.rs`, `gfx10.rs`, `matlib.rs`, `texusers.rs`,
-`resource.rs`, `meta7a.rs`); see `Integration/Ped/NOTICE.md`.

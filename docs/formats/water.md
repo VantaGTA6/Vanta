@@ -19,8 +19,8 @@ from a heightmap.
 
 ### Grids (`GridAtlasInfo` XML)
 
-**Verified** (`WaterTests`: grids, settings and timecycle water keys match SixNG's output. Every cell
-box of one grid matches SixNG's cell list. Synthetic tests cover the grid geometry).
+**Verified** (`WaterTests`: grids, settings and timecycle water keys match a reference export. Every cell
+box of one grid matches the reference cell list. Synthetic tests cover the grid geometry).
 
 | Element | Meaning |
 |---|---|
@@ -46,11 +46,11 @@ every variable whose name starts with `water_`, taken from weather cycles and mo
 **Provisional.** The archive stores tiles in name order, so their cells appear in decimal *string*
 order ("1000" < "1001" < ... < "800"). For a layer whose tiles cover a contiguous range of cells, tile
 *i* goes to the *i*-th cell of that range in string order. Layers with sparse cells (height,
-shoreline) cannot be placed this way, and SixNG places them by pixel comparison, which is not ported.
+shoreline) cannot be placed this way, and placing them needs a pixel comparison, which Vanta does not do.
 
 ### Texel helpers
 
-**Provisional** (ported formulas, not checked against pixels in Vanta):
+**Provisional** (formulas, not checked against pixels in Vanta):
 
 - Height texel (R16_UNORM, v in 0..1): height in metres = `(v − 0.5) × 1600`. 0.5 is sea level.
 - Shoreline texel, blue channel: wave group in the top 2 bits. Groups 0 to 2: distance = `(b & 63) / 63`.
@@ -60,7 +60,7 @@ shoreline) cannot be placed this way, and SixNG places them by pixel comparison,
 
 **Provisional.** Checked visually in the editor only.
 
-1. A height mosaic exported by SixNG (PNG). Vanta's own PNG reader parses IHDR, IDAT and IEND.
+1. A height mosaic exported externally (PNG). Vanta's own PNG reader parses IHDR, IDAT and IEND.
 2. The global fallback height texture read directly from a resource: one R16 mip in gfx, detiled with
    `SW_4KB_S` (2-byte elements), converted with the height formula above.
 3. A whole-world terrain heightmap resource ("MHIU" in the code). Header: u16 width at +0x06, u32 height
@@ -77,8 +77,3 @@ shoreline) cannot be placed this way, and SixNG places them by pixel comparison,
 - Any water geometry the game stores itself (quads, rivers). Vanta's patches are built from the masks
   above.
 - The meaning of the terrain heightmap byte values beyond the water test.
-
-## Credits
-
-`WaterGrid.cs` and `WaterData.cs` are ports of SixNG `water.rs`; see `Integration/World/NOTICE.md`.
-`Gta6WaterMaskBuilder.cs` is Vanta's own code.

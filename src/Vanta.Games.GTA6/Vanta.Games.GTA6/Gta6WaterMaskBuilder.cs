@@ -57,7 +57,7 @@ public static class Gta6WaterMaskBuilder
         string dumpsFolder,
         out string sourceDescription)
     {
-        // 1) Highest precision: SixNG WaterSystemHeightMap mosaic (4 m/px in Vice City and Keys)
+        // 1) Highest precision: WaterSystemHeightMap mosaic (4 m/px in Vice City and Keys)
         var patches = TryBuildFromHighResHeightPng(dumpsFolder, out string pngSource);
         if (patches != null && patches.Length > 0)
         {

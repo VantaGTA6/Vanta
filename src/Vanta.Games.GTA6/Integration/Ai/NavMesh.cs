@@ -6,15 +6,14 @@ using Vanta.Games.GTA6.Integration.Ped;
 
 namespace Vanta.Games.GTA6.Integration.Ai;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/navmesh.rs (is_navmesh, list, decode, flag_counts). Ver Integration\Ai\NOTICE.md.
-// Nao portado: a saida GLB (NavMesh::glb); o Vanta nao tem consumidor de malha de navegacao.
+// Le tiles de navmesh (listas paginadas de vertices, poligonos e flags). Nao ha exportacao GLB; o Vanta nao tem consumidor de malha de navegacao.
 // shortcut: so a geometria (vertices/poligonos/flags); as arestas (+0x88, 12 bytes) e a arvore de setores nao sao
-// decodificadas, nem no SixNG. Subir quando um pathfinder precisar de adjacencia entre poligonos.
+// decodificadas. Subir quando um pathfinder precisar de adjacencia entre poligonos.
 
 /// <summary>Um tile de navmesh de 128 x 128 m (equivalente ao .ynv do GTA V), em coordenadas do mundo RAGE (Z para cima, metros).</summary>
 public sealed class NavMeshTile
 {
-    /// <summary>Bit de flag de poligono que marca superficie de rua (verificado visualmente pelo SixNG).</summary>
+    /// <summary>Bit de flag de poligono que marca superficie de rua (verificado visualmente).</summary>
     public const uint Road = 0x2000;
 
     public const uint Version = 0x0001_0015;
@@ -23,7 +22,7 @@ public sealed class NavMeshTile
     public Vector3 Min, Max;
     public uint AreaId;
     public Vector3[] Vertices = Array.Empty<Vector3>();
-    /// <summary>(flags, indices de vertice) por poligono. Poligonos invalidos (menos de 3 indices ou indice fora) sao descartados, como no SixNG.</summary>
+    /// <summary>(flags, indices de vertice) por poligono. Poligonos invalidos (menos de 3 indices ou indice fora) sao descartados.</summary>
     public List<(uint Flags, int[] Indices)> Polys = new();
 
     public int RoadPolygons

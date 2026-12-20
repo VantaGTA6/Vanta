@@ -93,7 +93,7 @@ public class TextTablesForm : Form
 			}
 			if (t.Result == null)
 			{
-				_status.Text = "This game plugin found no text tables: it needs the game folder and the SixNG dumps folder (toc_data.json).";
+				_status.Text = "This game plugin found no text tables: it needs the game folder and the imported dumps folder (toc_data.json).";
 				return;
 			}
 			LoadTables(t.Result, title);

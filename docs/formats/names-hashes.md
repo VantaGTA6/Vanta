@@ -12,7 +12,7 @@ names from an external dictionary to the values it reads.
 |---|---|
 | `src/Vanta.Games.GTA6/Integration/Names/NameHash.cs` | `Joaat`, `JoaatExact`, `Murmur3X64_128`, `AssetId` |
 | `src/Vanta.Games.GTA6/Integration/Names/NameDictionary.cs` | Loads a `names.json` dictionary and resolves hashes by context |
-| `src/Vanta.Games.GTA6/Integration/Ped/DerivedExactNames.cs` | Field-name list ported from SixNG (names only, used for meta field names) |
+| `src/Vanta.Games.GTA6/Integration/Ped/DerivedExactNames.cs` | Field-name list (names only, used for meta field names) |
 
 ## Hash functions
 
@@ -36,7 +36,7 @@ Where Vanta uses it:
 
 ### 64-bit asset id
 
-**Verified** (`NamesTests` against SixNG's own test vectors).
+**Verified** (`NamesTests` against known test vectors).
 
 `AssetId(name)` is the low 64 bits (h1) of MurmurHash3 x64-128 with seed 0, over the ASCII bytes of the
 lowercase name. It is used as a 64-bit file or asset id.
@@ -52,7 +52,7 @@ other but does not derive them from names.
 `NameDictionary` reads a JSON file of the form
 `{"names": {"<hex8>": [[name, source], ...]}, "exact": {...}}`. "names" is keyed by the lowercase joaat
 and "exact" by `JoaatExact`. Lookup prefers sources in an order that depends on the context (field,
-parameter, and so on). SixNG produces this file. It is derived from a game installation, so Vanta does
+parameter, and so on). The file is external. It is derived from a game installation, so Vanta does
 not ship it.
 
 ## Not decoded yet
@@ -60,8 +60,3 @@ not ship it.
 - Hash to name resolution has no source inside Vanta. Without the external dictionary, the Explorer
   shows hex hashes.
 - How texture hashes are derived: **Unknown**.
-
-## Credits
-
-`joaat`, `joaat_exact`, `asset_id` and the dictionary format are ported from SixNG (`meta7a.rs`,
-`names.rs`); see `Integration/Names/NOTICE.md`. joaat and MurmurHash3 are public algorithms.

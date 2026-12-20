@@ -13,7 +13,7 @@ public class PathGraphUnitTests
     [InlineData(0x3C00, 1f)]
     [InlineData(0xC000, -2f)]
     [InlineData(0x0000, 0f)]
-    [InlineData(0x4478, 4.4688f)]   // ~4,47 m/s (10 mph) como no comentario do SixNG
+    [InlineData(0x4478, 4.4688f)]   // ~4,47 m/s (10 mph) como no comentario da referencia
     [InlineData(0x4AB3, 13.398f)]   // ~13,4 m/s (30 mph)
     public void Half_DecodesIeee754(int bits, float expected) => Assert.Equal(expected, PathGraph.Half((ushort)bits), 1e-3f);
 

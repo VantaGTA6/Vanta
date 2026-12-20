@@ -46,7 +46,7 @@ public sealed class AiIntegration : IGta6Integration
 
     /// <summary>
     /// Le o grafo de ruas a partir dos recursos de levels.rpf (offsets de recurso): o dos nos, o das ligacoes e, opcional, o das juncoes.
-    /// shortcut: os tres offsets vem de fora (o SixNG os acha varrendo os 188 mil recursos de levels.rpf; aqui nao ha indice).
+    /// shortcut: os tres offsets vem de fora (achar exigiria varrer os 188 mil recursos de levels.rpf).
     /// Subir para uma varredura do TOC com Meta7a se o jogo precisar achar sozinho (ver 08_ai.md).
     /// </summary>
     public static PathGraphData? LoadPaths(long nodeOffset, long linkOffset, long? junctionOffset = null)
@@ -58,7 +58,7 @@ public sealed class AiIntegration : IGta6Integration
         var junctions = new List<Junction>();
         if (junctionOffset is long jo)
         {
-            // a pagina de sistema da juncao vai pelos dois streams (as luzes das fases ficam no segundo): le tudo como sys, como read_entry do SixNG
+            // a pagina de sistema da juncao vai pelos dois streams (as luzes das fases ficam no segundo): le tudo como sys
             var w = PedResource.Load(LevelsArchive, jo);
             var all = new byte[w.Sys.Length + w.Gfx.Length];
             Buffer.BlockCopy(w.Sys, 0, all, 0, w.Sys.Length);

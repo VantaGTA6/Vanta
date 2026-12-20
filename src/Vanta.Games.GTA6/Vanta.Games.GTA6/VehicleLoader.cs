@@ -12,7 +12,7 @@ using Vanta.Games.GTA6.RPF9;
 namespace Vanta.Games.GTA6;
 
 /// <summary>
-/// Vehicle data path for the Explorer's vehicle panel: the catalog (SixNG's levels.json index), decoding of bodies, parts,
+/// Vehicle data path for the Explorer's vehicle panel: the catalog (the imported levels.json index), decoding of bodies, parts,
 /// rims and tyres from levels.rpf (cached per entry), assembly (<see cref="VehicleAssembler"/>), the preview piece and the
 /// GLB export.
 /// </summary>

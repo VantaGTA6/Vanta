@@ -8,7 +8,7 @@ namespace Vanta.Games.GTA6.Integration.Tests.Rendering;
 
 public class TocCacheTests : IDisposable
 {
-	// Synthetic TOC in the shape of `sixng toc --files` (no game data).
+	// Synthetic TOC in the shape of an imported listing (no game data).
 	const string Json = """
 	{"archive":"test.rpf","tables":[
 	 {"base":0,"rows":3,"files":2,"protected":1,"resources":1,"entries":[

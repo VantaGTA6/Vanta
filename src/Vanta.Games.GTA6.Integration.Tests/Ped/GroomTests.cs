@@ -17,7 +17,7 @@ public class GroomTests
         return Groom.Parse(r.Sys, r.Gfx);
     }
 
-    // ---- sem jogo: aritmetica de hairgen.rs (vetores do proprio SixNG) ----
+    // ---- sem jogo: aritmetica do hairgen (vetores de referencia) ----
 
     [Fact]
     public void HairGen_TrianglePick_MatchesSixng()
@@ -81,7 +81,7 @@ public class GroomTests
         Assert.True(MathF.Abs(mid.X - 0.5f) < 1e-5f && MathF.Abs(mid.Z - 0.5f) < 1e-3f);
     }
 
-    // ---- contra o jogo e o SixNG ----
+    // ---- contra o jogo e a referencia ----
 
     [SkippableFact]
     public void Lucia_HasEightHairPieces_And27268Strands()

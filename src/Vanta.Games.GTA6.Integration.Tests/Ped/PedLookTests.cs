@@ -11,7 +11,7 @@ namespace Vanta.Games.GTA6.Integration.Tests.Ped;
 
 public class PedLookTests
 {
-    // ---- sem jogo (vetores dos testes de pedlook.rs) ----
+    // ---- sem jogo (vetores fixos) ----
 
     [Fact]
     public void SlotsAndWords()
@@ -81,7 +81,7 @@ public class PedLookTests
         Assert.Equal(new[] { "helmethairalt", "hairhidden" }, PedLook.HairStatesUnder("helmetfull"));
     }
 
-    // ---- Lucia (player_story000_00): todos os 272 outfits contra `sixng ped-look` ----
+    // ---- Lucia (player_story000_00): todos os 272 outfits contra a exportacao de referencia ----
 
     static string? S(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
@@ -92,7 +92,7 @@ public class PedLookTests
         new NamesIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null!);
         var work = Path.GetFullPath(Path.Combine(TestEnv.DumpsDir, "..", "..", "tools", "SixNG", "work", "index"));
         foreach (var f in new[] { "texture_users.jsonl.gz", "packs.json", "ped_models.json", "material_presets.json", "data.json" })
-            Skip.IfNot(File.Exists(Path.Combine(work, f)), $"Indice do SixNG ausente: {f}");
+            Skip.IfNot(File.Exists(Path.Combine(work, f)), $"Indice importado ausente: {f}");
         var ped = new PedIntegration { GameDir = TestEnv.GameDir, DumpsDir = TestEnv.DumpsDir, IndexDir = work };
         ped.Register(null!);
         variations = new List<Variation>();

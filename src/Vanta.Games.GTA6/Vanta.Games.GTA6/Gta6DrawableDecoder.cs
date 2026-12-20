@@ -44,7 +44,7 @@ public sealed class Gta6DecodedGeometry
     /// <summary>
     /// Bones the geometry's model record uses, as a bit mask over the drawable's own skeleton (bit i = bone i), or null.
     /// Read only when the model's bone count (+0x14) equals the skeleton's: then +0x28 is this mask and blend indices
-    /// are skeleton bone indices (props, vehicles); otherwise +0x28 is a bone-id palette (OpenSix Gta6Drawable.ReadModel).
+    /// are skeleton bone indices (props, vehicles); otherwise +0x28 is a bone-id palette.
     /// </summary>
     public uint[] ModelBoneMask { get; set; }
     /// <summary>The bone a joint-less geometry was bound to from its model's one-bone mask (-1 = not bound that way).</summary>
@@ -197,7 +197,7 @@ public static class Gta6DrawableDecoder
             }
             else
             {
-                // Bit 31 clear = no usable normal stored (SixNG drawable.rs:octa_decode_checked);
+                // Bit 31 clear = no usable normal stored;
                 // leave zero so winding checks ignore it, then rebuild from oriented faces.
                 n = Vector3.Zero;
                 hasInvalid = true;
@@ -338,7 +338,7 @@ public static class Gta6DrawableDecoder
         var outIdx = new List<ushort>(tp * 3);
         if (mc <= 2048)
         {
-            // Standard path matching SixNG drawable.rs:decode_meshlets (11-bit meshlet index in bits 21..31)
+            // Standard path (11-bit meshlet index in bits 21..31)
             for (int pi = 0; pi < tp; pi++)
             {
                 uint pw = BinaryPrimitives.ReadUInt32LittleEndian(d2.Slice(primsOff + pi * 4, 4));
@@ -529,7 +529,7 @@ public static class Gta6DrawableDecoder
             bool hasInvalidNormals;
             (normals, tangents, hasInvalidNormals) = DecodeSlot2Tbn(d2, qb + s2.Offset, vc, s2.Bpe);
             normalsFromGame = true;
-            // Meshlet triangle winding is not guaranteed consistent with stored normals (SixNG drawable.rs)
+            // Meshlet triangle winding is not guaranteed consistent with stored normals
             for (int t = 0; t + 2 < indices.Length; t += 3)
             {
                 int a = indices[t], b = indices[t + 1], c = indices[t + 2];
@@ -555,7 +555,7 @@ public static class Gta6DrawableDecoder
         var regions = ReadColorStream(d2, qb, vc, slots, 13);
 
         // Skinning: joints (slot 8), weights (slot 6), influences 5-8 (slots 9/7).
-        // Formats as in SixNG drawable.rs (parse of stream 8): 0x25 = 4 x u8,
+        // Formats of stream 8: 0x25 = 4 x u8,
         // 0x8C = 4 x u32 with the joint in the low 12 bits (peds), 0x4A = 4 x u16,
         // 0x00 = sized per vertex (1 = u8 rigid, 2 = u16 rigid, 4 = 4 x u8, 8 = 4 x u16).
         var (joints0, weights0, joints1, weights1) = DecodeSkin(d2, qb, vc, slots);
@@ -823,7 +823,7 @@ public static class Gta6DrawableDecoder
 
     /// <summary>
     /// Bone palette of a model record: joaat hashes of bone names that the vertex
-    /// joint indices point into (SixNG drawable.rs model_palette: +0x0C u16 count,
+    /// joint indices point into (+0x0C u16 count,
     /// +0x20 pointer; only an ascending list is a palette, vehicle models reuse the fields).
     /// </summary>
     private static uint[] ExtractBonePalette(ReadOnlySpan<byte> d1, int m0)
@@ -833,7 +833,7 @@ public static class Gta6DrawableDecoder
 
     /// <summary>
     /// Bone mask of a model record whose bone count (+0x14 u16) is the drawable skeleton's: ceil(n / 32) u32 words at the
-    /// +0x28 pointer, bit i = skeleton bone i (OpenSix Gta6Drawable.ReadModel). Null otherwise or when a bit lies past
+    /// +0x28 pointer, bit i = skeleton bone i. Null otherwise or when a bit lies past
     /// the skeleton.
     /// </summary>
     internal static uint[] ReadModelBoneMask(ReadOnlySpan<byte> d1, int m0, int skeletonBones)
@@ -894,7 +894,7 @@ public static class Gta6DrawableDecoder
         if (drwOff < 0 || drwOff + 0x70 > d1.Length)
             return null;
 
-        // Validate that at least one LOD slot (+0x50 + 8 * lod) resolves to a valid rmcLod entry (SixNG drawable.rs)
+        // Validate that at least one LOD slot (+0x50 + 8 * lod) resolves to a valid rmcLod entry
         bool hasAnyLod = false;
         for (int lod = 0; lod < 4; lod++)
         {
@@ -931,7 +931,7 @@ public static class Gta6DrawableDecoder
         int shCnt = (sg >= 0 && sg + 0x1A <= d1.Length) ? BinaryPrimitives.ReadUInt16LittleEndian(d1.Slice(sg + 0x18, 2)) : 0;
         if (shArr >= 0 && shCnt == 0)
         {
-            // Fallback for shader groups whose u16 count is 0: scan consecutive "atem" shader pointers (SixNG drawable.rs:shaders_at)
+            // Fallback for shader groups whose u16 count is 0: scan consecutive "atem" shader pointers
             while (shCnt < 256 && shArr + (shCnt + 1) * 8 <= d1.Length)
             {
                 int sp = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(shArr + shCnt * 8, 8)));
@@ -963,7 +963,7 @@ public static class Gta6DrawableDecoder
                         if (FourLayerHeightBlend.Read(d1, rec) is { } height) result.FourLayerHeight[si] = height;
                         if (FourLayerTintParameters.Read(d1, rec) is { } tint) result.FourLayerTint[si] = tint;
                     }
-                    // +0x38..+0x40 shader flags; byte 4 (+0x3C) is the render-bucket bitmask (SixNG material.rs)
+                    // +0x38..+0x40 shader flags; byte 4 (+0x3C) is the render-bucket bitmask
                     if (sp + 0x3D <= d1.Length)
                         buckets[si] = d1[sp + 0x3C];
                 }
@@ -978,7 +978,7 @@ public static class Gta6DrawableDecoder
             if (slotOff < 0 && lod > 0 && lg0 >= 0)
             {
                 // Some drawables (e.g. food_trailer_02a) pack rmcLod entries contiguously at lg0 + lod * 16
-                // without populating drwOff + 0x58..0x68; validate mCnt == mCap (SixNG drawable.rs:1352).
+                // without populating drwOff + 0x58..0x68; validate mCnt == mCap.
                 int cand = lg0 + lod * 16;
                 if (cand + 12 <= d1.Length)
                 {
@@ -1075,7 +1075,7 @@ public static class Gta6DrawableDecoder
     }
 
     /// <summary>
-    /// Embedded texture structs of a resource (SixNG texture.rs find_textures / embedded_hash / embedded_rgba):
+    /// Embedded texture structs of a resource (find / hash / RGBA):
     /// +0x0E u16 = 8, +0x18 graphics pointer (0x6xxxxxxx), +0x30 pointer to a record whose +8 is the store hash,
     /// +0x38/+0x3A width/height, +0x3F DXGI format, +0x42 mips. Decoded here: one-row R8G8B8A8 (28/29),
     /// stored linear (not tiled) - the tint palettes.
@@ -1143,7 +1143,7 @@ public static class Gta6DrawableDecoder
     }
 
     /// <summary>
-    /// Finds all named drawable roots inside a drawable dictionary (.#dd) resource (SixNG drawable.rs:dictionary_members).
+    /// Finds all named drawable roots inside a drawable dictionary (.#dd) resource.
     /// Maps member name (without ".#dr") -> virtual offset in d1.
     /// </summary>
     public static Dictionary<string, int> FindDictionaryMembers(ReadOnlySpan<byte> d1)
@@ -2106,7 +2106,7 @@ public static class Gta6DrawableDecoder
                 uint col;
                 if (untexturedGlass)
                 {
-                    // Dark tinted semi-transparent glass fallback (matches SixNG material.rs:327-331: RGBA 0.08, 0.09, 0.10, ~0.35 effective).
+                    // Dark tinted semi-transparent glass fallback (RGBA 0.08, 0.09, 0.10, ~0.35 effective).
                     // Without AlbedoMap, DefaultPSD sets r0 = VertexColor and multiplies r0.a * v2.w in DecalMode=1, so A=0x97 (~0.59) -> ~0.35.
                     col = 0x971A1714u;
                 }
@@ -2292,7 +2292,7 @@ public static class Gta6DrawableDecoder
             }
 
             // Omit unverified packed attrs (ParamsMap): Vanta interprets R=smoothness/G=metal,
-            // turning GTA VI packed data maps into mirror-shiny / washed-out surfaces (SixNG Look.rma_order=3).
+            // turning GTA VI packed data maps into mirror-shiny / washed-out surfaces.
             if (four)
                 mesh.Textures = fourTextures;
             else if (layered)

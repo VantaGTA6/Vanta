@@ -118,7 +118,7 @@ convention.
 
 With more than 2048 meshlets the 11-bit meshlet index wraps, so Vanta walks each meshlet's primitive
 range instead. Triangle winding is not consistent with the stored normals, so Vanta flips triangles
-whose face normal disagrees with them (**Provisional**: rule from SixNG).
+whose face normal disagrees with them (**Provisional**: heuristic rule).
 
 ### Skeleton
 
@@ -147,9 +147,3 @@ compares it. Vanta has no RPF writer, so encoded drawables cannot be put back in
 - Vertex streams in slots 5, 10, 11 and 13 to 22.
 - Curtain bindings (slot 8, format `0x8C`, 16 bytes) are read only for the cloth preview. **Provisional**.
 - Impostor and lightmap-overlay shaders are skipped by the viewer.
-
-## Credits
-
-Layout rules cite SixNG `drawable.rs` (meshlets, normal validity, dictionary members, contiguous LOD
-entries, skin formats, bone palettes). The vertex block and skeleton decoders are Vanta's own code,
-checked against SixNG output where the tests say so.

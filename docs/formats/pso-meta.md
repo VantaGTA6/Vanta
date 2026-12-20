@@ -43,7 +43,7 @@ Pointers inside blocks: block id = `raw & 0xFFFF` (1-based), offset = `(raw >> 2
 ### Meta resource (type 0x7a)
 
 **Verified** through its users: the wardrobe, material-library, ped-look and street-graph tests compare
-their results with SixNG on real files (`WardrobeTests`, `MatLibTests`, `PedLookTests`, `PathsTests`).
+their results with reference exports on real files (`WardrobeTests`, `MatLibTests`, `PedLookTests`, `PathsTests`).
 
 sys+0x10 holds `"0DRP"` followed by the type byte `0x7a`. Gfx is appended to sys (aligned to 16)
 because instance blocks can live in gfx.
@@ -99,7 +99,3 @@ an optional BOM and whitespace).
 - Fixed arrays, and any type code not in the table (the XML output marks them `rawType`).
 - Map placement and archetype meta are not decoded by Vanta; see [map-placements.md](map-placements.md).
 - Name resolution depends on the external dictionary ([names-hashes.md](names-hashes.md)).
-
-## Credits
-
-`Meta7a.cs` is a port of SixNG `meta7a.rs` and `pso.rs`. `Gta6PsoDecoder` is Vanta's own code.

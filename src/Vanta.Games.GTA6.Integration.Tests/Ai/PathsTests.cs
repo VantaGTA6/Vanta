@@ -10,8 +10,8 @@ using Xunit;
 namespace Vanta.Games.GTA6.Integration.Tests.Ai;
 
 /// <summary>
-/// Feature 08 (paths). Referencia: Data\paths_ref.json, resumo do graph.json do binario Rust (`sixng paths levels`, ver Data\README.md).
-/// Invariantes sem SixNG: 63.808 nos, 145.518 ligacoes, todo link.to aponta a um no existente.
+/// Feature 08 (paths). Referencia: Data\paths_ref.json, resumo do graph.json de uma exportacao de referencia (ver Data\README.md).
+/// Invariantes sem a referencia: 63.808 nos, 145.518 ligacoes, todo link.to aponta a um no existente.
 /// O grafo inteiro e lido uma vez por processo (3 recursos de levels.rpf; sem varrer o archive).
 /// </summary>
 [Collection("Ai")] // AiIntegration guarda estado estatico: nao roda em paralelo
@@ -42,8 +42,8 @@ public class PathsTests
     public void Counts_MatchSixngAndPaperSpec()
     {
         var r = Ref(); var g = Open();
-        Assert.Equal(63808, g.Nodes.Count);                                  // paths.rs:6
-        Assert.Equal(145518, g.Links.Count + g.UnresolvedLinks);             // paths.rs:12
+        Assert.Equal(63808, g.Nodes.Count);                                  // no total
+        Assert.Equal(145518, g.Links.Count + g.UnresolvedLinks);             // ligacoes
         Assert.Equal(r.GetProperty("links").GetInt32(), g.Links.Count);
         Assert.Equal(0, g.UnresolvedLinks);
         Assert.Equal(r.GetProperty("junctions").GetInt32(), g.Junctions.Count);

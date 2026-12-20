@@ -55,7 +55,7 @@ public class MaterialsTests
         var mtp = summary.GetProperty("material_texture_parameters");
         Assert.Equal(mtp.GetProperty("total").GetInt32(), Db.MaterialParamTotal);
         Assert.Equal(mtp.GetProperty("unnamed").GetInt32(), Db.MaterialParamUnnamed);
-        // soma de samplers de textura por effect, da saida completa do SixNG (shader_effects_all.json)
+        // soma de samplers de textura por effect, da saida completa da referencia (shader_effects_all.json)
         Assert.Equal(566, Db.Effects.Count(e => e.Textures.Count > 0));
         Assert.Equal(4490, Db.Effects.Sum(e => e.Textures.Count));
         Assert.Equal(911, Db.Effects.Sum(e => e.Textures.Count(t => t.Name == null)));

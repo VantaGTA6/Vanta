@@ -35,7 +35,7 @@ public class TextureGoldenTests
         Assert.Equal(512, texture.Height);
         Assert.Equal(8, texture.MipLevels);
         Assert.Equal(mipChainHash, Convert.ToHexString(SHA256.HashData(texture.Data)));
-        // SixNG PNGs decoded as BGRA with no gamma transform.
+        // Reference PNGs decoded as BGRA with no gamma transform.
         Assert.Equal(topMipHash, Convert.ToHexString(SHA256.HashData(DDSIO.GetPixels(texture, 0))));
         Assert.Equal(secondMipHash, Convert.ToHexString(SHA256.HashData(DDSIO.GetPixels(texture, 1))));
     }
@@ -49,7 +49,7 @@ public class TextureGoldenTests
         { "ttdb_interiors_1_3", 1340, 1024, 1024, "F6CA9A80966D3B8B" },
         { "ttdb_vehicles_loose_0_1", 2428, 2048, 2048, "3BFDD8EB938A2694" },
         { "lighting", 106, 2048, 1024, "24FD7A9A78ACF32B" },
-        // Blocos BC7 do mip principal confirmados diretamente com o SixNG.
+        // Blocos BC7 do mip principal confirmados diretamente com a referencia.
         { "ttdb_terrain_0_7", 5703, 1024, 2048, "94AF3E01624D5BB9" },
     };
 

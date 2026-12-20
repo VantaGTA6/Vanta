@@ -17,7 +17,7 @@ using Xunit.Abstractions;
 namespace Vanta.Games.GTA6.Integration.Tests.Timecycle;
 
 /// <summary>
-/// Feature World/Timecycle: XML de clima do common.rpf contra o SixNG (9a248114, `sixng timecycle common`).
+/// Feature World/Timecycle: XML de clima do common.rpf contra a referencia.
 /// Referencias pequenas em Data\ (files.json, time_samples.json, amostras de modificadores e ciclos); os dumps inteiros ficam em E:
 /// (variavel TC_DUMP, ou a mesma chave em TestEnv.local.json) e so entram nos testes de comparacao total.
 /// </summary>
@@ -32,7 +32,7 @@ public class TimecycleTests
 
     static string BigDir => TestEnv.Setting("TC_DUMP");
 
-    // ---- comparacao numerica de JSON: 1 == 1.0, tolerancia de 1e-6 (o SixNG grava 6 casas) ----
+    // ---- comparacao numerica de JSON: 1 == 1.0, tolerancia de 1e-6 (a referencia grava 6 casas) ----
 
     static double Num(JsonValue v) =>
         v.TryGetValue<double>(out var d) ? d : v.TryGetValue<long>(out var l) ? l : v.TryGetValue<int>(out var i) ? i : (double)v.GetValue<decimal>();
@@ -46,7 +46,7 @@ public class TimecycleTests
             foreach (var k in oa.Select(x => x.Key).Union(ob.Select(x => x.Key)))
             {
                 bool ha = oa.ContainsKey(k), hb = ob.ContainsKey(k);
-                if (ha != hb) return $"{path}.{k}: so em {(ha ? "C#" : "SixNG")}";
+                if (ha != hb) return $"{path}.{k}: so em {(ha ? "C#" : "ref")}";
                 var d = Diff(oa[k], ob[k], path + "." + k);
                 if (d != null) return d;
             }
@@ -71,7 +71,7 @@ public class TimecycleTests
 
     static void VarIs(KeyValuePair<string, List<double>> v, string name, params double[] nums) { Assert.Equal(name, v.Key); Assert.Equal(nums, v.Value.ToArray()); }
 
-    // ---- sem jogo: portados de timecycle.rs:678-748 ----
+    // ---- sem jogo: vetores fixos ----
 
     const string Mods = "\uFEFF<?xml version=\"1.0\"?>\n<timecycle_modifier_data version=\"1.000000\">\n  <!-- c -->\n  <modifier\n    name=\"Overlay_ArcadeCabinetCRT\"\n    description=\"\"\n    groupApplyTag=\"animpostfx\"\n    localApplyIndex=\"0\"\n    userFlags=\"0\"\n  >\n    <postfx_noise_size>0.600000 0.000000</postfx_noise_size>\n    <postfx_noise>1.000000 0.000000</postfx_noise>\n  </modifier>\n  <modifier name=\"Empty\" userFlags=\"4\"\n   />\n  <modifier name=\"Module\">\n    <Fog>\n      <input_min>0.7</input_min>\n      <output_max>0.9</output_max>\n    </Fog>\n  </modifier>\n  <modifier name=\"Anim\" numAxes=\"1\" numKeyframes=\"2\">\n    <submodifiers>\n      <item>Sub_A</item>\n    </submodifiers>\n    <axis controlValue=\"heartbeat\" blendType=\"cubicEaseIn\">\n      <keyframe_t_value>0.0 1.0</keyframe_t_value>\n      <voltage_fluctuation_range>10.0 20.0</voltage_fluctuation_range>\n    </axis>\n  </modifier>\n</timecycle_modifier_data>\n";
 
@@ -177,7 +177,7 @@ public class TimecycleTests
         Assert.Equal("TC_mods_Arcade_Games.xml", d.Modifiers[0].File);
         Assert.Single(d.Cycles);
         Assert.Equal("W_SUNNY.XML", d.Cycles[0].File);
-        Assert.Equal(new[] { "W_SUNNY.XML" }, d.Missing.ToArray()); // o SixNG so tira da lista os ciclos de nome igual ao do arquivo (underwater_deep); W_SUNNY fica como "faltando"
+        Assert.Equal(new[] { "W_SUNNY.XML" }, d.Missing.ToArray()); // a referencia so tira da lista os ciclos de nome igual ao do arquivo (underwater_deep); W_SUNNY fica como "faltando"
         Assert.Equal(new[] { "common.rpf@1000", "common.rpf@2000", "common.rpf@3000" }, d.Files.Select(f => f.Source).ToArray());
         var sel = TimecycleDecoder.Select(d.Modifiers, new Regex("a_2", RegexOptions.IgnoreCase));
         Assert.Equal(new[] { "ARCADE_A_2", "ARCADE_A_1" }, sel.Select(x => x.Modifier.Name).ToArray());
@@ -239,7 +239,7 @@ public class TimecycleTests
         {
             var w = wf[i]!;
             var f = d.Files[i];
-            // o SixNG carimba "32b000#1" nos documentos colados na mesma entrada; o TOC os separa em entradas proprias (32baf0): so a identidade das que nao tem "#" e comparavel
+            // a referencia carimba "32b000#1" nos documentos colados na mesma entrada; o TOC os separa em entradas proprias (32baf0): so a identidade das que nao tem "#" e comparavel
             if (!((string)w["source"]!).Contains('#')) Assert.Equal((string)w["source"]!, f.Source);
             Assert.Equal((string)w["kind"]!, f.Kind);
             Assert.Equal((string?)w["file"], f.File);
@@ -279,7 +279,7 @@ public class TimecycleTests
             Assert.Null(Diff(j, oc, "$" + (string)o["name"]!));
             axes += o.ContainsKey("axes") ? 1 : 0; repeated += o.ContainsKey("repeated") ? 1 : 0; high += o.ContainsKey("high_level_vars") ? 1 : 0; subs += o.ContainsKey("submodifiers") ? 1 : 0;
         }
-        _out.WriteLine($"{samples.Count} modificadores iguais ao SixNG (axes {axes}, repeated {repeated}, high_level_vars {high}, submodifiers {subs})");
+        _out.WriteLine($"{samples.Count} modificadores iguais ao ref (axes {axes}, repeated {repeated}, high_level_vars {high}, submodifiers {subs})");
         Assert.True(axes > 0 && repeated > 0 && high > 0 && subs > 0, "a amostra deve cobrir axes, repeated, high_level_vars e submodifiers");
     }
 
@@ -300,7 +300,7 @@ public class TimecycleTests
         Assert.Equal((string?)want["file"], c.File);
     }
 
-    /// <summary>Compara os 4593 modificadores, os 27 ciclos, clima e nuvens com o dump inteiro do SixNG em E:.</summary>
+    /// <summary>Compara os 4593 modificadores, os 27 ciclos, clima e nuvens com o dump inteiro da referencia em E:.</summary>
     [SkippableFact]
     public void AllDocuments_MatchSixngDump()
     {
@@ -313,7 +313,7 @@ public class TimecycleTests
         {
             var j = d.Modifiers[i].Modifier.ToJson();
             j["file"] = d.Modifiers[i].File;
-            var wm = (JsonObject)mods[i]!.DeepClone(); wm.Remove("source"); // ver Files_MatchSixng: ids "#n" do SixNG x entradas do TOC
+            var wm = (JsonObject)mods[i]!.DeepClone(); wm.Remove("source"); // ver Files_MatchSixng: ids "#n" da referencia x entradas do TOC
             var diff = Diff(j, wm, $"mod[{i}]");
             Assert.True(diff == null, diff);
         }
@@ -334,7 +334,7 @@ public class TimecycleTests
         var sel = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, "selected.json")))!["modifiers"]!.AsArray();
         var mine = TimecycleDecoder.Select(d.Modifiers, new Regex("arcade", RegexOptions.IgnoreCase));
         Assert.Equal(sel.Select(x => (string)x!["name"]!).ToArray(), mine.Select(x => x.Modifier.Name).ToArray());
-        _out.WriteLine($"{mods.Count} modificadores, {cyc.Count} ciclos, clima, nuvens e {sel.Count} selecionados iguais ao SixNG");
+        _out.WriteLine($"{mods.Count} modificadores, {cyc.Count} ciclos, clima, nuvens e {sel.Count} selecionados iguais a referencia");
     }
 
     /// <summary>Fiacao: o gerenciador sai de GTA6Game.CreateFileManager e a feature se registra nele.</summary>

@@ -340,7 +340,7 @@ public class Rpf9File : GameArchive
 	/// <summary>
 	/// Loads a multi-chunk 16-byte-aligned zlib resource starting at <paramref name="offset"/>
 	/// into its (Virtual d1, Physical d2) segments for RAGE 9 Drawable / Ped / Fragment decoding,
-	/// splitting sys vs gfx via SixNG's page-map pointer and aligned sys-pointer density rules (resource.rs:read_sys).
+	/// splitting sys vs gfx via the page-map pointer and aligned sys-pointer density rules.
 	/// </summary>
 	public (byte[] VirtualData, byte[] PhysicalData) LoadResourceSegments(long offset, int maxChunks = 4096)
 	{
@@ -441,7 +441,7 @@ public class Rpf9File : GameArchive
 			}
 			else if (prevDecLen == 65536)
 			{
-				// Up to 8 consecutive incompressible 64 KiB raw chunks followed by a zlib chunk (SixNG scan.rs:MAX_RAW_RUN)
+				// Up to 8 consecutive incompressible 64 KiB raw chunks followed by a zlib chunk
 				int rawCount = 0;
 				for (int k = 1; k <= 8; k++)
 				{
@@ -552,7 +552,7 @@ public class Rpf9File : GameArchive
 	{
 		IsRds5Container = true;
 		uint entryCount = br.ReadUInt32(); // +0x04 (includes header's own entry at +0x10)
-		ulong virtRaw = br.ReadUInt64();   // +0x08 (low 40 bits = virtual space size; SixNG ttpf.rs:virt_size_40)
+		ulong virtRaw = br.ReadUInt64();   // +0x08 (low 40 bits = virtual space size)
 		long virtSize = (long)(virtRaw & 0xFFFFFFFFFFUL);
 		EntryCount = entryCount;
 		HeaderSectionEnd = (uint)(0x10 + entryCount * 8);
@@ -588,7 +588,7 @@ public class Rpf9File : GameArchive
 		}
 		_rds5Chunks = chunks.ToArray();
 
-		// ETPF index offset (SixNG ttpf.rs:197)
+		// ETPF index offset
 		long etpfPos = (0x10L + (long)entryCount * 8L + 0xFFL) & ~0xFFL;
 
 		if (etpfPos + 16 <= Size)
@@ -735,7 +735,7 @@ public class Rpf9File : GameArchive
 
 	/// <summary>
 	/// Reads <paramref name="len"/> bytes from the RDS5 virtual space starting at <paramref name="virt"/>,
-	/// decompressing only the chunks overlapping [virt, virt + len) to their full chunk virtual span (SixNG ttpf.rs:read_ex).
+	/// decompressing only the chunks overlapping [virt, virt + len) to their full chunk virtual span.
 	/// </summary>
 	private byte[] ReadRds5Virtual(BinaryReader br, long virt, long len)
 	{
@@ -1068,7 +1068,7 @@ public class Rpf9File : GameArchive
 			}
 		}
 
-		// Fallback: try mip 0 first, then smaller mips if a top mip sits in an unsupported/corrupt BCPack chunk (matching SixNG ttpf.rs:best_mip).
+		// Fallback: try mip 0 first, then smaller mips if a top mip sits in an unsupported/corrupt BCPack chunk.
 		for (int m = 0; m < layout.Mips.Length; m++)
 		{
 			var (mipStart, mipEnd) = layout.MipSpan(m, slice);

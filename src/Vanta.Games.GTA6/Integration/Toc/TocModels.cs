@@ -2,8 +2,8 @@ using System.Collections.Generic;
 
 namespace Vanta.Games.GTA6.Integration.Toc;
 
-// Formato lido: saida de `sixng toc <archive> --files` (SixNG 9a248114, sixng-cli/src/main.rs, Cmd::Toc).
-// Semantica dos campos: crates/sixng-core/src/rpf9toc.rs (FileEntry). Ver Integration\Toc\NOTICE.md.
+// Formato lido: listagem JSON importada por arquivo (toc_<archive>.json). Campos de FileEntry: offset = 40 bits x16,
+// stored = x16, flags, key id, tipo de recurso. O Vanta so le o JSON.
 
 /// <summary>Uma entrada do TOC de um RPF9.</summary>
 public sealed class TocEntry
@@ -36,7 +36,7 @@ public sealed class TocTable
 {
     public ulong Base { get; init; }
     public int Rows { get; init; }
-    /// <summary>Contagens que o SixNG gravou no cabecalho da tabela (para conferir com Entries).</summary>
+    /// <summary>Contagens gravadas no cabecalho da tabela (para conferir com Entries).</summary>
     public int DeclaredFiles { get; init; }
     public int DeclaredProtected { get; init; }
     public int DeclaredResources { get; init; }

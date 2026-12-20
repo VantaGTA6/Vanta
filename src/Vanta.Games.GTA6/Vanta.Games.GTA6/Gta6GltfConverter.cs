@@ -85,7 +85,7 @@ public static class Gta6GltfConverter
     /// raw vertex colour as _COLOR0), the drawable's own skeleton as a skin (JOINTS_0/WEIGHTS_0 and
     /// JOINTS_1/WEIGHTS_1), and one material per shader with base colour / normal textures as
     /// external PNGs and every texture slot with its role in the material's extras.
-    /// Layout follows SixNG gltf.rs (mesh_glb) so both files import the same way.
+    /// Layout is the same for the drawable and ped exports so both files import the same way.
     /// </summary>
     public static GlbExportStats ExportGlb(Gta6DecodedDrawable drawable, string outPath, GlbExportOptions opt)
     {
@@ -332,7 +332,7 @@ public static class Gta6GltfConverter
             }
 
             // Raw vertex colour stream: meaning not verified, so not COLOR_0 (which Blender multiplies
-            // into the base colour). Same name as SixNG.
+            // into the base colour).
             if (g.Colors0 != null && g.Colors0.Length == vc)
             {
                 byte[] cBuf = new byte[vc * 4];
@@ -340,7 +340,7 @@ public static class Gta6GltfConverter
                     BinaryPrimitives.WriteUInt32LittleEndian(cBuf.AsSpan(i * 4, 4), g.Colors0[i]);
                 attrs["_COLOR0"] = AddAccessor(AppendView(cBuf, 34962), 5121, vc, "VEC4", normalized: true);
 
-                // Tint (SixNG export.rs tint_colours): palette entry = vertex colour blue, row 0 (the default tint),
+                // Tint: palette entry = vertex colour blue, row 0 (the default tint),
                 // sRGB -> linear, alpha 255; an index past the palette is white.
                 if (paletteByShader.TryGetValue(g.ShaderIndex, out var pal))
                 {
@@ -406,7 +406,7 @@ public static class Gta6GltfConverter
             totalTris += g.Indices.Length / 3;
         }
 
-        // ---- Root node: joint roots + meshes (as SixNG: one root named after the drawable)
+        // ---- Root node: joint roots + meshes (one root named after the drawable)
         var rootChildren = new List<int>(jointRoots);
         rootChildren.AddRange(meshNodes);
         nodes.Add(new Dictionary<string, object> { ["name"] = drawable.Name, ["children"] = rootChildren });
@@ -494,7 +494,7 @@ public static class Gta6GltfConverter
 
     /// <summary>
     /// Vertex joint -> skeleton bone. With a bone palette whose hashes name the drawable's own bones
-    /// (90 % or more, as SixNG export.rs) the vertex joint indexes the palette; otherwise it is the
+    /// (90 % or more) the vertex joint indexes the palette; otherwise it is the
     /// skeleton bone index itself. Unknown entries map to -1 (weight dropped).
     /// </summary>
     internal static int[] JointMap(Gta6DecodedGeometry g, int nJoints, Dictionary<uint, int> boneByNameHash, List<string> warnings)
@@ -622,7 +622,7 @@ public static class Gta6GltfConverter
             ["doubleSided"] = true,
             ["pbrMetallicRoughness"] = pbrDict,
         };
-        // Alpha by effect family (SixNG classifies by record flags; on the effects it names, decal / alpha /
+        // Alpha by effect family (classified by record flags; on the effects named, decal / alpha /
         // glass draw blended and cutout draws masked).
         string fxName = fx?.Name?.ToLowerInvariant() ?? "";
         if (fxName.Contains("decal") || fxName.Contains("alpha") || fxName.Contains("glass"))

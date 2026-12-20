@@ -16,8 +16,8 @@ using Xunit.Abstractions;
 namespace Vanta.Games.GTA6.Integration.Tests.Physics;
 
 /// <summary>
-/// Feature 08: fragphys + cloth contra o SixNG (9a248114) rodando no mesmo arquivo. As referencias em Data\ saem de
-/// Data\physref (bin Rust que chama sixng_core::fragphys / cloth; linha de comando em Data\physref\README.txt).
+/// Feature 08: fragphys + cloth contra uma exportacao de referencia rodando no mesmo arquivo. As referencias em Data\ saem de
+/// Data\physref (linha de comando em Data\physref\README.txt).
 /// Sem jogo ou sem SIXNG_DUMPS (so a fiacao) o teste vira Skip.
 /// </summary>
 [Trait("Category", "Physics")]
@@ -39,12 +39,12 @@ public class PhysicsTests
         return (s[..at], Convert.ToInt64(s[(at + 1)..], 16));
     }
 
-    // ---- comparacao com o JSON do SixNG (serde: f32 como double; NaN / inf viram null) ----
+    // ---- comparacao com o JSON da referencia (serde: f32 como double; NaN / inf viram null) ----
 
     static void F(JsonElement e, float v, string what)
     {
-        if (e.ValueKind == JsonValueKind.Null) Assert.True(!float.IsFinite(v), $"{what}: SixNG null, C# {v}");
-        else Assert.True((float)e.GetDouble() == v, $"{what}: SixNG {e.GetDouble():R}, C# {v:R}");
+        if (e.ValueKind == JsonValueKind.Null) Assert.True(!float.IsFinite(v), $"{what}: ref null, C# {v}");
+        else Assert.True((float)e.GetDouble() == v, $"{what}: ref {e.GetDouble():R}, C# {v:R}");
     }
     static void FA(JsonElement e, float[] v, string what)
     {
@@ -156,7 +156,7 @@ public class PhysicsTests
         Assert.Equal(line.GetProperty("type_layers").EnumerateArray().Select(x => x.GetString()!).ToList(), FragTables.LayerNames(p.Archetype.TypeFlags));
     }
 
-    /// <summary>Invariantes do review r3 4.2, sem SixNG: contagens batem com o u64 em ptr-8; massa = soma dos filhos em uso.</summary>
+    /// <summary>Invariantes do review r3 4.2, sem a referencia: contagens batem com o u64 em ptr-8; massa = soma dos filhos em uso.</summary>
     static void Invariants(PedResource r, FragPhysics p)
     {
         int gp = r.SysOff(r.U64(0x20))!.Value;
@@ -167,7 +167,7 @@ public class PhysicsTests
         Assert.True(Math.Abs(sum - p.Archetype.Mass) <= 1e-3 * Math.Max(1.0, p.Archetype.Mass), $"massa {p.Archetype.Mass} vs filhos {sum}");
     }
 
-    // ================= sem jogo: layout sintetico (porta de fragphys.rs::tests) =================
+    // ================= sem jogo: layout sintetico (vetores fixos) =================
 
     static void Put(PedResource r, int at, byte[] b) => Array.Copy(b, 0, r.Sys, at, b.Length);
     static void U32(PedResource r, int at, uint v) => Put(r, at, BitConverter.GetBytes(v));
@@ -360,7 +360,7 @@ public class PhysicsTests
             if (p.TranslationLimits.Count > 0) withTrans++;
             if (p.Children.Any(c => !c.InUse)) spare++;
         }
-        _out.WriteLine($"{lines.Count} fragmentos iguais ao SixNG campo a campo; com limite de rotacao {withRot}, de translacao {withTrans}, com filho reserva {spare}");
+        _out.WriteLine($"{lines.Count} fragmentos iguais ao ref campo a campo; com limite de rotacao {withRot}, de translacao {withTrans}, com filho reserva {spare}");
         Assert.True(withRot > 0 && withTrans > 0 && spare > 0, "a amostra deve cobrir limites de rotacao, translacao e filhos reservas");
     }
 
@@ -393,7 +393,7 @@ public class PhysicsTests
             CompareSummary(line, p, why);
             if (p != null) { Invariants(res, p); ok++; } else fail++;
         }
-        _out.WriteLine($"{lines.Count} entradas ft de levels.rpf (decodificam {ok}, recusadas {fail}) iguais ao SixNG");
+        _out.WriteLine($"{lines.Count} entradas ft de levels.rpf (decodificam {ok}, recusadas {fail}) iguais a referencia");
         Assert.True(ok > 100 && fail > 10, $"amostra deve ter decodificados e recusados ({ok}/{fail})");
     }
 
@@ -423,7 +423,7 @@ public class PhysicsTests
             catch (Exception ex) { diffs.Add($"{line.GetProperty("id").GetString()}: {ex.Message.Replace("\n"," ").Replace("\r","")}"); }
         });
         foreach (var d in diffs.Take(20)) _out.WriteLine(d);
-        _out.WriteLine($"total {lines.Count}, ok {oks.Count} (SixNG {agg.GetProperty("ok").GetInt32()}), divergentes {diffs.Count}");
+        _out.WriteLine($"total {lines.Count}, ok {oks.Count} (ref {agg.GetProperty("ok").GetInt32()}), divergentes {diffs.Count}");
         Assert.Empty(diffs);
         Assert.Equal(agg.GetProperty("total").GetInt32(), lines.Count);
         Assert.Equal(agg.GetProperty("ok").GetInt32(), oks.Count);
@@ -488,7 +488,7 @@ public class PhysicsTests
         for (int i = 0; i < c.Sets.Count; i++) CompareSet(sets[i], c.Sets[i]);
         var bb = line.GetProperty("bbox"); var cb = c.BBox();
         FA(bb[0], cb[0], "bbox min"); FA(bb[1], cb[1], "bbox max");
-        // invariantes (sem SixNG): todo indice de aresta aponta para particula existente
+        // invariantes (sem a referencia): todo indice de aresta aponta para particula existente
         foreach (var s in c.Sets) Assert.All(s.Edges, e => Assert.True(e.A < s.Particles.Count && e.B < s.Particles.Count));
     }
 
@@ -505,7 +505,7 @@ public class PhysicsTests
             CompareCloth(line, PedResource.Load(Archive(arc), off, sysOnly: true));
             if (line.GetProperty("kind").GetString() == "cloth") cloth++; else vol++;
         }
-        _out.WriteLine($"{lines.Count} recursos de packs.rpf iguais ao SixNG (pano {cloth}, volumes {vol})");
+        _out.WriteLine($"{lines.Count} recursos de packs.rpf iguais ao ref (pano {cloth}, volumes {vol})");
         Assert.True(cloth > 100 && vol > 10);
     }
 

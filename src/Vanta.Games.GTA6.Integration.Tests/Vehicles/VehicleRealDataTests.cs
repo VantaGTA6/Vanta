@@ -5,14 +5,14 @@ using Xunit;
 
 namespace Vanta.Games.GTA6.Integration.Tests.Vehicles;
 
-/// <summary>Vehicle assembly on the real game (skipped without GTA6_GAME_DIR and SIXNG_INDEX, the SixNG work\index folder).</summary>
+/// <summary>Vehicle assembly on the real game (skipped without GTA6_GAME_DIR and SIXNG_INDEX, the imported index folder).</summary>
 public class VehicleRealDataTests
 {
     static VehicleLoader Loader()
     {
         TestEnv.RequireGame();
         var index = TestEnv.Setting("SIXNG_INDEX");
-        Skip.IfNot(index.Length > 0 && File.Exists(Path.Combine(index, "levels.json")), "SixNG index not found (set SIXNG_INDEX).");
+        Skip.IfNot(index.Length > 0 && File.Exists(Path.Combine(index, "levels.json")), "Imported index not found (set SIXNG_INDEX).");
         return VehicleLoader.TryCreate(TestEnv.GameDir, index, null, out var why) ?? throw new SkipException(why);
     }
 

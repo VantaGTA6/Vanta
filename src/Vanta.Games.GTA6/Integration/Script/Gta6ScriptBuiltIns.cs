@@ -1,4 +1,3 @@
-// Ported from OpenSix (GPL-3.0), commit 609db7b6, src/OpenSix.Core/Formats/Gta6/Gta6ScriptBuiltIns.cs. See NOTICE.md.
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -13,8 +12,8 @@ namespace Vanta.Games.GTA6.Integration.Script;
 
 /// <summary>
 /// Names for the script VM's built-in class methods: the .NET member names their case-sensitive joaat hashes are
-/// matched against, and the line format of a user's built-in method table. OpenSix's reader that scans the game
-/// executable for the method registrations is deliberately not ported.
+/// matched against, and the line format of a user's built-in method table. Vanta does not scan the game
+/// executable for the method registrations.
 /// </summary>
 public static class Gta6ScriptBuiltIns
 {

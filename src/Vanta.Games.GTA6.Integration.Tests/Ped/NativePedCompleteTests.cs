@@ -15,7 +15,7 @@ namespace Vanta.Games.GTA6.Integration.Tests.Ped;
 /// <summary>
 /// The completed native ped viewer: hide masks (parts under clothes), hair colour presets, hair in the preview,
 /// variation picker and export with the chosen variation. The first tests are offline; the last ones need the game
-/// and the SixNG index (skipped without them).
+/// and the imported index (skipped without them).
 /// </summary>
 public class NativePedCompleteTests
 {
@@ -29,7 +29,7 @@ public class NativePedCompleteTests
         HidesSub = (sub ?? Array.Empty<(string, uint, string)>()).Select(h => (h.Item1, h.Item2, h.Item3)).ToList(),
     };
 
-    // the case of SixNG pedlook.rs `hidden_masks_and_cull_twins` test
+    // the hidden-masks and cull-twins case of the reference
     static List<LookPart> Outfit() => new()
     {
         Part("tshirt_mr1_000_full", "15793985", Array.Empty<(string, string)>()),
@@ -224,7 +224,7 @@ public class NativePedCompleteTests
         Assert.NotNull(hair);
         Assert.NotNull(hair!.PointColours);
         Assert.StartsWith("hair preset", hair.ColourSource);
-        // stored hair colours are dark (SixNG hairtone: brown about 19, 13, 10)
+        // stored hair colours are dark (hair tone: brown about 19, 13, 10)
         Assert.True(hair.PointColours![0].X < 0.5f);
 
         var r = loader.Assemble(look.Model, look.Fit, comps);

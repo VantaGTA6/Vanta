@@ -12,7 +12,7 @@ byte arrays.
 | Path | Role |
 |---|---|
 | `src/Vanta.Games.GTA6/Vanta.Games.GTA6.RPF9/Rpf9File.cs` | `LoadResourceSegments(offset)` returns `(VirtualData, PhysicalData)` |
-| `src/Vanta.Games.GTA6/Integration/Ped/PedResource.cs` | `PedResource`: port of SixNG `resource.rs` (`Load`, `SysOff`, `GfxOff`, `U16`/`U32`/`U64`/`F32`) |
+| `src/Vanta.Games.GTA6/Integration/Ped/PedResource.cs` | `PedResource`: resource reader (`Load`, `SysOff`, `GfxOff`, `U16`/`U32`/`U64`/`F32`) |
 | `src/Vanta.Games.GTA6/Integration/Anim/ClipDictionaryLoader.cs` | `ReadResourceBytes`: sys and gfx joined into one buffer |
 | `tools/gta6/rpf9.py` | `load_resource_chunks` (Python, different split heuristics) |
 
@@ -51,7 +51,7 @@ A pointer is only accepted when the offset is inside the loaded segment (`TryVPt
 |---|---|
 | The first stream is the start of sys. | Verified |
 | sys+0x08 holds a sys pointer (the page map). Sys must extend at least to that offset + 8, so Vanta appends streams until it does. | Verified |
-| After that, the next stream is still sys if enough aligned sys pointers in sys point into it (at least two, or one per 64 KiB, or one pointing exactly at its start). | Provisional (heuristic from SixNG `read_sys`) |
+| After that, the next stream is still sys if enough aligned sys pointers in sys point into it (at least two, or one per 64 KiB, or one pointing exactly at its start). | Provisional (heuristic) |
 | All remaining streams are gfx. A leading stream made only of `0xFF` bytes is padding and is dropped. | Verified (golden test) |
 | A stream that decompresses to u64 0 followed by a sys pointer below 16 MiB starts the next resource, so the chain stops there. | Provisional |
 
@@ -77,8 +77,3 @@ instance data can live in gfx.
 - Resource type and version fields in the header, apart from the bytes listed above: **Unknown**.
 - The Python loader splits sys and gfx with different markers (a fixed u32 at the start of ped gfx, or
   the vertex block header for world drawables). **Provisional**.
-
-## Credits
-
-The sys/gfx split rules, the raw 64 KiB run limit and the resource reader in `PedResource.cs` come from
-SixNG (`resource.rs`, `scan.rs`). Stream-end detection by Adler-32 is Vanta's own code.

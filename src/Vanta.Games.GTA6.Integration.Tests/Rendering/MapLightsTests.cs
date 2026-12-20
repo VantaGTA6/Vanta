@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Vanta.Games.GTA6.Integration.Tests.Rendering;
 
-// Synthetic lines in the shape of SixNG's lights/<archive>/world.jsonl (no game data).
+// Synthetic lines in the shape of an external lights export's lights/<archive>/world.jsonl (no game data).
 public class MapLightsTests
 {
 	const string Spot = """{"p":[10.0,20.0,5.0],"dir":[0,0,-1],"tangent":[1,0,0],"colour":"ff8000","type":2,"intensity":4.0,"range":12.5,"falloff_exponent":8.0,"cone":[20.0,40.0],"time_flags":16773120,"night_only":true,"space":"world"}""";

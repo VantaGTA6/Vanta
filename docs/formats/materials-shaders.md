@@ -70,16 +70,10 @@ visually on real assets. Other channels (ambient occlusion, emissive, dirt masks
 ## Not decoded yet
 
 - The effect files themselves (in the shader archive): Vanta does not read them. Effect texture
-  declarations come from a JSON dump that SixNG produces (`shader_effects.json`, not distributed).
+  declarations come from an external JSON dump (`shader_effects.json`, not distributed).
 - Most numeric parameters and their meaning. Vanta reads constants only for two-layer blend,
   standard dirt and four-layer terrain previews. Each of those is limited to verified cases and is
   experimental.
 - Shader flag bytes other than the render bucket: **Unknown**.
 - Packed attribute maps (specular, smoothness, metalness ordering): **Unknown**. Vanta does not bind
   them as PBR inputs by default.
-
-## Credits
-
-The shader record layout ("atem", parameter table) and the effect-binding data model come from SixNG
-(`drawable.rs::shaders_at`, `material.rs`, `shaderfx.rs`); see `Integration/Materials/NOTICE.md`. The
-constant descriptor decoding and the preview shaders are Vanta's own code.

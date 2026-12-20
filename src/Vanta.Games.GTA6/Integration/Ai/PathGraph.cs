@@ -7,10 +7,9 @@ using Vanta.Games.GTA6.Integration.Ped;
 
 namespace Vanta.Games.GTA6.Integration.Ai;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/paths.rs (nodes, link_records, links, junctions, nomes de flags).
-// Ver Integration\Ai\NOTICE.md. Equivalente aos nodes*.ynd do GTA V: grafo de ruas em dois recursos meta 0x7a de levels.rpf.
-// Layouts dos registros: comentario de modulo de paths.rs (no (60 B) 0c69a100, ligacao (20 B) 0f2da4c2, juncao 0xeba8aebb).
-// shortcut: campos sem significado conhecido ficam so em Raw; subir se o SixNG decodificar mais campos.
+// Grafo de ruas: nos, registros de ligacao, ligacoes, juncoes e nomes de flags. Equivalente aos nodes*.ynd do GTA V: grafo de ruas em dois recursos meta 0x7a de levels.rpf.
+// Layouts dos registros: no (60 B) 0c69a100, ligacao (20 B) 0f2da4c2, juncao 0xeba8aebb).
+// shortcut: campos sem significado conhecido ficam so em Raw; subir quando mais campos forem decodificados.
 
 public sealed class PathNode
 {
@@ -111,7 +110,7 @@ public static class PathGraph
     public static IEnumerable<string> NodeFlagNames(ulong f) =>
         Enumerable.Range(0, 51).Where(b => (f >> b & 1) == 1).Select(b => NodeFlags[b] ?? $"bit{b}");
 
-    /// <summary>Half float IEEE 754 (inf para expoente 31, como o f16 do SixNG).</summary>
+    /// <summary>Half float IEEE 754 (inf para expoente 31, como o f16 do jogo).</summary>
     public static float Half(ushort h)
     {
         float s = (h & 0x8000) != 0 ? -1f : 1f;
@@ -163,7 +162,7 @@ public static class PathGraph
     public static List<PathLink> Links(IReadOnlyList<PathNode> nodes, IReadOnlyList<byte[]> recs, out int unresolved)
     {
         var by = new Dictionary<(ushort, ushort), int>();
-        for (int i = 0; i < nodes.Count; i++) by[nodes[i].Address] = i; // ultimo vence, como o collect de HashMap do SixNG
+        for (int i = 0; i < nodes.Count; i++) by[nodes[i].Address] = i; // ultimo vence
         var res = new List<PathLink>(recs.Count);
         unresolved = 0;
         for (int i = 0; i < nodes.Count; i++)

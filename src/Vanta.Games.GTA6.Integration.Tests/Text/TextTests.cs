@@ -35,7 +35,7 @@ internal static class WorldBoot
 }
 
 /// <summary>
-/// Feature World/Text: tabelas de texto contra o SixNG (9a248114, `sixng text data`). Referencias em Data\text_ref.json
+/// Feature World/Text: tabelas de texto contra a referencia. Referencias em Data\text_ref.json
 /// (contagem, SHA-256 de "hash=texto\n" em ordem de hash, 5 amostras por tabela).
 /// </summary>
 [Trait("Category", "World")]
@@ -66,7 +66,7 @@ public class TextTests
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()))).ToLowerInvariant();
     }
 
-    // ---- sem jogo (portados de text.rs:196 e :205) ----
+    // ---- sem jogo (vetores fixos) ----
 
     [Fact]
     public void Plain_StripsMarkup()
@@ -119,7 +119,7 @@ public class TextTests
 
     [Fact]
     public void LabelHash_MatchesSixngOutput() =>
-        // `sixng text data --label AG_SUR_GEAR_FIRST1_01` imprime "hash":"405d49ee"
+        // a referencia imprime "hash":"405d49ee"
         Assert.Equal(0x405d49eeu, TextCatalog.LabelHash("AG_SUR_GEAR_FIRST1_01"));
 
     // ---- com jogo ----
@@ -129,7 +129,7 @@ public class TextTests
     {
         var c = Catalog();
         var r = Ref();
-        Assert.Equal(r.GetProperty("totalTables").GetInt32(), c.CandidateCount); // 14.482 recursos tipo 111 = 14.482 tabelas do SixNG
+        Assert.Equal(r.GetProperty("totalTables").GetInt32(), c.CandidateCount); // 14.482 recursos tipo 111 = 14.482 tabelas da referencia
     }
 
     [SkippableFact]
@@ -150,7 +150,7 @@ public class TextTests
         }
     }
 
-    /// <summary>Todas as tabelas: 14.482 tabelas e 4.207.881 strings no SixNG (so com TEXT_FULL=1: leva minutos).</summary>
+    /// <summary>Todas as tabelas: 14.482 tabelas e 4.207.881 strings na referencia (so com TEXT_FULL=1: leva minutos).</summary>
     [SkippableFact]
     public void AllTables_TotalsMatchSixng()
     {

@@ -15,8 +15,8 @@ using Xunit.Abstractions;
 namespace Vanta.Games.GTA6.Integration.Tests.Anim;
 
 /// <summary>
-/// Feature 05: leitor de crClipDictionary contra o SixNG (9a248114) rodando no mesmo arquivo.
-/// As referencias em Data\ saem de Data\animref (exemplo Rust que chama sixng_core::anim, a mesma funcao do `sixng clips`).
+/// Feature 05: leitor de crClipDictionary contra uma exportacao de referencia rodando no mesmo arquivo.
+/// As referencias em Data\ saem de Data\animref.
 /// </summary>
 [Trait("Category", "Anim")]
 public class AnimTests
@@ -36,7 +36,7 @@ public class AnimTests
         return ClipDictionaryLoader.Load(AnimRpf, OffsetOf(id));
     }
 
-    // ---- sem jogo: dados sinteticos (portados dos testes de anim.rs) ----
+    // ---- sem jogo: dados sinteticos (vetores fixos) ----
 
     static Animation Ramp(uint hash, int frames, float duration, float baseVal)
     {
@@ -104,7 +104,7 @@ public class AnimTests
 
     // ---- contra o jogo ----
 
-    /// <summary>451 dicionarios (1 a cada 150 da lista do SixNG + 40 da Lucia): contagens iguais as do SixNG.</summary>
+    /// <summary>451 dicionarios (1 a cada 150 da lista da referencia + 40 da Lucia): contagens iguais as da referencia.</summary>
     [SkippableFact]
     public void Census_MatchesSixng()
     {
@@ -117,7 +117,7 @@ public class AnimTests
             using var j = JsonDocument.Parse(line);
             var r = j.RootElement;
             string id = r.GetProperty("id").GetString()!;
-            Assert.False(r.TryGetProperty("error", out _), $"SixNG falhou em {id}; a referencia deveria ter 0 erros");
+            Assert.False(r.TryGetProperty("error", out _), $"A referencia falhou em {id}; a referencia deveria ter 0 erros");
             ClipDictionary d;
             try { d = Load(id); }
             catch (Exception e) { bad.Add($"{id}: {e.Message}"); continue; }
@@ -133,7 +133,7 @@ public class AnimTests
                 dur += c.Duration;
             }
             int frames = d.Animations.Sum(a => a.Frames);
-            void Chk(string what, double exp, double act) { if (exp != act) bad.Add($"{id} {what}: SixNG {exp}, C# {act}"); }
+            void Chk(string what, double exp, double act) { if (exp != act) bad.Add($"{id} {what}: ref {exp}, C# {act}"); }
             if (d.Name != r.GetProperty("name").GetString()) bad.Add($"{id} name: {r.GetProperty("name").GetString()} vs {d.Name}");
             Chk("clips", r.GetProperty("clips").GetInt32(), d.Clips.Count);
             Chk("animations", r.GetProperty("animations").GetInt32(), d.Animations.Count);
@@ -162,10 +162,10 @@ public class AnimTests
     {
         if (exp.ValueKind == JsonValueKind.Null) { Assert.Null(act); return; }
         Assert.NotNull(act);
-        for (int i = 0; i < 4; i++) Assert.True(BitConverter.SingleToInt32Bits(F(exp[i])) == BitConverter.SingleToInt32Bits(act[i]), $"{what}[{i}]: SixNG {F(exp[i])}, C# {act[i]}");
+        for (int i = 0; i < 4; i++) Assert.True(BitConverter.SingleToInt32Bits(F(exp[i])) == BitConverter.SingleToInt32Bits(act[i]), $"{what}[{i}]: ref {F(exp[i])}, C# {act[i]}");
     }
 
-    /// <summary>Clipes, janelas, animacoes e valores de frame (bit a bit) de 4 dicionarios da Lucia, contra o SixNG.</summary>
+    /// <summary>Clipes, janelas, animacoes e valores de frame (bit a bit) de 4 dicionarios da Lucia, contra a referencia.</summary>
     [SkippableTheory]
     [InlineData("anim.rpf@6f548010")] // gameplay@ai_combat@lucia@unarmed@base@standing@hold@walk@stance_n@crossing (1 clipe, 3 animacoes)
     [InlineData("anim.rpf@6f530010")] // ...@hold@idle@stance_lw
@@ -245,7 +245,7 @@ public class AnimTests
         _out.WriteLine($"{d.Name}: {d.Clips.Count} clipes, {d.Animations.Count} animacoes, {values} valores de frame iguais bit a bit");
     }
 
-    /// <summary>Lista pelo TOC os dicionarios de uma fatia de recursos e confere nomes e offsets com a lista completa do SixNG.</summary>
+    /// <summary>Lista pelo TOC os dicionarios de uma fatia de recursos e confere nomes e offsets com a lista completa da referencia.</summary>
     [SkippableFact]
     public void TocListing_MatchesSixngNames()
     {
@@ -260,14 +260,14 @@ public class AnimTests
         var toc = JsonTocProvider.Load(tocPath);
         int resources = toc.Tables.Sum(t => t.Entries.Count(e => e.ResourceType.HasValue));
         var got = ClipDictionaryLoader.List(AnimRpf, toc, skip: 20000, take: 3000);
-        _out.WriteLine($"tabelas={toc.Tables.Count} recursos_no_toc={resources} SixNG={sixng.Count} dicionarios_na_fatia={got.Count}");
+        _out.WriteLine($"tabelas={toc.Tables.Count} recursos_no_toc={resources} ref={sixng.Count} dicionarios_na_fatia={got.Count}");
         Assert.True(got.Count > 100);
         foreach (var g in got)
         {
-            Assert.True(sixng.TryGetValue(g.Offset, out var name), $"{g.Id()} ({g.Name}) nao esta na lista do SixNG");
+            Assert.True(sixng.TryGetValue(g.Offset, out var name), $"{g.Id()} ({g.Name}) nao esta na lista de referencia");
             Assert.Equal(name, g.Name);
         }
-        // sentido inverso: todo dicionario do SixNG cujo offset cai na fatia do TOC aparece na lista
+        // sentido inverso: todo dicionario da referencia cujo offset cai na fatia do TOC aparece na lista
         var slice = toc.Tables.SelectMany(t => t.Entries.Select(e => (long)(t.Base + e.Offset) + 0x10)).ToHashSet();
         Assert.All(got, g => Assert.Contains(g.Offset, slice));
     }
@@ -388,7 +388,7 @@ public class AnimTests
         var mine = got.ToDictionary(g => g.Offset, g => g.Name);
         int onlyMine = mine.Keys.Count(k => !sixng.ContainsKey(k)), onlySixng = sixng.Keys.Count(k => !mine.ContainsKey(k));
         int diffName = mine.Count(kv => sixng.TryGetValue(kv.Key, out var n) && n != kv.Value);
-        _out.WriteLine($"TOC: {got.Count} dicionarios; SixNG: {sixng.Count}; so no TOC: {onlyMine}; so no SixNG: {onlySixng}; nomes diferentes: {diffName}");
+        _out.WriteLine($"TOC: {got.Count} dicionarios; ref: {sixng.Count}; so no TOC: {onlyMine}; so no ref: {onlySixng}; nomes diferentes: {diffName}");
         foreach (var k in sixng.Keys.Where(k => !mine.ContainsKey(k)).Take(15)) { var b = ClipDictionaryLoader.ReadResourceBytes(AnimRpf, k); _out.WriteLine($"ausente: anim.rpf@{k:x} {sixng[k]} bytes_lidos={b.Length} ptr08={(b.Length > 16 ? BitConverter.ToUInt64(b, 8):0):x} ptr48={(b.Length > 0x50 ? BitConverter.ToUInt64(b, 0x48):0):x}"); }
         Assert.Equal(0, diffName);
         Assert.Equal(sixng.Count, got.Count);

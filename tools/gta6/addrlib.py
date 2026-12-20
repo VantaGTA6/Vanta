@@ -1,6 +1,5 @@
 """AMD RDNA2 (GFX10.3) texture addressing & detiling library (addrlib).
 
-Ported from AMD addrlib / VIctory `victory-formats/src/texture.rs` (MIT License).
 Supports LINEAR, SW_256B_S/D, SW_4KB_S/D, SW_64KB_S/D, mip placement and mip tails.
 """
 

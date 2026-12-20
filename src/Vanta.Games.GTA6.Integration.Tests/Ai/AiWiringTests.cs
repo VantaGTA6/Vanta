@@ -33,7 +33,7 @@ public class AiWiringTests
         Assert.NotNull(AiIntegration.NavMeshesArchive);
         Assert.NotNull(AiIntegration.LevelsArchive);
 
-        // Use the reference TOC to locate the tile, then load it through the product integration.
+        // Use the imported TOC to locate the tile, then load it through the product integration.
         var toc = new JsonTocProvider(TestEnv.DumpsDir).Get("navmeshes.rpf");
         Assert.Contains(0x1001e5010L, AiIntegration.ResourceOffsets(toc));
         var t = AiIntegration.LoadTile(0x1001e5010L);

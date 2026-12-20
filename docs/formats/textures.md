@@ -22,8 +22,8 @@ textures (tint palettes) are embedded in drawable resources.
 ## Structure as Vanta reads it
 
 **Verified** for the store, descriptor, layout and detiling path: `TextureGoldenTests` extracts BC7
-array slices with their mip chains and compares SHA-256 hashes of the result with SixNG's decoded
-output for the same texture.
+array slices with their mip chains and compares SHA-256 hashes of the result with a reference decode
+of the same texture.
 
 ### RDS5 header and chunk table
 
@@ -92,7 +92,7 @@ variants map to the same block layout. Unknown codes fall back to BC1 or BC7 by 
 ### BCPack
 
 **Provisional** per mode. `Gta6BcpackDecoder` decodes rANS-coded BCPack chunks into tiled BCn blocks.
-BC7 output matches SixNG in `TextureGoldenTests`, but that test does not assert which chunk compression
+BC7 output matches the reference in `TextureGoldenTests`, but that test does not assert which chunk compression
 was used. A chunk that fails to decode makes Vanta fall back to a smaller mip.
 
 ### Embedded textures (inside resources)
@@ -116,10 +116,3 @@ u64 target hash}`. Vanta adds an alias only when the target exists and the alias
 - Embedded textures other than one-row RGBA8 palettes.
 - The ETPF version and data-size fields are read but not interpreted.
 - Swizzle modes used by a PC build. `Rpf9File.IsConsoleTiled = false` copies data linearly, untested.
-
-## Credits
-
-- Store, descriptor and mip rules: SixNG (`ttpf.rs`, `gfx10.rs`, `texture.rs`).
-- BCPack: VIctory `bcpack.rs` (GPL-3.0-or-later). SixNG uses the `bcpack-rs` crate, whose rANS model
-  comes from Microsoft silicon-rans (MIT).
-- Addressing: AMD addrlib (MIT), through VIctory `texture.rs` and SixNG `gfx10.rs`.

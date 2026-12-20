@@ -12,9 +12,9 @@ using Xunit.Abstractions;
 namespace Vanta.Games.GTA6.Integration.Tests.Ped;
 
 /// <summary>
-/// The native assembly against the reference SixNG wrote for Lucia (<c>ped_ref\outfit.log</c> + <c>lucia.glb</c>):
+/// The native assembly against the reference written for Lucia (<c>ped_ref\outfit.log</c> + <c>lucia.glb</c>):
 /// same parts (by archive offset), same master skeleton, so the union skeleton and the helper-bone binds must agree.
-/// Needs the game and the reference: skipped without them.
+/// Needs the game and the imported index: skipped without them.
 /// </summary>
 public class NativePedGoldenTests
 {
@@ -82,7 +82,7 @@ public class NativePedGoldenTests
         var sk = r.Drawable.Skeleton!;
         using var d = PedRef.Json("outfit.log");
         int joints = d.RootElement.GetProperty("result").GetProperty("joints").GetInt32();
-        _out.WriteLine($"bones={sk.Bones.Count} (SixNG {joints}) added={r.AddedBones.Count} unresolved={r.UnresolvedInfluences}");
+        _out.WriteLine($"bones={sk.Bones.Count} (ref {joints}) added={r.AddedBones.Count} unresolved={r.UnresolvedInfluences}");
         foreach (var w in r.Warnings) _out.WriteLine("warn " + w);
         foreach (var p in r.Parts) _out.WriteLine($"{p.Drawable}: {string.Join(" | ", p.Notes)}");
 
@@ -128,10 +128,10 @@ public class NativePedGoldenTests
         using var d = PedRef.Json("outfit.log");
         var res = d.RootElement.GetProperty("result");
         int tris = res.GetProperty("parts").EnumerateArray().Sum(p => p.GetProperty("triangles").GetInt32());
-        _out.WriteLine($"joints {stats.Joints} (SixNG {res.GetProperty("joints").GetInt32()}), triangles {stats.Triangles} (SixNG {tris}), skinned meshes {stats.SkinnedMeshes}/{stats.Meshes}");
+        _out.WriteLine($"joints {stats.Joints} (ref {res.GetProperty("joints").GetInt32()}), triangles {stats.Triangles} (ref {tris}), skinned meshes {stats.SkinnedMeshes}/{stats.Meshes}");
         foreach (var w in stats.Warnings) _out.WriteLine("warning " + w);
         // Known gap, outside the ped assembly: Gta6DrawableDecoder's ped-component layout reads one model record, and this
-        // bracelet decodes 912 of SixNG's 1966 triangles (hypothesis: a second model). Every other part must match exactly.
+        // bracelet decodes 912 of the reference's 1966 triangles (hypothesis: a second model). Every other part must match exactly.
         var knownDecoderGap = new HashSet<string> { "braceletchain_fr1_004_small_ws00_full" };
         foreach (var p in res.GetProperty("parts").EnumerateArray())
         {
@@ -184,7 +184,7 @@ public class NativePedGoldenTests
         }
         foreach (var p in pieces)
         {
-            _out.WriteLine($"{p.Name}: {Count(ours, p.Name)} points (SixNG {Count(refg, p.Name)})");
+            _out.WriteLine($"{p.Name}: {Count(ours, p.Name)} points (ref {Count(refg, p.Name)})");
             Assert.Equal(Count(refg, p.Name), Count(ours, p.Name));
             Assert.Equal(1, ours.GetProperty("meshes").EnumerateArray().First(x => x.GetProperty("name").GetString() == p.Name).GetProperty("primitives")[0].GetProperty("mode").GetInt32());
         }

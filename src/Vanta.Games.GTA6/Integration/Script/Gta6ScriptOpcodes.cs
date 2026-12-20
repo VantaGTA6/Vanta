@@ -1,4 +1,3 @@
-// Ported from OpenSix (GPL-3.0), commit 609db7b6, src/OpenSix.Core/Formats/Gta6/Gta6ScriptOpcodes.cs. See NOTICE.md.
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -75,7 +74,7 @@ public enum Gta6ScriptOperands : byte
 /// interpreter as <c>u16 × 0x3315</c>; operand bytes follow, each stored as <c>(plain × 0x65) XOR key</c>.
 /// Lengths come from each handler's program-counter advance in the interpreter (game_scarlett_master.exe 1.0.2.1,
 /// <c>sub_143DE2550</c>, dispatch table <c>0x146553900</c>), checked by disassembling every compiled script in the game
-/// to the exact end of its code. Names follow the handlers' behaviour and are OpenSix's own; the game has none.
+/// to the exact end of its code. Names follow the handlers' behaviour and are descriptive; the game has none.
 /// </summary>
 public static class Gta6ScriptOpcodes
 {

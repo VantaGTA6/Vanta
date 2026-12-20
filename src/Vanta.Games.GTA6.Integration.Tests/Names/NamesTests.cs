@@ -50,7 +50,7 @@ public class NamesTests
     [Fact]
     public void AssetId_SixNgVectors()
     {
-        // meta7a.rs::asset_id_tests (SixNG 9a248114): modelo -> asset id do elemento do pack de veiculos
+        // vetores conhecidos: modelo -> asset id do elemento do pack de veiculos
         Assert.Equal(0x2da250cdad02445cUL, NameHash.AssetId("declasse500_bumf_01"));
         Assert.Equal(0xe0da7376852ea1faUL, NameHash.AssetId("declasse500_pickup"));
         Assert.Equal(0x41c75e89df709658UL, NameHash.AssetId("Declasse500_Sunshade"));
@@ -112,7 +112,7 @@ public class NamesTests
     }
 
     // Nao circular: o hash do parametro vem dos registros de shader do JOGO (food_trailer_02a e ped_tshirt); o nome vem do
-    // shader_effects.json (SixNG). O dicionario resolve esse hash para o mesmo nome, e joaat(nome) == hash do jogo.
+    // shader_effects.json (importado). O dicionario resolve esse hash para o mesmo nome, e joaat(nome) == hash do jogo.
     [SkippableFact]
     public void ShaderParameters_GameHashes_ResolveToSixngNames()
     {
@@ -137,12 +137,12 @@ public class NamesTests
                 foreach (var t in fx.Textures.Where(t => t.Name != null))
                 {
                     named++;
-                    Assert.Equal(t.ParamHash, NameHash.Joaat(t.Name));   // nome do SixNG -> joaat == hash do dump
+                    Assert.Equal(t.ParamHash, NameHash.Joaat(t.Name));   // nome da referencia -> joaat == hash do dump
                     Assert.Contains(t.ParamHash, rec.ParamHashes);       // e o registro do JOGO tem esse hash (effect conhecido)
                 }
             }
         }
-        _out.WriteLine($"{seen} hashes de parametro lidos do jogo; {named} bindings nomeados do SixNG conferidos contra joaat e contra o registro");
+        _out.WriteLine($"{seen} hashes de parametro lidos do jogo; {named} bindings nomeados do ref conferidos contra joaat e contra o registro");
         Assert.True(seen > 100);
         Assert.True(named > 100, "poucos bindings nomeados conferidos");
     }

@@ -13,10 +13,10 @@ using Xunit.Abstractions;
 namespace Vanta.Games.GTA6.Integration.Tests.Export;
 
 /// <summary>
-/// Etapas 1 e 2 do export para Blender, comparadas com o SixNG no mesmo arquivo do jogo.
+/// Etapas 1 e 2 do export para Blender, comparadas com a referencia no mesmo arquivo do jogo.
 /// Referências: VANTA_BLENDER_REF (or the same key in TestEnv.local.json), geradas com
-///   sixng extract levels.rpf --id levels.rpf@fe720c010 -o &lt;ref&gt;\ft      (porta com esqueleto)
-///   sixng extract levels.rpf --id levels.rpf@220e64010 -o &lt;ref&gt;\trailer (objeto estático)
+///   levels.rpf@fe720c010 -> &lt;ref&gt;\ft      (porta com esqueleto)
+///   levels.rpf@220e64010 -> &lt;ref&gt;\trailer (objeto estático)
 /// </summary>
 [Trait("Category", "BlenderExport")]
 public class BlenderExportTests
@@ -42,7 +42,7 @@ public class BlenderExportTests
     }
 
     static void RequireRef(string dir) =>
-        Xunit.Skip.IfNot(File.Exists(Path.Combine(dir, "model.glb")), $"Referência SixNG ausente: {dir} (ver o comentário da classe).");
+        Xunit.Skip.IfNot(File.Exists(Path.Combine(dir, "model.glb")), $"Referência ausente: {dir} (ver o comentário da classe).");
 
     static void EnsureMaterialsDb()
     {
@@ -120,7 +120,7 @@ public class BlenderExportTests
         Assert.True(ibmDiff < 1e-4f, $"IBM diff {ibmDiff}");
         Assert.True(matDiff < 1e-4f, $"joint matrix diff {matDiff}");
 
-        // vertices: same count; every vertex's dominant joint (by name) matches SixNG at the same position
+        // vertices: same count; every vertex's dominant joint (by name) matches the reference at the same position
         var refDom = DominantJointByPosition(refg, rNames);
         int total = 0, matched = 0, missing = 0;
         foreach (var (name, attrs, _) in ours.Primitives())
@@ -139,7 +139,7 @@ public class BlenderExportTests
             }
         }
         int refTotal = refg.Primitives().Sum(p => (int)refg.Json.GetProperty("accessors")[p.Attrs.GetProperty("POSITION").GetInt32()].GetProperty("count").GetInt32());
-        _out.WriteLine($"vertices: Vanta {total}, SixNG {refTotal}; dominant joint equal {matched}, position not found {missing}");
+        _out.WriteLine($"vertices: Vanta {total}, ref {refTotal}; dominant joint equal {matched}, position not found {missing}");
         Assert.Equal(refTotal, total);
         Assert.Equal(0, missing);
         Assert.Equal(total, matched);
@@ -195,7 +195,7 @@ public class BlenderExportTests
         var ours = new GlbFile(r.Files[0]);
         var refg = new GlbFile(Path.Combine(DoorRef, "model.glb"));
 
-        // SixNG: per material the hash of the diffusetex / bumptex parameter
+        // reference: per material the hash of the diffusetex / bumptex parameter
         var refAlbedo = new HashSet<string>();
         var refNormal = new HashSet<string>();
         foreach (var m in refg.Arr("materials").EnumerateArray())
@@ -217,7 +217,7 @@ public class BlenderExportTests
         Assert.Equal(refAlbedo.OrderBy(x => x), ourAlbedo.OrderBy(x => x));
         Assert.Equal(refNormal.OrderBy(x => x), ourNormal.OrderBy(x => x));
 
-        // base colour pixels: our PNG against SixNG's PNG of the same texture
+        // base colour pixels: our PNG against the reference's PNG of the same texture
         int compared = 0;
         foreach (var h in refAlbedo)
         {
@@ -232,7 +232,7 @@ public class BlenderExportTests
             int maxd = 0;
             for (int i = 0; i < a.Length; i++)
             {
-                if (i % 4 == 3) continue; // alpha: SixNG may drop it on opaque textures
+                if (i % 4 == 3) continue; // alpha: the reference may drop it on opaque textures
                 int d = Math.Abs(a[i] - b[i]);
                 sum += d;
                 maxd = Math.Max(maxd, d);
@@ -246,7 +246,7 @@ public class BlenderExportTests
         Assert.True(r.Stats.Images >= ourAlbedo.Count + ourNormal.Count);
     }
 
-    /// <summary>Tint (paleta embutida -> COLOR_0) e alphaMode iguais ao SixNG.</summary>
+    /// <summary>Tint (paleta embutida -> COLOR_0) e alphaMode iguais a referencia.</summary>
     [SkippableFact]
     public void Door_TintAndAlphaMatchSixng()
     {
@@ -293,7 +293,7 @@ public class BlenderExportTests
                 if (ok) equal++;
             }
         }
-        _out.WriteLine($"COLOR_0 igual ao SixNG em {equal}/{total} vértices; cores: {string.Join(" ", seen)}");
+        _out.WriteLine($"COLOR_0 igual ao ref em {equal}/{total} vértices; cores: {string.Join(" ", seen)}");
         Assert.Equal(total, equal);
 
         // alphaMode per material, matched by base colour hash
@@ -306,13 +306,13 @@ public class BlenderExportTests
             return null;
         }
         string Alpha(System.Text.Json.JsonElement m) => m.TryGetProperty("alphaMode", out var a) ? a.GetString() : "OPAQUE";
-        // two SixNG materials (decal and glass) share a base colour texture: both blended
+        // two reference materials (decal and glass) share a base colour texture: both blended
         var refAlpha = refg.Arr("materials").EnumerateArray().Where(m => Albedo(m, true) != null)
             .GroupBy(m => Albedo(m, true)).ToDictionary(g => g.Key, g => Alpha(g.First()));
         foreach (var m in ours.Arr("materials").EnumerateArray())
         {
             string a = Albedo(m, false);
-            _out.WriteLine($"{m.GetProperty("name").GetString()}: {Alpha(m)} (SixNG {refAlpha.GetValueOrDefault(a)})");
+            _out.WriteLine($"{m.GetProperty("name").GetString()}: {Alpha(m)} (ref {refAlpha.GetValueOrDefault(a)})");
             Assert.Equal(refAlpha[a], Alpha(m));
         }
     }
@@ -329,15 +329,15 @@ public class BlenderExportTests
         int Verts(GlbFile g) => g.Primitives().Sum(p => g.Json.GetProperty("accessors")[p.Attrs.GetProperty("POSITION").GetInt32()].GetProperty("count").GetInt32());
         int Tris(GlbFile g) => g.Json.GetProperty("meshes").EnumerateArray().SelectMany(m => m.GetProperty("primitives").EnumerateArray())
             .Sum(p => g.Json.GetProperty("accessors")[p.GetProperty("indices").GetInt32()].GetProperty("count").GetInt32() / 3);
-        _out.WriteLine($"Vanta: {Verts(ours)} vértices, {Tris(ours)} triângulos; SixNG: {Verts(refg)}, {Tris(refg)}");
+        _out.WriteLine($"Vanta: {Verts(ours)} vértices, {Tris(ours)} triângulos; ref: {Verts(refg)}, {Tris(refg)}");
         Assert.Equal(Verts(refg), Verts(ours));
         Assert.Equal(Tris(refg), Tris(ours));
     }
 
     /// <summary>
-    /// Etapa 2: ped inteiro pelo caminho nativo do Vanta (Gta6BlenderExport.ExportPed -> NativePedLoader, sem sixng.exe):
-    /// Lucia, primeiro outfit. Precisa do jogo e do índice do SixNG (work\index); sem eles vira Skip.
-    /// A comparação com a referência do SixNG por partes está em Ped\NativePedGoldenTests.
+    /// Etapa 2: ped inteiro pelo caminho nativo do Vanta (Gta6BlenderExport.ExportPed -> NativePedLoader):
+    /// Lucia, primeiro outfit. Precisa do jogo e do índice da referencia (work\index); sem eles vira Skip.
+    /// A comparação com a referência da referencia por partes está em Ped\NativePedGoldenTests.
     /// </summary>
     [SkippableFact]
     public void Lucia_PedExportRunsInProcess()
@@ -359,7 +359,7 @@ public class BlenderExportTests
         if (r.Files.Count > 1) _out.WriteLine($"cabelo: {new GlbFile(r.Files[1]).Count("meshes")} peças");
     }
 
-    /// <summary>Árvore do Explorer pelo índice do SixNG: a porta aparece pelo nome e exporta pela entrada.</summary>
+    /// <summary>Árvore do Explorer pelo índice da referencia: a porta aparece pelo nome e exporta pela entrada.</summary>
     [SkippableFact]
     public void ArchiveIndexTree_NamesEntriesAndExports()
     {

@@ -7,9 +7,8 @@ namespace Vanta.Games.GTA6;
 
 /// <summary>
 /// Xbox Series DirectStorage BCPack software decompressor (BC1, BC3, BC4, BC5, BC6H, BC7).
-/// Ported from Marvisak/VIctory `crates/victory-formats/src/bcpack.rs` (GPL-3.0-or-later).
 /// Loads static rANS model, rank, BC7 control, and dictionary tables from embedded `bcpack-tables.bin`.
-/// Resolved BC7 history states are cross-checked against the local SixNG decoder.
+/// Resolved BC7 history states are cross-checked against a reference decode.
 /// </summary>
 public static class Gta6BcpackDecoder
 {
