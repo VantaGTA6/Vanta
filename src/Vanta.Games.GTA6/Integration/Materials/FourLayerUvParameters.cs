@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Vanta.Games.GTA6.Integration.Materials;
 
-/// <summary>UV transforms evidenced by the local SixNG material.rs four_layer_uv.
+/// <summary>UV transforms of the four-layer ground effects.
 /// This recovers coordinates only, not height blend, tint, PXM or lookup weights.</summary>
 public readonly record struct FourLayerUvParameters(Vector4 First, Vector4 Second, Vector4 Selectors, bool FixedUv1)
 {

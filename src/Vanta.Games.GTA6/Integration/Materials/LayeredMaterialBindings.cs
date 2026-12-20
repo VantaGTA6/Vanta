@@ -38,7 +38,7 @@ public static class LayeredMaterialBindings
         }
         if (effect.Name is "standard_uber_4lyr_pxm_hbb" or "standard_uber_4lyr_pxm_hbb_fixuv1" or "standard_uber_4lyr_spx_dm_hbb" or "standard_uber_4lyr_dpm_dm_hbb_uv3")
         {
-            // Data maps paired by local SixNG material.rs SLOTS (14,15,4 etc.)
+            // Data maps paired by material texture slot (14, 15, 4 etc.)
             // MaterialA is packed data, not the legacy renderer's ParamsMap.
             return new Inputs(Array.AsReadOnly(new[]
             {
