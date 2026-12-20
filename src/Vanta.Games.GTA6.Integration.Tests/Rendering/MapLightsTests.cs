@@ -31,10 +31,74 @@ public class MapLightsTests
 	}
 
 	[Fact]
+	public void ReadsHexTimeMaskAsWrittenBySixNG()
+	{
+		// SixNG writes the mask as hex: e0007f = hours 0-6 and 21-23 (a night-only lamp).
+		var l = MapLightGrid.Parse(Spot.Replace("\"time_flags\":16773120", "\"time_flags\":\"e0007f\""));
+		Assert.Equal(0xE0007Fu, l.TimeFlags);
+		Assert.True(l.IsOnAt(2));
+		Assert.False(l.IsOnAt(12));
+		Assert.True(l.IsOnAt(22));
+		var always = MapLightGrid.Parse(Spot.Replace("\"time_flags\":16773120", "\"time_flags\":\"ffffff\""));
+		Assert.True(always.IsOnAt(12));
+	}
+
+	[Fact]
+	public void BinaryCacheRoundTripsEveryField()
+	{
+		var grid = new MapLightGrid();
+		var a = MapLightGrid.Parse(Spot);
+		a.Extents = new Vector3(1, 2, 3);
+		grid.Add(a);
+		grid.Add(MapLightGrid.Parse(Spot.Replace("[10.0,20.0,5.0]", "[300.0,-20.0,1.0]")));
+		using var stream = new MemoryStream();
+		MapLightCache.Write(stream, grid);
+		stream.Position = 0;
+		var back = MapLightCache.Read(stream);
+		Assert.Equal(2, back.Count);
+		var near = new List<MapLight>();
+		back.Query(new Vector3(10, 20, 5), 1f, near);
+		var b = Assert.Single(near);
+		Assert.Equal(a.Position, b.Position);
+		Assert.Equal(a.Direction, b.Direction);
+		Assert.Equal(a.Extents, b.Extents);
+		Assert.Equal(a.Colour, b.Colour);
+		Assert.Equal((a.Type, a.Intensity, a.Range, a.FalloffExponent), (b.Type, b.Intensity, b.Range, b.FalloffExponent));
+		Assert.Equal((a.ConeInnerDeg, a.ConeOuterDeg, a.TimeFlags, a.NightOnly), (b.ConeInnerDeg, b.ConeOuterDeg, b.TimeFlags, b.NightOnly));
+	}
+
+	[Fact]
+	public void LoadWritesThenUsesTheCache()
+	{
+		string dir = Path.Combine(Path.GetTempPath(), "vanta-light-cache-" + System.Guid.NewGuid().ToString("N"));
+		string path = Path.Combine(dir, "world.jsonl");
+		string old = MapLightCache.Directory;
+		try
+		{
+			Directory.CreateDirectory(dir);
+			MapLightCache.Directory = Path.Combine(dir, "cache");
+			File.WriteAllLines(path, new[] { Spot, Interior });
+			Assert.Equal(1, MapLightGrid.Load(path).Count);
+			string cache = MapLightCache.PathFor(path);
+			Assert.True(File.Exists(cache));
+			var cached = MapLightCache.TryRead(cache);
+			Assert.Equal(1, cached.Count);
+			Assert.Equal(1, cached.Skipped);
+		}
+		finally
+		{
+			MapLightCache.Directory = old;
+			Directory.Delete(dir, true);
+		}
+	}
+
+	[Fact]
 	public void SkipsGroupLocalLightsAndBadLines()
 	{
 		Assert.Null(MapLightGrid.Parse(Interior));
 		string path = Path.GetTempFileName();
+		string oldCache = MapLightCache.Directory;
+		MapLightCache.Directory = null;
 		try
 		{
 			File.WriteAllLines(path, new[] { Spot, Interior, "{not json", "" });
@@ -48,7 +112,7 @@ public class MapLightsTests
 			grid.Query(new Vector3(500, 0, 0), 30f, near);
 			Assert.Empty(near);
 		}
-		finally { File.Delete(path); }
+		finally { File.Delete(path); MapLightCache.Directory = oldCache; }
 	}
 
 	[Fact]
