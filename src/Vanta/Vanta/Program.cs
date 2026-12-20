@@ -28,11 +28,34 @@ internal static class Program
 		Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
 		Application.EnableVisualStyles();
 		Application.SetCompatibleTextRenderingDefault(defaultValue: false);
+		var bench = VantaBench.ParseArguments(args);
 		if (Array.IndexOf(args, "--diagnostics") >= 0)
 			VantaDiagnostics.Start(EncodePng);
 		else
 			Vanta.Forms.GameFolderPrompt.EnsureGameFolders();
-		Application.Run(new MainForm());
+		if (bench == null)
+		{
+			Application.Run(new MainForm());
+			return;
+		}
+
+		// Benchmark: fixed client size, process-only setting overrides, exit when the report is written.
+		Settings.Load();
+		VantaBench.ApplySettingOverrides(bench);
+		var form = new MainForm();
+		int at = Array.IndexOf(args, "--bench-size");
+		var size = at >= 0 && at + 1 < args.Length && args[at + 1].Split('x') is [var w, var h]
+			&& int.TryParse(w, out int width) && int.TryParse(h, out int height)
+			? new Size(Math.Clamp(width, 320, 7680), Math.Clamp(height, 240, 4320)) : new Size(1600, 900);
+		form.StartPosition = FormStartPosition.Manual;
+		form.Location = new Point(0, 0);
+		form.ClientSize = size;
+		VantaBench.Start(bench, EncodePng, code => form.BeginInvoke(() =>
+		{
+			Environment.ExitCode = code;
+			form.Close();
+		}));
+		Application.Run(form);
 	}
 
 	private static byte[] EncodePng(VantaDiagnostics.Frame frame)

@@ -106,7 +106,10 @@ public class Renderer
 	{
 		_collectProjectDraws = false;
 		var stats = new VantaDiagnostics.FrameStats(CurrentFrame, _drawnProjectPlacements.Count,
-			_projectMeshDraws, cpuRenderMilliseconds, WindowWidth, WindowHeight);
+			_projectMeshDraws, cpuRenderMilliseconds, WindowWidth, WindowHeight,
+			MeshDraws: RenderedMeshesStat.FrameCounter, Entities: RenderedEntitiesStat.FrameCounter,
+			Lights: RenderedLightsStat.FrameCounter, Views: RenderedViewsStat.FrameCounter,
+			VramEstimateBytes: GraphicsMemoryUseStat.TotalBytes, VramLocalBytes: DXMan.QueryLocalVideoMemoryUsage());
 		_drawnProjectPlacements.Clear();
 		return stats;
 	}

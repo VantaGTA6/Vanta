@@ -54,6 +54,33 @@ public static class Settings
 		}
 	}
 
+	/// <summary>Overrides a setting for this process (benchmarks, A/B runs). Applies to settings registered
+	/// later as well. Not persisted unless something calls <see cref="Save"/>.</summary>
+	public static bool Override(string name, string value)
+	{
+		string key = name.ToLowerInvariant();
+		lock (SyncRoot)
+		{
+			LoadedValues[key] = new Setting(name, value);
+			return !AllSettings.TryGetValue(key, out var setting) || setting.Parse(value);
+		}
+	}
+
+	/// <summary>Current values of the registered settings whose names start with one of the prefixes.</summary>
+	public static SortedDictionary<string, string> Snapshot(string[] prefixes)
+	{
+		var result = new SortedDictionary<string, string>(StringComparer.Ordinal);
+		lock (SyncRoot)
+		{
+			foreach (var setting in AllSettings.Values)
+			{
+				if (Array.Exists(prefixes, p => setting.Name.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+					result[setting.Name] = setting.ToString();
+			}
+		}
+		return result;
+	}
+
 	public static string Save()
 	{
 		StringBuilder stringBuilder = new StringBuilder();

@@ -19,6 +19,9 @@ public class Statistic
 
 	public int CounterValue;
 
+	/// <summary>Counter accumulated so far in the current frame (before the next <see cref="NewFrame"/>).</summary>
+	public int FrameCounter => Counter;
+
 	public Statistic(string name, StatisticType type)
 	{
 		Name = name;
