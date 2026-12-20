@@ -27,6 +27,9 @@ public class MapSceneAuditTests
 
         var mapDir = Path.Combine(TestEnv.DumpsDir, "map");
         Skip.IfNot(File.Exists(Path.Combine(mapDir, "placements", "levels", "index.jsonl")), "No map dump");
+        // The audit writes export\scene_audit.txt; a fresh checkout or worktree has no export folder.
+        var exportDir = Path.Combine(TestEnv.RepoRoot, "export");
+        Skip.IfNot(Directory.Exists(exportDir), $"No export folder at {exportDir} (create it to write the scene audit)");
 
         new NamesIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
         new MaterialsIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
@@ -263,7 +266,7 @@ public class MapSceneAuditTests
                 sb.AppendLine("  " + f);
         }
 
-        var outPath = Path.Combine(TestEnv.RepoRoot, "export", "scene_audit.txt");
+        var outPath = Path.Combine(exportDir, "scene_audit.txt");
         File.WriteAllText(outPath, sb.ToString());
         _out.WriteLine($"Wrote {outPath} ({sb.Length} chars)");
         _out.WriteLine($"Textures: tried={texTried}, ok={texOk}, nullExtract={texNullExtract}, nullDds={texNullDds}");

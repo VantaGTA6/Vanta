@@ -11,7 +11,9 @@ namespace Vanta.Forms.Explorer;
 
 /// <summary>
 /// Native ped panel: search the game's peds, pick an outfit, review and change its parts (entry, enabled, tint row),
-/// view the assembled ped in a preview window and export it to GLB (+ .hair.glb).
+/// swap parts for other variations and add props, pick the hair colour, view the assembled ped in a preview window
+/// (clothes hide the body under them, strand hair drawn), play a native clip on it, and export it to GLB (+ .hair.glb),
+/// with the clip baked in when one is chosen.
 /// Every part shows how its identity was established (Confirmed / Provisional / UserChosen / Ambiguous / Unresolved).
 /// </summary>
 public sealed class NativePedForm : Form
@@ -21,25 +23,37 @@ public sealed class NativePedForm : Form
     IReadOnlyList<NativePedListItem> _all = Array.Empty<NativePedListItem>();
     NativePedSession _session;
     PreviewForm _preview;
-    bool _busy, _filling;
+    bool _busy, _filling, _rebuildPending;
+    (GameArchiveFileInfo Dictionary, int Clip, string Label)? _clip;
 
     readonly TextBox _search = new() { Dock = DockStyle.Top, PlaceholderText = "Search peds (every word must match: name or group)" };
     readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false, ShowGroups = true };
-    readonly ComboBox _outfit = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
+    readonly ComboBox _outfit = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 330 };
     readonly NumericUpDown _lod = new() { Minimum = 0, Maximum = 2, Width = 45 };
     readonly CheckBox _strict = new() { Text = "Strict identity", AutoSize = true };
+    readonly CheckBox _hide = new() { Text = "Hide covered", AutoSize = true, Checked = true };
+    readonly CheckBox _hair = new() { Text = "Hair", AutoSize = true, Checked = true };
+    readonly CheckBox _live = new() { Text = "Live", AutoSize = true, Checked = true };
+    readonly ComboBox _hairColour = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230, DrawMode = DrawMode.OwnerDrawFixed };
     readonly Button _view = new() { Text = "View", AutoSize = true };
     readonly Button _export = new() { Text = "Export GLB...", AutoSize = true };
-    readonly DataGridView _parts = new() { Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToDeleteRows = false, RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None };
+    readonly Button _change = new() { Text = "Change part...", AutoSize = true };
+    readonly Button _add = new() { Text = "Add prop...", AutoSize = true };
+    readonly Button _remove = new() { Text = "Remove part", AutoSize = true };
+    readonly Button _clipButton = new() { Text = "Clip...", AutoSize = true };
+    readonly Button _stopClip = new() { Text = "Bind pose", AutoSize = true };
+    readonly Label _clipLabel = new() { AutoSize = true, Margin = new Padding(6, 7, 3, 0), Text = "no clip" };
+    readonly DataGridView _parts = new() { Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToDeleteRows = false, RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None };
     readonly TextBox _report = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Font = new Font(FontFamily.GenericMonospace, 8.5f) };
     readonly Label _status = new() { Dock = DockStyle.Bottom, AutoSize = false, Height = 20, TextAlign = ContentAlignment.MiddleLeft };
+    readonly Timer _liveTimer = new() { Interval = 350 };
 
     public NativePedForm(INativePedProvider provider, FileManager manager)
     {
         _provider = provider;
         _manager = manager;
         Text = "Native Ped Viewer - Vanta";
-        Width = 1250; Height = 780;
+        Width = 1320; Height = 820;
         StartPosition = FormStartPosition.CenterParent;
 
         _list.Columns.Add("Model", 200);
@@ -53,10 +67,22 @@ public sealed class NativePedForm : Form
         bar.Controls.AddRange(new Control[]
         {
             new Label { Text = "Outfit", AutoSize = true, Margin = new Padding(3, 7, 3, 0) }, _outfit,
-            new Label { Text = "LOD", AutoSize = true, Margin = new Padding(9, 7, 3, 0) }, _lod, _strict, _view, _export,
+            new Label { Text = "LOD", AutoSize = true, Margin = new Padding(9, 7, 3, 0) }, _lod, _strict, _hide, _hair,
+            new Label { Text = "Hair colour", AutoSize = true, Margin = new Padding(9, 7, 3, 0) }, _hairColour,
         });
-        new ToolTip().SetToolTip(_strict, "Never load a part whose archive entry was chosen by a ranking (same-name entries). Ambiguous parts stay out until you pick an entry.");
-        new ToolTip().SetToolTip(_lod, "0 = highest detail. Parts with several same-name entries are ranked by vertex count.");
+        var bar2 = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(2) };
+        bar2.Controls.AddRange(new Control[] { _view, _live, _change, _add, _remove, _clipButton, _stopClip, _clipLabel, _export });
+        var tip = new ToolTip();
+        tip.SetToolTip(_strict, "Never load a part whose archive entry was chosen by a ranking (same-name entries). Ambiguous parts stay out until you pick an entry.");
+        tip.SetToolTip(_lod, "0 = highest detail. Parts with several same-name entries are ranked by vertex count.");
+        tip.SetToolTip(_hide, "Hide the body and garments that other worn parts cover (the wardrobe's hide masks over the vertex regions).");
+        tip.SetToolTip(_hair, "Grow the strand hair (grooms) and draw it as thin ribbons in the preview. The export always writes .hair.glb when grooms are linked.");
+        tip.SetToolTip(_hairColour, "Hair colour preset of the game's appearance library. 'Outfit colours' uses each outfit's own presets.");
+        tip.SetToolTip(_live, "Rebuild the preview after every change.");
+        tip.SetToolTip(_change, "Replace the selected part with another drawable of the same slot and body fit (variations, other garments).");
+        tip.SetToolTip(_add, "Add a prop or accessory of the same body fit: hats, glasses, masks, bags, jewellery.");
+        tip.SetToolTip(_clipButton, "Pick a native clip to play on the ped (the Animation Viewer can also target the preview window).");
+        tip.SetToolTip(_export, "Write <model>/<model>.glb (+ .hair.glb) with the parts, hiding and hair colour shown here; with a clip chosen, also <model>__<clip>.glb with the animation.");
 
         _parts.Columns.Add(new DataGridViewCheckBoxColumn { Name = "on", HeaderText = "Show", Width = 45 });
         _parts.Columns.Add(new DataGridViewTextBoxColumn { Name = "slot", HeaderText = "Slot", Width = 80, ReadOnly = true });
@@ -64,16 +90,19 @@ public sealed class NativePedForm : Form
         _parts.Columns.Add(new DataGridViewTextBoxColumn { Name = "evidence", HeaderText = "Identity", Width = 85, ReadOnly = true });
         _parts.Columns.Add(new DataGridViewComboBoxColumn { Name = "entry", HeaderText = "Archive entry", Width = 190, FlatStyle = FlatStyle.Flat });
         _parts.Columns.Add(new DataGridViewTextBoxColumn { Name = "tint", HeaderText = "Tint row", Width = 60 });
+        _parts.Columns.Add(new DataGridViewTextBoxColumn { Name = "hidden", HeaderText = "Hidden", Width = 55, ReadOnly = true });
         _parts.Columns.Add(new DataGridViewTextBoxColumn { Name = "notes", HeaderText = "Why / notes", Width = 600, ReadOnly = true });
 
-        var rightSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 330 };
+        var rightSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
         rightSplit.Panel1.Controls.Add(_parts);
         rightSplit.Panel2.Controls.Add(_report);
         var right = new Panel { Dock = DockStyle.Fill };
         right.Controls.Add(rightSplit);
+        right.Controls.Add(bar2);
         right.Controls.Add(bar);
 
-        var split = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 320 };
+        var split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1 };
+        Load += (_, _) => { split.SplitterDistance = 300; rightSplit.SplitterDistance = Math.Max(100, rightSplit.Height * 3 / 5); };
         split.Panel1.Controls.Add(left);
         split.Panel2.Controls.Add(right);
         Controls.Add(split);
@@ -81,12 +110,26 @@ public sealed class NativePedForm : Form
 
         _search.TextChanged += (_, _) => FillList();
         _list.SelectedIndexChanged += async (_, _) => await OpenSelected();
-        _outfit.SelectedIndexChanged += (_, _) => { if (!_filling && _session != null && _outfit.SelectedIndex >= 0) { _session.Outfit = _outfit.SelectedIndex; FillParts(); } };
+        _outfit.SelectedIndexChanged += (_, _) => { if (!_filling && _session != null && _outfit.SelectedIndex >= 0) { _session.Outfit = _outfit.SelectedIndex; FillParts(); Changed(); } };
         _parts.CurrentCellDirtyStateChanged += (_, _) => { if (_parts.IsCurrentCellDirty && _parts.CurrentCell is DataGridViewCheckBoxCell or DataGridViewComboBoxCell) _parts.CommitEdit(DataGridViewDataErrorContexts.Commit); };
         _parts.CellValueChanged += (_, e) => PartEdited(e.RowIndex, e.ColumnIndex);
         _parts.DataError += (_, e) => e.ThrowException = false;
+        _parts.SelectionChanged += (_, _) => UpdateButtons();
+        _parts.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0 && _parts.Columns[e.ColumnIndex].Name is "drawable" or "slot") ChangePart(); };
+        _hide.CheckedChanged += (_, _) => { if (!_filling) Changed(); };
+        _hair.CheckedChanged += (_, _) => { if (!_filling) Changed(); };
+        _lod.ValueChanged += (_, _) => { if (!_filling) Changed(); };
+        _strict.CheckedChanged += (_, _) => { if (!_filling) Changed(); };
+        _hairColour.SelectedIndexChanged += (_, _) => { if (!_filling && _session != null) { _session.HairColour = _hairColour.SelectedIndex - 1; Changed(); } };
+        _hairColour.DrawItem += DrawHairColour;
         _view.Click += async (_, _) => await BuildAndView();
         _export.Click += async (_, _) => await ExportNow();
+        _change.Click += (_, _) => ChangePart();
+        _add.Click += (_, _) => AddProp();
+        _remove.Click += (_, _) => RemovePart();
+        _clipButton.Click += (_, _) => PickClip();
+        _stopClip.Click += (_, _) => { _clip = null; _clipLabel.Text = "no clip"; Changed(force: true); };
+        _liveTimer.Tick += async (_, _) => { _liveTimer.Stop(); if (_busy) { _liveTimer.Start(); return; } if (_rebuildPending) await BuildAndView(); };
         Theme.Apply(this);
         UpdateButtons();
     }
@@ -101,6 +144,12 @@ public sealed class NativePedForm : Form
             var list = _provider.ListNativePeds();
             return () => { _all = list; FillList(); _status.Text = $"{list.Count} native peds"; };
         });
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _liveTimer.Dispose();
+        base.OnFormClosed(e);
     }
 
     void FillList()
@@ -124,24 +173,48 @@ public sealed class NativePedForm : Form
         await Run($"Opening {item.Model}...", () =>
         {
             var s = _provider.OpenNativePed(item.Model);
-            return () => { _session = s; FillSession(); _status.Text = $"{s.Model}: {s.Outfits.Count} outfit(s). Press View to assemble."; };
+            var colours = s.HairColours; // reads the appearance library once (a few seconds the first time)
+            return () => { _session = s; FillSession(colours); _status.Text = $"{s.Model}: {s.Outfits.Count} outfit(s). Press View to assemble."; };
         });
     }
 
-    void FillSession()
+    void FillSession(IReadOnlyList<NativePedHairColour> colours)
     {
         _filling = true;
         _outfit.Items.Clear();
         foreach (var o in _session.Outfits) _outfit.Items.Add(o);
         if (_outfit.Items.Count > 0) _outfit.SelectedIndex = _session.Outfit;
         _lod.Value = _session.Lod; _strict.Checked = _session.Strict;
+        _hide.Checked = _session.HideCovered; _hair.Checked = _session.ShowHair;
+        _hairColour.Items.Clear();
+        _hairColour.Items.Add(colours.Count > 0 ? "Outfit colours" : "Outfit colours (presets not found)");
+        foreach (var c in colours) _hairColour.Items.Add(c);
+        _hairColour.SelectedIndex = Math.Clamp(_session.HairColour + 1, 0, _hairColour.Items.Count - 1);
         _filling = false;
         FillParts();
+    }
+
+    void DrawHairColour(object sender, DrawItemEventArgs e)
+    {
+        e.DrawBackground();
+        if (e.Index < 0) return;
+        var item = _hairColour.Items[e.Index];
+        var r = e.Bounds;
+        using var text = new SolidBrush(e.ForeColor);
+        if (item is NativePedHairColour c)
+        {
+            using var sw = new SolidBrush(Color.FromArgb(c.R, c.G, c.B));
+            e.Graphics.FillRectangle(sw, r.X + 2, r.Y + 2, 18, r.Height - 4);
+            e.Graphics.DrawString(c.Label, e.Font ?? Font, text, r.X + 24, r.Y + 1);
+        }
+        else e.Graphics.DrawString(item?.ToString() ?? "", e.Font ?? Font, text, r.X + 2, r.Y + 1);
+        e.DrawFocusRectangle();
     }
 
     void FillParts()
     {
         _filling = true;
+        int keep = _parts.CurrentCell?.RowIndex ?? -1;
         _parts.Rows.Clear();
         if (_session != null)
             foreach (var v in _session.Parts)
@@ -151,22 +224,24 @@ public sealed class NativePedForm : Form
                 row.Tag = v;
                 row.Cells["on"].Value = v.Enabled;
                 row.Cells["slot"].Value = v.Slot;
-                row.Cells["drawable"].Value = v.Drawable;
+                row.Cells["drawable"].Value = v.Origin == "outfit" ? v.Drawable : $"{v.Drawable} ({v.Origin})";
                 row.Cells["evidence"].Value = v.Evidence;
                 var cell = (DataGridViewComboBoxCell)row.Cells["entry"];
                 cell.Items.Add("(automatic)");
                 foreach (var c in v.Candidates) cell.Items.Add(c.Label);
                 cell.Value = v.ChosenCandidate >= 0 ? v.Candidates[v.ChosenCandidate].Label : "(automatic)";
                 row.Cells["tint"].Value = v.TintRows > 0 ? (v.TintRow < 0 ? $"0/{v.TintRows}" : $"{v.TintRow}/{v.TintRows}") : (v.TintRow < 0 ? "" : v.TintRow.ToString());
-                row.Cells["notes"].Value = string.Join(" | ", new[] { v.EvidenceText, v.Strands ? "strand hair: exported to .hair.glb, not drawn here" : null, v.Notes }.Where(x => !string.IsNullOrEmpty(x)));
+                row.Cells["hidden"].Value = v.HiddenTriangles > 0 ? v.HiddenTriangles.ToString() : "";
+                row.Cells["notes"].Value = string.Join(" | ", new[] { v.EvidenceText, v.Strands ? "strand hair: drawn from its groom (Show = strands on/off)" : null, v.Notes }.Where(x => !string.IsNullOrEmpty(x)));
                 row.DefaultCellStyle.ForeColor = v.Evidence switch
                 {
-                    "Confirmed" => row.DefaultCellStyle.ForeColor,
+                    "Confirmed" => Color.SeaGreen,
                     "UserChosen" => Color.SteelBlue,
                     "Provisional" => Color.DarkGoldenrod,
                     _ => Color.IndianRed,
                 };
             }
+        if (keep >= 0 && keep < _parts.Rows.Count) _parts.CurrentCell = _parts.Rows[keep].Cells["slot"];
         _report.Text = _session?.LookNotes ?? "";
         _filling = false;
         UpdateButtons();
@@ -188,42 +263,132 @@ public sealed class NativePedForm : Form
                 var t = (cell.Value as string ?? "").Split('/')[0].Trim();
                 v.TintRow = int.TryParse(t, out int row) && row >= 0 ? (v.TintRows > 0 ? Math.Min(row, v.TintRows - 1) : row) : -1;
                 break;
+            default: return;
         }
+        Changed();
+    }
+
+    int SelectedPart => _parts.CurrentCell?.RowIndex ?? -1;
+
+    /// <summary>Something that changes the look: rebuild the preview soon when it is open and Live is on.</summary>
+    void Changed(bool force = false)
+    {
+        if (_session == null) return;
+        if (!force && (!_live.Checked || _preview == null || _preview.IsDisposed)) return;
+        _rebuildPending = true;
+        _liveTimer.Stop();
+        _liveTimer.Start();
+    }
+
+    void ChangePart()
+    {
+        if (_session == null || _busy) return;
+        int i = SelectedPart;
+        if (i < 0 || i >= _session.Parts.Count) { _status.Text = "Select a part to change."; return; }
+        var p = _session.Parts[i];
+        var alts = _session.Alternatives(i);
+        if (alts.Count == 0) { _status.Text = $"No other {p.Slot} drawable of this body fit."; return; }
+        var pick = PickDialog.Pick(this, $"Replace {p.Slot}: {p.Drawable}", $"{alts.Count} drawables of the same slot and body fit (same item first). Double-click to choose.", alts);
+        if (pick == null) return;
+        try { _session.ReplacePart(i, pick); }
+        catch (Exception ex) { _status.Text = "Cannot replace: " + ex.Message; return; }
+        FillParts();
+        _status.Text = $"{p.Slot}: {pick}";
+        Changed(force: _preview != null && !_preview.IsDisposed);
+    }
+
+    void AddProp()
+    {
+        if (_session == null || _busy) return;
+        var acc = _session.Accessories();
+        if (acc.Count == 0) { _status.Text = "No prop of this body fit was found."; return; }
+        var pick = PickDialog.Pick(this, "Add a prop", $"{acc.Count} props and accessories of the ped's body fit (hats, glasses, masks, bags, jewellery). Double-click to add.", acc);
+        if (pick == null) return;
+        try { _session.AddPart(pick); }
+        catch (Exception ex) { _status.Text = "Cannot add: " + ex.Message; return; }
+        FillParts();
+        _status.Text = $"added {pick}";
+        Changed(force: _preview != null && !_preview.IsDisposed);
+    }
+
+    void RemovePart()
+    {
+        if (_session == null || _busy) return;
+        int i = SelectedPart;
+        if (i < 0 || i >= _session.Parts.Count) return;
+        var d = _session.Parts[i].Drawable;
+        _session.RemovePart(i);
+        FillParts();
+        _status.Text = $"removed {d} (choose the outfit again to restore it)";
+        Changed(force: _preview != null && !_preview.IsDisposed);
+    }
+
+    void PickClip()
+    {
+        if (_manager is not INativeClipProvider clips) { _status.Text = "This game has no native clips."; return; }
+        var r = ClipPickDialog.Pick(this, clips);
+        if (r == null) return;
+        _clip = r;
+        _clipLabel.Text = "clip: " + r.Value.Label;
+        Changed(force: true);
     }
 
     void ReadSettings()
     {
         _session.Lod = (int)_lod.Value;
         _session.Strict = _strict.Checked;
+        _session.HideCovered = _hide.Checked;
+        _session.ShowHair = _hair.Checked;
+        _session.HairColour = _hairColour.SelectedIndex - 1;
     }
 
     async Task BuildAndView()
     {
         if (_session == null || _busy) return;
+        _rebuildPending = false;
         _parts.EndEdit();
         ReadSettings();
         var session = _session;
+        var clip = _clip;
         await Run($"Assembling {session.Model}...", () =>
         {
             var (pack, report) = session.Build();
             return () =>
             {
                 FillParts();
-                _report.Text = session.LookNotes + Environment.NewLine + report;
+                _report.Text = session.LookNotes + Environment.NewLine + report.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
                 if (pack?.Pieces == null || pack.Pieces.Count == 0) { _status.Text = "Nothing to show: no part could be assembled."; return; }
                 if (_preview == null || _preview.IsDisposed)
                 {
                     _preview = new PreviewForm(null) { Width = Math.Min(1500, Screen.FromControl(this).WorkingArea.Width), Height = Math.Min(850, Screen.FromControl(this).WorkingArea.Height) };
                     _preview.Show(this);
                 }
-                // Pose hook: an animation player can set NativePedSession.PoseFactory; without it the ped stays in bind pose.
-                var pose = NativePedSession.PoseFactory;
-                if (pose != null && pack.Pieces.Count == 1) _preview.LoadAnimatedPiecePack(pack, _manager, e => pose(session, e));
-                else _preview.LoadPiecePack(pack, _manager);
+                string played = null;
+                if (clip is { } c && _manager is INativeClipProvider clips && pack.Pieces.Count == 1)
+                {
+                    try
+                    {
+                        var piece = pack.Pieces.Values.First();
+                        var native = clips.CreateNativePreview(c.Dictionary, c.Clip, pack, piece);
+                        _preview.PlayNativeClip(native, _manager);
+                        played = c.Label;
+                        _report.AppendText(Environment.NewLine + "clip: " + c.Label + Environment.NewLine + native.Report.Replace("\r\n", "\n").Replace("\n", Environment.NewLine));
+                    }
+                    catch (Exception ex) { _report.AppendText(Environment.NewLine + "clip not played: " + ex.Message); }
+                }
+                if (played == null)
+                {
+                    // Pose hook: an animation player can set NativePedSession.PoseFactory; without it the ped stays in bind pose.
+                    var pose = NativePedSession.PoseFactory;
+                    if (pose != null && pack.Pieces.Count == 1) _preview.LoadAnimatedPiecePack(pack, _manager, e => pose(session, e));
+                    else _preview.LoadPiecePack(pack, _manager);
+                }
+                _preview.Text = $"{session.Model} - Native Ped Preview";
                 _preview.Activate();
-                _status.Text = $"{session.Model}: assembled.";
+                _status.Text = $"{session.Model}: assembled{(played != null ? $", playing {played}" : "")}.";
             };
         });
+        if (_rebuildPending) Changed(force: true);
     }
 
     async Task ExportNow()
@@ -233,11 +398,16 @@ public sealed class NativePedForm : Form
         using var dialog = new FolderBrowserDialog { Description = "Folder for <model>/<model>.glb (+ .hair.glb)", UseDescriptionForTitle = true };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         ReadSettings();
-        var session = _session; var folder = dialog.SelectedPath;
+        var session = _session; var folder = dialog.SelectedPath; var clip = _clip;
         await Run($"Exporting {session.Model}...", () =>
         {
             var report = session.Export(folder);
-            return () => { FillParts(); _report.Text = report; _status.Text = $"{session.Model}: exported to {folder}"; };
+            if (clip is { } c)
+            {
+                try { report += Environment.NewLine + "with clip " + c.Label + ":" + Environment.NewLine + session.Export(folder, c.Dictionary, c.Clip); }
+                catch (Exception ex) { report += Environment.NewLine + "clip not exported: " + ex.Message; }
+            }
+            return () => { FillParts(); _report.Text = report.Replace("\r\n", "\n").Replace("\n", Environment.NewLine); _status.Text = $"{session.Model}: exported to {folder}"; };
         });
     }
 
@@ -267,7 +437,126 @@ public sealed class NativePedForm : Form
     void UpdateButtons()
     {
         bool open = _session != null && !_busy;
-        _view.Enabled = _export.Enabled = _outfit.Enabled = _parts.Enabled = open;
+        _view.Enabled = _export.Enabled = _outfit.Enabled = _parts.Enabled = _add.Enabled = _clipButton.Enabled = _hairColour.Enabled = open;
+        _change.Enabled = _remove.Enabled = open && SelectedPart >= 0;
+        _stopClip.Enabled = open && _clip != null;
         _list.Enabled = !_busy;
+    }
+
+    /// <summary>A searchable list to pick one name from.</summary>
+    sealed class PickDialog : Form
+    {
+        readonly IReadOnlyList<string> _items;
+        readonly TextBox _filter = new() { Dock = DockStyle.Top, PlaceholderText = "Filter (every word must match)" };
+        readonly ListBox _box = new() { Dock = DockStyle.Fill, IntegralHeight = false };
+        public string Chosen { get; private set; }
+
+        PickDialog(string title, string hint, IReadOnlyList<string> items)
+        {
+            _items = items;
+            Text = title; Width = 560; Height = 620; StartPosition = FormStartPosition.CenterParent; MinimizeBox = false; ShowInTaskbar = false;
+            var ok = new Button { Text = "Choose", DialogResult = DialogResult.OK, Dock = DockStyle.Right, Width = 90 };
+            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Dock = DockStyle.Right, Width = 90 };
+            var bottom = new Panel { Dock = DockStyle.Bottom, Height = 30 };
+            bottom.Controls.Add(new Label { Text = hint, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true });
+            bottom.Controls.Add(ok); bottom.Controls.Add(cancel);
+            Controls.Add(_box); Controls.Add(_filter); Controls.Add(bottom);
+            AcceptButton = ok; CancelButton = cancel;
+            _filter.TextChanged += (_, _) => Fill();
+            _box.DoubleClick += (_, _) => { if (_box.SelectedItem != null) { DialogResult = DialogResult.OK; Close(); } };
+            FormClosing += (_, _) => Chosen = DialogResult == DialogResult.OK ? _box.SelectedItem as string : null;
+            Theme.Apply(this);
+            Fill();
+        }
+
+        void Fill()
+        {
+            var words = (_filter.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            _box.BeginUpdate();
+            _box.Items.Clear();
+            _box.Items.AddRange(_items.Where(n => words.All(w => n.Contains(w, StringComparison.OrdinalIgnoreCase))).Take(5000).Cast<object>().ToArray());
+            if (_box.Items.Count > 0) _box.SelectedIndex = 0;
+            _box.EndUpdate();
+        }
+
+        public static string Pick(IWin32Window owner, string title, string hint, IReadOnlyList<string> items)
+        {
+            using var d = new PickDialog(title, hint, items);
+            return d.ShowDialog(owner) == DialogResult.OK ? d.Chosen : null;
+        }
+    }
+
+    /// <summary>Pick a native clip: a clip dictionary (search by name), then one of its clips.</summary>
+    sealed class ClipPickDialog : Form
+    {
+        readonly INativeClipProvider _clips;
+        readonly IReadOnlyList<GameArchiveFileInfo> _dicts;
+        readonly TextBox _filter = new() { Dock = DockStyle.Top, PlaceholderText = "Search clip dictionaries (every word must match)" };
+        readonly ListBox _dictBox = new() { Dock = DockStyle.Fill, IntegralHeight = false };
+        readonly ListBox _clipBox = new() { Dock = DockStyle.Fill, IntegralHeight = false };
+        readonly Label _note = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
+        NativeClipDictionaryInfo _info;
+
+        ClipPickDialog(INativeClipProvider clips)
+        {
+            _clips = clips;
+            _dicts = clips.ListClipDictionaries();
+            Text = "Play a native clip on the ped"; Width = 900; Height = 620; StartPosition = FormStartPosition.CenterParent; MinimizeBox = false; ShowInTaskbar = false;
+            var split = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 430 };
+            var leftPanel = new Panel { Dock = DockStyle.Fill };
+            leftPanel.Controls.Add(_dictBox); leftPanel.Controls.Add(_filter);
+            split.Panel1.Controls.Add(leftPanel);
+            split.Panel2.Controls.Add(_clipBox);
+            var ok = new Button { Text = "Play", DialogResult = DialogResult.OK, Dock = DockStyle.Right, Width = 90 };
+            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Dock = DockStyle.Right, Width = 90 };
+            var bottom = new Panel { Dock = DockStyle.Bottom, Height = 30 };
+            bottom.Controls.Add(_note); bottom.Controls.Add(ok); bottom.Controls.Add(cancel);
+            Controls.Add(split); Controls.Add(bottom);
+            AcceptButton = ok; CancelButton = cancel;
+            _filter.TextChanged += (_, _) => FillDicts();
+            _dictBox.SelectedIndexChanged += (_, _) => OpenDict();
+            _clipBox.DoubleClick += (_, _) => { if (_clipBox.SelectedItem != null) { DialogResult = DialogResult.OK; Close(); } };
+            Theme.Apply(this);
+            FillDicts();
+            _note.Text = _dicts.Count == 0
+                ? "No clip dictionaries are listed: they are named from the archive index (toc_anim.json in the dumps folder)."
+                : $"{_dicts.Count} clip dictionaries. Bone tracks bind by bone name; bones without a track keep the bind pose.";
+        }
+
+        sealed record DictItem(GameArchiveFileInfo Entry) { public override string ToString() => System.IO.Path.GetFileNameWithoutExtension(Entry.Name); }
+        sealed record ClipItem(NativeClipSummary Clip) { public override string ToString() => $"{Clip.Name}  ({Clip.Duration:0.##} s, {Clip.Bones} bones{(Clip.Complete ? "" : ", partial")})"; }
+
+        void FillDicts()
+        {
+            var words = (_filter.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            _dictBox.BeginUpdate();
+            _dictBox.Items.Clear();
+            _dictBox.Items.AddRange(_dicts.Where(d => words.All(w => (d.Name ?? "").Contains(w, StringComparison.OrdinalIgnoreCase))).Take(5000).Select(d => (object)new DictItem(d)).ToArray());
+            _dictBox.EndUpdate();
+        }
+
+        void OpenDict()
+        {
+            _clipBox.Items.Clear();
+            _info = null;
+            if (_dictBox.SelectedItem is not DictItem d) return;
+            try
+            {
+                Cursor = Cursors.WaitCursor;
+                _info = _clips.ReadClipDictionary(d.Entry);
+                _clipBox.Items.AddRange(_info.Clips.Select(c => (object)new ClipItem(c)).ToArray());
+                if (_clipBox.Items.Count > 0) _clipBox.SelectedIndex = 0;
+                _note.Text = $"{_info.Name}: {_info.Clips.Count} clips ({_info.Source})";
+            }
+            catch (Exception ex) { _note.Text = "Cannot read: " + ex.Message; }
+            finally { Cursor = Cursors.Default; }
+        }
+
+        public static (GameArchiveFileInfo Dictionary, int Clip, string Label)? Pick(IWin32Window owner, INativeClipProvider clips)
+        {
+            using var d = new ClipPickDialog(clips);
+            if (d.ShowDialog(owner) != DialogResult.OK || d._dictBox.SelectedItem is not DictItem di || d._clipBox.SelectedItem is not ClipItem ci) return null;
+            return (di.Entry, ci.Clip.Index, $"{di} / {ci.Clip.Name}");
+        }
     }
 }

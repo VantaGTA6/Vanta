@@ -14,7 +14,8 @@ namespace Vanta.Games.GTA6.Integration.Ped;
 // with segments (s*k+j, s*k+j+1) so no segment joins two strands; per point POSITION (glTF Y-up = rage(x, z, -y)),
 // TEXCOORD_0 = the strand's root UV, _WIDTH / _CLUMP / _VARIANT float scalars and COLOR_0 linear RGBA float.
 // No skin, no material. Root node `<character>_hair`; scene extras {character, pieces, coordinate_system}.
-// Not ported: hairtone.rs ramp colours (COLOR_0 here is one colour per piece, see HairPiece.ColourSource),
+// Colour: per point from the hair colour presets (HairPresets, hairtone.rs presets and ramp), else one stand-in colour.
+// Not ported: hairtone.rs game ramp tables (hair_tables.json),
 // the BM_Head rigid transform of head pieces and the `<piece>_guides` extra pieces. See Integration\Ped\NOTICE.md.
 
 /// <summary>One groom piece ready to write.</summary>
@@ -37,7 +38,29 @@ public sealed class HairPiece
     public Vector4 Colour = new(0.05f, 0.035f, 0.025f, 1f);
     /// <summary>Where the colour came from ("stand-in" when the game's ramp was not resolved).</summary>
     public string ColourSource = "stand-in";
+    /// <summary>Linear RGBA per point (root to tip ramp of the strand's variant), or null to use <see cref="Colour"/> everywhere.</summary>
+    public Vector4[]? PointColours;
+    /// <summary>The hair colour preset applied (<see cref="ApplyColour"/>), 0 = none.</summary>
+    public uint ColourPreset;
+
+    /// <summary>Colour every point from <paramref name="c"/>: linear ramp root to tip, preset of the strand's variant (0..3).</summary>
+    public void ApplyColour(HairColourChoice c)
+    {
+        int n = Strands, k = K;
+        var col = new Vector4[n * k];
+        for (int s = 0; s < n; s++)
+        {
+            int v = Variant is { } va && va.Count == n ? va[s] & 3 : 0;
+            for (int j = 0; j < k; j++) col[s * k + j] = new Vector4(c.Linear(v, k > 1 ? j / (float)(k - 1) : 0f), 1f);
+        }
+        PointColours = col;
+        Colour = new Vector4(c.Linear(0, 0.5f), 1f);
+        ColourPreset = c.Name;
+        ColourSource = $"hair preset {c.Name:x8} ({c.Source})";
+    }
     public IReadOnlyList<string>? Bones;
+    /// <summary>joaat names of the bones the groom names (its strands hang from them); the preview binds each strand to the nearest.</summary>
+    public uint[]? BoneHashes;
     public int Strands => K > 0 ? Points.Count / K : 0;
 
     /// <summary>A piece from a parsed groom and its grown coat (<see cref="Groom.Coat"/>).</summary>
@@ -59,6 +82,7 @@ public sealed class HairPiece
             Name = $"{slot}_{groomOffset:x}", Slot = slot, Placeholder = placeholder, GroomOffset = groomOffset, K = k,
             Points = coat.Points, RootUv = g.RootUv.Length > 0 ? uv : null, Width = width,
             Variant = coat.Variants.Count == n ? coat.Variants : null, Clump = coat.Clumps.Count == n ? coat.Clumps : null, Bones = bones,
+            BoneHashes = g.Bones.Length > 0 ? g.Bones : null,
         };
     }
 }
@@ -132,10 +156,11 @@ public static class HairGlb
             var col = new byte[count * 16];
             for (int i = 0; i < count; i++)
             {
-                BinaryPrimitives.WriteSingleLittleEndian(col.AsSpan(i * 16), p.Colour.X);
-                BinaryPrimitives.WriteSingleLittleEndian(col.AsSpan(i * 16 + 4), p.Colour.Y);
-                BinaryPrimitives.WriteSingleLittleEndian(col.AsSpan(i * 16 + 8), p.Colour.Z);
-                BinaryPrimitives.WriteSingleLittleEndian(col.AsSpan(i * 16 + 12), p.Colour.W);
+                var c = p.PointColours is { } pc && pc.Length == count ? pc[i] : p.Colour;
+                BinaryPrimitives.WriteSingleLittleEndian(col.AsSpan(i * 16), c.X);
+                BinaryPrimitives.WriteSingleLittleEndian(col.AsSpan(i * 16 + 4), c.Y);
+                BinaryPrimitives.WriteSingleLittleEndian(col.AsSpan(i * 16 + 8), c.Z);
+                BinaryPrimitives.WriteSingleLittleEndian(col.AsSpan(i * 16 + 12), c.W);
             }
             attrs["COLOR_0"] = Acc(View(col, 34962), 5126, count, "VEC4");
 
@@ -152,7 +177,7 @@ public static class HairGlb
             var extras = new Dictionary<string, object?>
             {
                 ["slot"] = p.Slot, ["placeholder"] = p.Placeholder, ["groom"] = $"packs.rpf@{p.GroomOffset:x}", ["points_per_strand"] = k,
-                ["strands"] = n, ["colour_source"] = p.ColourSource, ["bones"] = p.Bones,
+                ["strands"] = n, ["colour_source"] = p.ColourSource, ["colour_preset"] = p.ColourPreset != 0 ? p.ColourPreset.ToString("x8") : null, ["bones"] = p.Bones,
             };
             meshes.Add(new Dictionary<string, object> { ["name"] = p.Name, ["primitives"] = new[] { new Dictionary<string, object> { ["attributes"] = attrs, ["indices"] = ia, ["mode"] = 1 } }, ["extras"] = extras });
             nodes.Add(new Dictionary<string, object> { ["name"] = p.Name, ["mesh"] = meshes.Count - 1, ["extras"] = extras });
