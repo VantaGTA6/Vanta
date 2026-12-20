@@ -61,6 +61,26 @@ Actual application captures from the Vanta community showcase.
   (names, materials, map, animation and ped data)
 - Optional: Blender 5.x for the add-on
 
+## Install a release
+
+Download `Vanta-Explorer-<version>-win-x64.zip` or `Vanta-WorldEditor-<version>-win-x64.zip` from
+[Releases](https://github.com/VantaGTA6/Vanta/releases), check it against `SHA256SUMS.txt`
+(`Get-FileHash <zip> -Algorithm SHA256`), unzip it anywhere and start the `.exe`. The apps need the
+[.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).
+
+## First run
+
+On the first start a setup window asks for:
+
+1. **Game folder** (required): the folder of your copy of GTA VI that holds the `.rpf` archives, such as `common.rpf`.
+2. **SixNG dumps folder** (optional): the JSON files SixNG writes from your game copy. They give real asset names,
+   materials, map placements and ped data.
+3. **sixng.exe** (optional): your own SixNG build, used for whole-character export to Blender and the archive tree.
+
+Each entry is checked as you type and explained in the window. The choices are saved in `Vanta.Settings.ini` next to
+the `.exe`. Start the app with `--setup` to open the window again. The environment variables `GTA6_GAME_DIR`,
+`SIXNG_DUMPS` and `SIXNG_EXE` still work and take precedence when they point to something that exists.
+
 ## Build and run
 
 ```powershell
@@ -68,19 +88,23 @@ git clone https://github.com/VantaGTA6/Vanta.git
 cd Vanta
 dotnet build src\Vanta\Vanta.csproj
 dotnet build src\Vanta.Explorer\Vanta.Explorer.csproj
-```
-
-Point Vanta at your game and, if you use them, at your SixNG dumps:
-
-```powershell
-$env:GTA6_GAME_DIR = "<game-folder>"
-$env:SIXNG_DUMPS   = "<repo>\export\sixng_dumps"
-$env:SIXNG_EXE     = "<sixng-folder>\target\release\sixng.exe"
 & ".\src\Vanta.Explorer\bin\Debug\net10.0-windows7.0\Vanta.Explorer.exe"
 ```
 
-You can also pick the game folder in the app. Settings are saved in `Vanta.Settings.ini` next to the `.exe`.
-The `export\` folder at the repository root is git-ignored: keep dumps and exports there.
+The `export\` folder at the repository root is git-ignored: keep dumps and exports there. The setup window finds
+`export\sixng_dumps` and `tools\SixNG\target\release\sixng.exe` on its own when they exist.
+
+To build the release zips (Release build, PDBs without local paths, checked for game data and local paths, plus
+`SHA256SUMS.txt`) into `export\release`:
+
+```powershell
+powershell -File tools\package.ps1 -Version 0.1.0
+```
+
+Every push and pull request runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml): a guard
+(`tools\guard_repo.ps1`) that fails on game files, dumps, machine paths, keys or executables, then the build of both
+apps and the tests that need no game files. Run the guard locally with `powershell -File tools\guard_repo.ps1`.
+Format notes are in [`docs/formats`](docs/formats/README.md).
 
 ## Map editor
 
@@ -147,8 +171,8 @@ modelos, texturas, materiais, animações e física, edita o mapa e exporta para
 
 - O repositório não contém arquivos do jogo. Use a sua própria cópia e nunca publique arquivos do jogo, dumps ou
   dados extraídos deles em issues, PRs ou releases.
-- Compile com `dotnet build src\Vanta\Vanta.csproj` (requer Windows x64 e .NET 10 SDK) e indique a pasta do jogo com
-  `GTA6_GAME_DIR` ou pelo próprio app.
+- Compile com `dotnet build src\Vanta\Vanta.csproj` (requer Windows x64 e .NET 10 SDK). Na primeira execução uma
+  janela pede a pasta do jogo e, se quiser, a pasta de dumps do SixNG e o `sixng.exe`; abra-a de novo com `--setup`.
 - Rode os testes com `tools\verify.ps1`. Os testes que dependem do jogo ou de fixtures locais são pulados quando
   esses arquivos não existem.
 - Licença GPL-3.0. Créditos ao SixNG e ao VIctory em [`NOTICE.md`](NOTICE.md).

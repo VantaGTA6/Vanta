@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+
+jobs:
+  guard:
+    name: Guard (game data, dumps, paths, keys, executables)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan every tracked file
+        shell: pwsh
+        run: ./tools/guard_repo.ps1
+
+  build-test:
+    name: Build and test
+    needs: guard
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build World Editor
+        run: dotnet build src/Vanta/Vanta.csproj -c Release
+      - name: Build Explorer
+        run: dotnet build src/Vanta.Explorer/Vanta.Explorer.csproj -c Release
+      # No game folder, SixNG dumps or fixtures exist on the runner: every test that needs them skips.
+      - name: Test
+        run: >
+          dotnet test src/Vanta.Games.GTA6.Integration.Tests/Vanta.Games.GTA6.Integration.Tests.csproj
+          -c Release --logger "trx;LogFileName=tests.trx" --results-directory TestResults
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults/*.trx
+          if-no-files-found: ignore
+
+  package:
+    name: Package (workflow artefact only, nothing is published)
+    needs: build-test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build, pack and verify the zips
+        shell: pwsh
+        run: ./tools/package.ps1 -OutDir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vanta-release
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
