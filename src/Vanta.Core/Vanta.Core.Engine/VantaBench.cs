@@ -36,13 +36,13 @@ public static class VantaBench
 	}
 
 	/// <summary>Default views around the verified downtown Vice City sample area (see tools/verify_vanta_live.py).
-	/// Rotation is the editor camera rotation in radians (yaw, pitch, roll).</summary>
+	/// Rotation is the editor camera rotation in radians (yaw, pitch with positive looking down, roll).</summary>
 	public static readonly View[] DefaultViews =
 	[
 		new("downtown_street", [-80f, -930f, 60f], [1.4f, -0.1f, 0f]),
 		new("tower_closeup", [-95f, -945f, 90f], [1.4f, -0.15f, 0f]),
 		new("grass_ground", [-58f, -945f, 10.2f], [-1.5707963f, 0.24f, 0f]),
-		new("aerial_downtown", [-80f, -930f, 450f], [1.4f, -0.7f, 0f]),
+		new("aerial_downtown", [-80f, -930f, 450f], [1.4f, 0.7f, 0f]),
 		new("west_skyline", [-2780f, -943f, 91f], [MathF.PI / 2f, 0f, 0f]),
 	];
 

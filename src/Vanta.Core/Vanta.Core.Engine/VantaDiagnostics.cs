@@ -102,6 +102,7 @@ public static class VantaDiagnostics
 		public bool? EnvironmentMap { get; init; }
 		public bool? PostProcessing { get; init; }
 		public bool? Ssao { get; init; }
+		public bool? Occlusion { get; init; }
 		public string DebugBuffer { get; init; }
 		public int? DebugSample { get; init; }
 		public string EnvironmentComponent { get; init; }
@@ -301,6 +302,8 @@ public static class VantaDiagnostics
 				}
 				Renderer.EnablePostProcessing.Set(options.PostProcessing.Value);
 			}
+			if (options.Occlusion.HasValue)
+				OcclusionCulling.Enabled.Set(options.Occlusion.Value);
 			Volatile.Write(ref renderOverrides, new RenderOverrides(options.Ssr, options.RefractionBlur, options.EnvironmentMap,
 				options.Ssao, options.DebugBuffer, options.EnvironmentComponent, options.DebugSample,
 				options.Ocean, options.FreezeRefraction));
@@ -309,7 +312,8 @@ public static class VantaDiagnostics
 			options.Complete(new { Ssr = ScreenSpaceReflectionsEnabled, RefractionBlur = RefractionBlurEnabled,
 				Ocean = OceanVisible, FreezeRefraction = RefractionFrozen,
 				EnvironmentMap = EnvironmentMapEnabled,
-				Ssao = AmbientOcclusionEnabled, DebugBuffer = DeferredDebugSelection.Buffer, options.DebugSample, EnvironmentComponent, PostProcessing=Renderer.EnablePostProcessing.GetBool() });
+				Ssao = AmbientOcclusionEnabled, DebugBuffer = DeferredDebugSelection.Buffer, options.DebugSample, EnvironmentComponent, PostProcessing=Renderer.EnablePostProcessing.GetBool(),
+				Occlusion = OcclusionCulling.Enabled.GetBool(), OccludedEntities = OcclusionCulling.LastOccludedCount });
 		}
 		if (scene?.DontRender != false || scene.Camera == null)
 			return;

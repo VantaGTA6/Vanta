@@ -109,7 +109,8 @@ public class Renderer
 			_projectMeshDraws, cpuRenderMilliseconds, WindowWidth, WindowHeight,
 			MeshDraws: RenderedMeshesStat.FrameCounter, Entities: RenderedEntitiesStat.FrameCounter,
 			Lights: RenderedLightsStat.FrameCounter, Views: RenderedViewsStat.FrameCounter,
-			VramEstimateBytes: GraphicsMemoryUseStat.TotalBytes, VramLocalBytes: DXMan.QueryLocalVideoMemoryUsage());
+			VramEstimateBytes: GraphicsMemoryUseStat.TotalBytes, VramLocalBytes: DXMan.QueryLocalVideoMemoryUsage(),
+			OccludedEntities: OcclusionCulling.LastOccludedCount);
 		_drawnProjectPlacements.Clear();
 		return stats;
 	}
@@ -366,8 +367,11 @@ public class Renderer
 		}
 	}
 
+	internal OcclusionCulling Occlusion;
+
 	private void InitDeviceObjects()
 	{
+		Occlusion = new OcclusionCulling(Device);
 		RenderStates = new RenderStates(Device);
 		RenderShapes = new RenderShapes(Device);
 		CommonShaders.Load(Device);
@@ -375,6 +379,8 @@ public class Renderer
 
 	private void DestroyDeviceObjects()
 	{
+		Occlusion?.Dispose();
+		Occlusion = null;
 		RenderStates.Dispose();
 		RenderStates = null;
 		RenderShapes.Dispose();
@@ -519,6 +525,7 @@ public class Renderer
 	public void SceneThreadSync(List<Scene> scenes)
 	{
 		SyncTimeStat.StartTimer();
+		OcclusionCulling.NewFrame();
 		RenderableInst item = default;
 		RenderViews.Clear();
 		OverlayViews.Clear();

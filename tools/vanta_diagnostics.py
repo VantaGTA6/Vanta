@@ -38,7 +38,7 @@ TOOLS = [
     ("set_render_options", "Temporarily override Vanta lighting options or inspect a deferred render buffer.",
      {"ssr": {"type": "boolean"}, "refraction_blur": {"type": "boolean"}, "environment_map": {"type": "boolean"},
       "ocean": {"type": "boolean"}, "freeze_refraction": {"type": "boolean"},
-      "ssao": {"type": "boolean"},
+      "ssao": {"type": "boolean"}, "occlusion": {"type": "boolean"},
       "environment_component": {"type": "string", "enum": ["all", "diffuse", "specular"]},
       "debug_buffer": {"type": "string", "enum": ["", "albedo", "normals", "specular", "irradiance", "depth", "ssao", "ssr"]},
       "debug_sample": {"type": "integer", "minimum": 0, "maximum": 7},
@@ -175,6 +175,7 @@ def main():
     render.add_argument("--freeze-refraction", action="store_true", default=None)
     render.add_argument("--environment-map", action=argparse.BooleanOptionalAction)
     render.add_argument("--ssao", action=argparse.BooleanOptionalAction)
+    render.add_argument("--occlusion", action=argparse.BooleanOptionalAction)
     render.add_argument("--environment-component", choices=["all", "diffuse", "specular"])
     render.add_argument("--debug-buffer", choices=["", "albedo", "normals", "specular", "irradiance", "depth", "ssao", "ssr"])
     render.add_argument("--debug-sample", type=int, choices=range(8))

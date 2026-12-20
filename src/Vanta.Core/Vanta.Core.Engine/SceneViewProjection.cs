@@ -103,7 +103,28 @@ public class SceneViewProjection
 				return false;
 			}
 		}
+		if (View.Type == SceneViewType.Screen && !IsSubProjection && IsOccluded(entity))
+		{
+			Vanta.Core.Rendering.OcclusionCulling.CountOccluded();
+			return Vanta.Core.Rendering.OcclusionCulling.DebugCountOnly.GetBool();
+		}
 		return true;
+	}
+
+	private bool IsOccluded(Entity entity)
+	{
+		var occlusion = System.Threading.Volatile.Read(ref View.Occlusion);
+		if (occlusion == null || Level is not StreamingLevelBase || Level.Use64bitCoords
+			|| !Vanta.Core.Rendering.OcclusionCulling.Enabled.GetBool()
+			|| Vector3.DistanceSquared(Params.Position, occlusion.Position) > Vanta.Core.Rendering.OcclusionCulling.Snapshot.MaxCameraTravel * Vanta.Core.Rendering.OcclusionCulling.Snapshot.MaxCameraTravel)
+			return false;
+		// Union of the box and the sphere: either alone may be stale for some entity kinds.
+		var sphere = entity.BoundingSphere;
+		var min = Vector3.Min(entity.BoundingBox.Minimum, sphere.Center - new Vector3(sphere.Radius));
+		var max = Vector3.Max(entity.BoundingBox.Maximum, sphere.Center + new Vector3(sphere.Radius));
+		if (!float.IsFinite(min.X + min.Y + min.Z + max.X + max.Y + max.Z))
+			return false;
+		return occlusion.IsOccluded(min - occlusion.Position, max - occlusion.Position);
 	}
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]

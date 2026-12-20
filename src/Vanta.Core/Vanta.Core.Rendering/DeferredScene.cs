@@ -447,6 +447,8 @@ public class DeferredScene
 	public void LightingPrePass(Renderer renderer, DeviceContext context, RenderableSceneView view)
 	{
 		HiZPass(renderer, context, view);
+		if (view.Type == SceneViewType.Screen)
+			renderer.Occlusion?.Capture(renderer, context, view, SceneHiZ.MipSRVs[0], Width, Height);
 		ResolveSceneDepth(renderer, context);
 		SSAOPass(renderer, context, view);
 		SetSceneColour(context);
