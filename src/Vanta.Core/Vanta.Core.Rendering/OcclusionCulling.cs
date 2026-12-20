@@ -36,15 +36,30 @@ public sealed class OcclusionCulling : IDisposable
 	/// <summary>Grid width in cells; the height follows the aspect ratio.</summary>
 	public const int GridWidth = 160;
 
-	private const int Ring = 3;
+	private const int Ring = 4;
 
-	private static int occludedThisFrame;
+	/// <summary>Grids dropped because the GPU had not finished them when they were due.</summary>
+	public static int DroppedReadbacks;
+
+	private static int occludedThisFrame, testedThisFrame;
 
 	/// <summary>Objects culled by occlusion during the last completed scene update.</summary>
 	public static int LastOccludedCount { get; private set; }
 
+	/// <summary>Objects tested against an occlusion grid during the last completed scene update.</summary>
+	public static int LastTestedCount { get; private set; }
+
+	/// <summary>Why the last capture did or did not produce a grid (diagnostics).</summary>
+	public static string CaptureState { get; private set; } = "not run";
+
 	/// <summary>Called once per scene update by the renderer sync.</summary>
-	internal static void NewFrame() => LastOccludedCount = Interlocked.Exchange(ref occludedThisFrame, 0);
+	internal static void NewFrame()
+	{
+		LastOccludedCount = Interlocked.Exchange(ref occludedThisFrame, 0);
+		LastTestedCount = Interlocked.Exchange(ref testedThisFrame, 0);
+	}
+
+	internal static void CountTested() => Interlocked.Increment(ref testedThisFrame);
 
 	private static readonly Lazy<byte[]> ReduceBytecode = new(() => VantaTwoLayerShader.CompileSource("""
 		Texture2D<float> ViewZ : register(t0);
@@ -90,9 +105,14 @@ public sealed class OcclusionCulling : IDisposable
 	internal void Capture(Renderer renderer, DeviceContext context, RenderableSceneView view, ShaderResourceView viewZ, int width, int height)
 	{
 		var sceneView = view.Item;
-		if (failed || sceneView == null || !Enabled.GetBool() || viewZ == null || width < 8 || height < 8
-			|| device.FeatureLevel < SharpDX.Direct3D.FeatureLevel.Level_11_0 || view.LocalProjection?.SceneProj?.Level is not StreamingLevelBase)
+		var streamed = view.Projections.Find(p => p.Level is StreamingLevelBase && !p.IsSubProjection);
+		string skip = failed ? "failed" : sceneView == null ? "no scene view" : !Enabled.GetBool() ? "disabled"
+			: viewZ == null || width < 8 || height < 8 ? "no depth"
+			: device.FeatureLevel < SharpDX.Direct3D.FeatureLevel.Level_11_0 ? "feature level"
+			: streamed == null ? "no streaming level" : null;
+		if (skip != null)
 		{
+			CaptureState = skip;
 			if (sceneView != null)
 				sceneView.Occlusion = null;
 			return;
@@ -122,7 +142,7 @@ public sealed class OcclusionCulling : IDisposable
 			context.PixelShader.SetShaderResource(0, null);
 			context.OutputMerger.SetRenderTargets((RenderTargetView)null);
 			context.CopyResource(grid, staging[slot]);
-			pending[slot] = new Pending { Valid = true, View = sceneView, Params = view.LocalProjection.Params, Frame = renderer.CurrentFrame };
+			pending[slot] = new Pending { Valid = true, View = sceneView, Params = streamed.Params, Frame = renderer.CurrentFrame };
 		}
 		catch (SharpDX.SharpDXException ex)
 		{
@@ -136,7 +156,18 @@ public sealed class OcclusionCulling : IDisposable
 	{
 		var p = pending[slot];
 		pending[slot].Valid = false;
-		var map = context.MapSubresource(staging[slot], 0, MapMode.Read, SharpDX.Direct3D11.MapFlags.None);
+		// Never stall the render thread on the readback: if the GPU has not finished this grid yet,
+		// drop it and keep the previous snapshot.
+		SharpDX.DataBox map;
+		try
+		{
+			map = context.MapSubresource(staging[slot], 0, MapMode.Read, SharpDX.Direct3D11.MapFlags.DoNotWait);
+		}
+		catch (SharpDX.SharpDXException ex) when (ex.ResultCode == SharpDX.DXGI.ResultCode.WasStillDrawing)
+		{
+			DroppedReadbacks++;
+			return;
+		}
 		var depth = new float[gridW * gridH];
 		try
 		{
@@ -148,6 +179,7 @@ public sealed class OcclusionCulling : IDisposable
 			context.UnmapSubresource(staging[slot], 0);
 		}
 		Volatile.Write(ref p.View.Occlusion, new Snapshot(depth, gridW, gridH, p.Params, p.Frame));
+		CaptureState = "ok";
 	}
 
 	private void EnsureResources(int width, int height)

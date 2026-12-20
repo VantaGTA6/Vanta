@@ -124,6 +124,7 @@ public class SceneViewProjection
 		var max = Vector3.Max(entity.BoundingBox.Maximum, sphere.Center + new Vector3(sphere.Radius));
 		if (!float.IsFinite(min.X + min.Y + min.Z + max.X + max.Y + max.Z))
 			return false;
+		Vanta.Core.Rendering.OcclusionCulling.CountTested();
 		return occlusion.IsOccluded(min - occlusion.Position, max - occlusion.Position);
 	}
 
