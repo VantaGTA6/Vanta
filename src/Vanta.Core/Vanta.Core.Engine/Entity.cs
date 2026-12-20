@@ -63,6 +63,13 @@ public class Entity : BaseObject
 
 	public bool StreamAutoCleanup = true;
 
+	/// <summary>LOD dissolve state, see <see cref="LodFade"/>. NaN when not fading.</summary>
+	public double FadeInStart = double.NaN;
+
+	public double FadeOutStart = double.NaN;
+
+	public bool FadeInPending;
+
 	public float StreamingDistance;
 
 	public float CurrentDistance;

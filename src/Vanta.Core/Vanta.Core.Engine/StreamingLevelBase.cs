@@ -42,6 +42,8 @@ public abstract class StreamingLevelBase : Level
 
 	public HashSet<Entity> StreamEntitiesExtra;
 
+	public readonly LodFade.Tracker StreamFades = new LodFade.Tracker();
+
 	public bool StreamAutoCleanupEnable = true;
 
 	public bool StreamAutoUpdatePosition = true;
@@ -193,6 +195,7 @@ public abstract class StreamingLevelBase : Level
 
 	protected virtual void StreamingIterationEnd()
 	{
+		StreamFades.Update(StreamEntities);
 		RenderData?.StreamingUpdate();
 		StreamEntities.EndIteration();
 		StreamLights.EndIteration();
