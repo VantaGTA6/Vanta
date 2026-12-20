@@ -46,6 +46,8 @@ public sealed class PedComponent
     /// <summary>Tint palette row to show (row 0 is the default tint, as SixNG exports it); -1 = default.</summary>
     public int TintRow { get; set; } = -1;
     public string? Note { get; set; }
+    /// <summary>The covered twin drawn in place of the part (`_cull_00`, `_undertshirt`) when other worn parts hide its layer; null otherwise.</summary>
+    public string? DrawnAs { get; set; }
 
     public PedComponent(LookPart part, IEnumerable<PedPartCandidate> candidates)
     {
@@ -109,6 +111,7 @@ public sealed class PedComponent
         "default" => "default body part",
         "own" => "the model's own head",
         "head" => "the head's eyes",
+        "user" => "the user (variation picker)",
         "" => "unknown rule",
         _ => by,
     };
@@ -120,12 +123,18 @@ public sealed class PedAssemblyOptions
     public int Lod { get; init; }
     /// <summary>Apply the wardrobe's texture remaps (the item's own texture set in place of the drawable's default).</summary>
     public bool ApplyTextureRemaps { get; init; } = true;
+    /// <summary>Drop the triangles other worn parts hide (wardrobe hide masks over the vertex region stream), see <see cref="PedHides"/>.</summary>
+    public bool ApplyHides { get; init; } = true;
 }
 
 /// <summary>What happened to one part during assembly.</summary>
 public sealed record PedAssemblyPartReport(string Drawable, string Slot, PartEvidence Evidence, string EvidenceText,
     int Geometries, int Vertices, int Triangles, int OwnBones, int AddedBones, int UnresolvedInfluences, int TintRow, int TintRows,
-    List<string> Notes);
+    List<string> Notes)
+{
+    /// <summary>Triangles dropped because other worn parts cover them (hide masks).</summary>
+    public int HiddenTriangles { get; init; }
+}
 
 
 /// <summary>One part to assemble: wardrobe data, its decoded drawable and its own bone arrays (<see cref="PedOwnBones.Scan"/>).</summary>
@@ -194,9 +203,14 @@ public static class PedAssembler
 
         // ---- geometry and shaders
         int shaderBase = 0, partIndex = 0;
+        var worn = used.Select(p => p.Component.Part).ToList();
         foreach (var (c, d, own) in used)
         {
             var notes = new List<string>();
+            var masks = options.ApplyHides ? PedHides.MasksFor(worn, partIndex, options.Lod) : new PedHideMasks(Array.Empty<string>(), Array.Empty<string>());
+            var crossTable = PedHides.Table(masks.Cross);
+            var selfTable = PedHides.Table(masks.Self);
+            int hidden = 0, noRegions = 0;
             var ownMap = AttachOwnBones(skel, masterKey, byName, own, partIndex, d.Name, res, notes, out int added);
             int lod = d.Geometries.Any(g => g.LodIndex == options.Lod) ? options.Lod : 0;
             if (lod != options.Lod) notes.Add($"LOD {options.Lod} absent inside the drawable: its LOD 0 used");
@@ -268,17 +282,26 @@ public static class PedAssembler
                     }
                     unresolved += CountUnresolved(g, pal);
                 }
-                merged.Geometries.Add(Copy(g, $"{d.Name}/geom{gi:00}", shaderMap[g.ShaderIndex], pal));
+                var idx = g.Indices;
+                if (!masks.IsEmpty)
+                {
+                    if (g.Regions is null) noRegions++;
+                    idx = PedHides.Cull(g.Indices, g.Regions, crossTable, selfTable, out int dropped);
+                    hidden += dropped;
+                }
+                merged.Geometries.Add(Copy(g, $"{d.Name}/geom{gi:00}", shaderMap[g.ShaderIndex], pal, idx));
                 verts += g.Positions.Length;
-                tris += g.Indices.Length / 3;
+                tris += idx.Length / 3;
                 gi++;
             }
-            if (c.Part.Hides.Count + c.Part.HidesSub.Count > 0)
-                notes.Add($"hides {c.Part.Hides.Count + c.Part.HidesSub.Count} region mask(s) of other layers: not applied (needs the vertex region stream, not decoded)");
+            if (c.DrawnAs is not null) notes.Add($"drawn as its covered twin {c.DrawnAs} (other worn parts hide its layer)");
+            if (!masks.IsEmpty)
+                notes.Add($"covered by worn parts: {hidden} triangle(s) hidden ({masks.Cross.Count} cross-layer mask(s) on layer {c.Part.Layer}, {masks.Self.Count} self mask(s))"
+                    + (noRegions > 0 ? $"; {noRegions} geometr{(noRegions == 1 ? "y has" : "ies have")} no region stream" : ""));
             if (c.Part.Skins.Count > 0) notes.Add($"{c.Part.Skins.Count} skin texture set(s) listed: not applied");
             if (c.Part.Tint is { } pt) notes.Add($"wardrobe tint {pt.Spec}{(pt.PaletteName is null ? "" : $" ({pt.PaletteName})")}: not baked (grey shade + embedded palette row {(c.TintRow > 0 ? c.TintRow : 0)})");
             res.Parts.Add(new PedAssemblyPartReport(d.Name, c.Part.Slot, c.Evidence, c.EvidenceText, geoms.Count, verts, tris,
-                own?.Count ?? 0, added, unresolved, c.TintRow, tintRows, notes));
+                own?.Count ?? 0, added, unresolved, c.TintRow, tintRows, notes) { HiddenTriangles = hidden });
             if (unresolved > 0) res.Warnings.Add($"{d.Name}: {unresolved} vertex influence(s) name a bone that is in no skeleton (dropped; weight given to the largest kept influence)");
             partIndex++;
         }
@@ -380,12 +403,12 @@ public static class PedAssembler
         return t with { Rgba = rgba };
     }
 
-    static Gta6DecodedGeometry Copy(Gta6DecodedGeometry g, string name, int shader, uint[]? palette) => new()
+    static Gta6DecodedGeometry Copy(Gta6DecodedGeometry g, string name, int shader, uint[]? palette, ushort[] indices) => new()
     {
         Name = name, LodIndex = 0, NativeModelIndex = g.NativeModelIndex, NativeModelMask = g.NativeModelMask,
         NativeModelGeometryCount = g.NativeModelGeometryCount, GeomIndex = g.GeomIndex, ShaderIndex = shader,
         RenderBucket = g.RenderBucket, MinorAxis = g.MinorAxis, Positions = g.Positions, Normals = g.Normals, Tangents = g.Tangents,
-        NormalsFromGame = g.NormalsFromGame, Uv0 = g.Uv0, Colors0 = g.Colors0, Colors1 = g.Colors1, Uv1 = g.Uv1, Indices = g.Indices,
+        NormalsFromGame = g.NormalsFromGame, Uv0 = g.Uv0, Colors0 = g.Colors0, Colors1 = g.Colors1, Uv1 = g.Uv1, Indices = indices, Regions = g.Regions,
         HasSkinning = g.HasSkinning, BonePalette = palette, Joints0 = g.Joints0, Weights0 = g.Weights0, Joints1 = g.Joints1,
         Weights1 = g.Weights1, CurtainBindings = g.CurtainBindings,
     };

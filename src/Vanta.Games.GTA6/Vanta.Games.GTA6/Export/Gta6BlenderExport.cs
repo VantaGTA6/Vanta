@@ -100,8 +100,8 @@ public static class Gta6BlenderExport
         if (look.Outfits.Count == 0) throw new InvalidDataException($"{model}: no outfit.");
         var o = look.Outfits[Math.Clamp(outfit, 0, look.Outfits.Count - 1)];
         var components = loader.Components(o, lod, strict: false);
-        var assembled = loader.Assemble(look.Model, look.Fit, components);
-        var report = loader.Export(assembled, look, components, outDir);
+        var assembled = loader.Assemble(look.Model, look.Fit, components, lod);
+        var report = loader.Export(assembled, look, o, components, outDir);
         var r = new Result();
         foreach (var line in report.Split('\n').Select(l => l.Trim()))
         {

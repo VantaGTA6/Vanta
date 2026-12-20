@@ -31,6 +31,8 @@ public sealed class Gta6DecodedGeometry
     public Vector2[] Uv0 { get; init; }
     public uint[] Colors0 { get; init; }
     public uint[] Colors1 { get; init; }
+    /// <summary>Hide regions per vertex (stream 13, RGBA8; byte 0 = cross-layer region, byte 1 = own/self region), peds only.</summary>
+    public uint[] Regions { get; init; }
     public Vector2[] Uv1 { get; init; }
     public ushort[] Indices { get; init; } = Array.Empty<ushort>();
     public bool HasSkinning { get; init; }
@@ -542,6 +544,7 @@ public static class Gta6DrawableDecoder
         uv0 ??= uvSlot4;
         var colors0 = ReadColorStream(d2, qb, vc, slots, 1);
         var colors1 = ReadColorStream(d2, qb, vc, slots, 12);
+        var regions = ReadColorStream(d2, qb, vc, slots, 13);
 
         // Skinning: joints (slot 8), weights (slot 6), influences 5-8 (slots 9/7).
         // Formats as in SixNG drawable.rs (parse of stream 8): 0x25 = 4 x u8,
@@ -563,6 +566,7 @@ public static class Gta6DrawableDecoder
             Uv0 = uv0,
             Colors0 = colors0,
             Colors1 = colors1,
+            Regions = regions,
             Uv1 = uv1,
             Indices = indices,
             HasSkinning = weights0 != null && joints0 != null,
@@ -684,7 +688,7 @@ public static class Gta6DrawableDecoder
         Dictionary<int, (int Offset, int Format, int Bpe)> slots, int slot)
     {
         if (!slots.TryGetValue(slot, out var stream) || stream.Bpe != 4 ||
-            (slot == 12 && stream.Format != 0x26))
+            ((slot == 12 || slot == 13) && stream.Format != 0x26))
             return null;
 
         long start = (long)baseOffset + stream.Offset;
