@@ -79,6 +79,8 @@ public static class VantaDiagnostics
 		public bool IncludeDynamic { get; init; }
 		public bool IncludeGpu { get; init; }
 		public float[] Rotation { get; init; }
+		/// <summary>set_camera: optional time of day in hours (0..24) for the editor sun.</summary>
+		public float? TimeOfDay { get; init; }
 		public float? OrbitDistance { get; init; }
 		public float[] Point { get; init; }
 		public string Action { get; init; }
@@ -217,6 +219,8 @@ public static class VantaDiagnostics
 				{
 					ValidateVector(request.Position, "position", 30000f);
 					ValidateVector(request.Rotation, "rotation", MathF.Tau);
+					if (request.TimeOfDay is float hour && !(hour >= 0f && hour <= 24f))
+						throw new ArgumentException("The time of day must be between 0 and 24 hours.");
 				}
 				if (request.Command == "preview_members")
 				{
@@ -396,6 +400,12 @@ public static class VantaDiagnostics
 				var r = request.Rotation;
 				player.TeleportTo(new Vector3(p[0], p[1], p[2]));
 				camera.TargetRotation = camera.CurrentRotation = new Vector3(r[0], r[1], r[2]);
+				if (request.TimeOfDay is float hour && hour % 24f != player.TimeOfDayControl)
+				{
+					player.UseTimeOfDay = true;
+					player.TimeOfDayControl = hour % 24f;
+					scene.InvalidateEnvironmentMap(immediate: false);
+				}
 				camera.Update(0f);
 				request.Complete(CameraPose(camera));
 			}
