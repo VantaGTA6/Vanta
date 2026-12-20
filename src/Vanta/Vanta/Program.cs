@@ -31,7 +31,7 @@ internal static class Program
 		if (Array.IndexOf(args, "--diagnostics") >= 0)
 			VantaDiagnostics.Start(EncodePng);
 		else
-			Vanta.Forms.GameFolderPrompt.EnsureGameFolders();
+			Vanta.Forms.SetupWizard.Run(args);
 		Application.Run(new MainForm());
 	}
 

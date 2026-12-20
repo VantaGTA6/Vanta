@@ -23,7 +23,7 @@ internal static class Program
 		}
 		else
 		{
-			Vanta.Forms.GameFolderPrompt.EnsureGameFolders();
+			Vanta.Forms.SetupWizard.Run(args);
 		}
 		Application.Run(new ExploreForm());
 	}
