@@ -74,6 +74,8 @@ public class EditorScene : Scene
 
 	public static Setting RotationSnappingSetting = Settings.Register("Editor.RotationSnapping", SettingType.Float, 0f);
 
+	public static Setting MoveSnappingSetting = Settings.Register("Editor.MoveSnapping", SettingType.Float, 0f);
+
 	public static Setting HoverNameLabelSetting = Settings.Register("Editor.HoverNameLabel", SettingType.String, "Below");
 
 	public static Setting SelectMeshEdgeDistSetting = Settings.Register("Editor.SelectMeshEdgeDist", SettingType.Float, 0.01f);
@@ -170,6 +172,7 @@ public class EditorScene : Scene
 		Gizmo.OnScaleOperation += Gizmo_OnScaleOperation;
 		Gizmo.OnRotateOperation += Gizmo_OnRotateOperation;
 		Gizmo.SnapAngleDegrees = RotationSnappingSetting.GetFloat();
+		Gizmo.SnapMoveStep = MoveSnappingSetting.GetFloat();
 		DefaultAmbientLight = Light.CreateAmbient(envmap: false, new Vector3(0.2f), new Vector3(0.4f), new Vector3(0.2f), new Vector3(0.4f), 1f);
 		DefaultDirectionalLight = Light.CreateDirectional(new Vector3(0f, 0f, -1f), new Vector3(2f, 2f, 2f), new Vector3(0.5f, 0.5f, 0.5f), 1f);
 		OverlayView = SceneView.CreateOverlay(this);
@@ -204,6 +207,7 @@ public class EditorScene : Scene
 		Commands.Register("Editor.SetHoverOutlineColour", "", (Action<string[]>)SetHoverOutlineColour, (Game)null);
 		Commands.Register("Editor.SetHelperOverlayAlpha", "", (Action<string[]>)SetHelperOverlayAlpha, (Game)null);
 		Commands.Register("Editor.SetRotationSnappingDeg", "", (Action<string[]>)SetRotationSnappingDeg, (Game)null);
+		Commands.Register("Editor.SetMoveSnapping", "", (Action<string[]>)SetMoveSnapping, (Game)null);
 		Commands.Register("Editor.Select", "", (Action<string[]>)Select, (Game)null);
 		Commands.Register("Editor.Undo", "", (Action)Undo, (Game)null);
 		Commands.Register("Editor.Redo", "", (Action)Redo, (Game)null);
@@ -1007,6 +1011,22 @@ public class EditorScene : Scene
 	{
 		Gizmo.SnapAngleDegrees = deg;
 		RotationSnappingSetting.Set(deg);
+	}
+
+	/// <summary>Sets the gizmo grid step in metres (0 = off) and persists it.</summary>
+	public void SetMoveSnapping(float step)
+	{
+		step = float.IsFinite(step) && step > 0f ? Math.Clamp(step, EditorSnapping.MinGridStep, EditorSnapping.MaxGridStep) : 0f;
+		Gizmo.SnapMoveStep = step;
+		MoveSnappingSetting.Set(step);
+	}
+
+	public void SetMoveSnapping(params string[] args)
+	{
+		if (FloatUtil.TryParse(((args?.Length ?? 0) > 0) ? args[0] : "0", out var f))
+		{
+			SetMoveSnapping(f);
+		}
 	}
 
 	public void SetRotationSnappingDeg(params string[] args)

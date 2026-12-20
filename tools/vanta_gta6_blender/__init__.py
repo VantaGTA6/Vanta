@@ -13,17 +13,25 @@ File > Import > GTA6 do Vanta (.glb). Imports the glTF with Blender's own import
 2. turns <stem>.hair.glb next to the file into hair curves parented to the armature's head bone,
    with the head mesh as surface.
 
+Scene round-trip with the Vanta World Editor (Mapa > Blender):
+- File > Import > Cena do Vanta (.vanta-blender.json): one object per placement, relative to the file's origin,
+  with the placement metadata in custom properties (vanta_key, vanta_model, vanta_name). A proxy cube stands in for
+  each model unless a folder of models exported by Vanta (<name>.glb) is given.
+- Move, rotate, scale, duplicate (Shift+D) or delete objects; add new ones with "Novo placement do Vanta".
+- File > Export > Cena do Vanta (.vanta-blender.json) writes the result back; Vanta shows a diff before applying it.
+
 Also runs headless, for tests:
     blender -b --factory-startup --python __init__.py -- <file.glb> [--no-hair] [--save out.blend] [--report out.json] [--render out.png]
+    blender -b --factory-startup --python __init__.py -- <scene.vanta-blender.json> [--models dir] [--export-scene out.vanta-blender.json] [--save out.blend]
 """
 
 bl_info = {
     "name": "Importar GTA6 do Vanta",
     "author": "Vanta GTA6 integration",
-    "version": (1, 0, 0),
+    "version": (1, 1, 0),
     "blender": (4, 2, 0),
-    "location": "File > Import > GTA6 do Vanta (.glb)",
-    "description": "Import GTA VI models exported by Vanta (objects) or by the Vanta ped export (SixNG), with materials and strand hair",
+    "location": "File > Import/Export > GTA6 do Vanta / Cena do Vanta; 3D View > Sidebar > Vanta",
+    "description": "Import GTA VI models exported by Vanta (objects) or by the Vanta ped export (SixNG), with materials and strand hair; round-trip World Editor scenes",
     "category": "Import-Export",
 }
 
@@ -34,7 +42,7 @@ import sys
 
 import bpy
 from bpy.props import BoolProperty, StringProperty
-from bpy_extras.io_utils import ImportHelper
+from bpy_extras.io_utils import ExportHelper, ImportHelper
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import barycentric_transform
@@ -388,18 +396,366 @@ class IMPORT_SCENE_OT_vanta_gta6(bpy.types.Operator, ImportHelper):
         return {"FINISHED"}
 
 
+# --------------------------------------------------------------------------- scene round-trip (pure helpers)
+#
+# File format: Vanta's MapBlenderScene (*.vanta-blender.json). World coordinates as the game uses them
+# (Z-up, right-handed, metres, the same axes as Blender), rotations as [x, y, z, w]. Objects are placed relative
+# to "origin" so the scene sits near Blender's world centre; export adds the origin back. "scope" lists the keys
+# that were exported: a scope key with no object in the result means "deleted in Blender".
+
+SCENE_FORMAT = "vanta-blender-scene"
+SCENE_VERSION = 1
+SCENE_MAX_PLACEMENTS = 20000
+SCENE_MAX_BYTES = 32 * 1024 * 1024
+SCENE_META = "vanta_scene"
+
+
+def read_scene_doc(path):
+    """The validated scene document (a dict). Raises ValueError for anything that is not a Vanta scene."""
+    if os.path.getsize(path) > SCENE_MAX_BYTES:
+        raise ValueError(f"{os.path.basename(path)}: maior que {SCENE_MAX_BYTES // (1024 * 1024)} MiB")
+    with open(path, "r", encoding="utf-8") as f:
+        doc = json.load(f)
+    if not isinstance(doc, dict) or doc.get("format") != SCENE_FORMAT:
+        raise ValueError(f"{os.path.basename(path)}: não é uma cena do Vanta ({SCENE_FORMAT})")
+    version = doc.get("version")
+    if not isinstance(version, int) or version < 1 or version > SCENE_VERSION:
+        raise ValueError(f"versão de cena não suportada: {version!r}")
+    scope, placements = doc.get("scope"), doc.get("placements")
+    if not isinstance(scope, list) or not isinstance(placements, list):
+        raise ValueError("a cena precisa de 'scope' e 'placements'")
+    if len(scope) > SCENE_MAX_PLACEMENTS or len(placements) > SCENE_MAX_PLACEMENTS:
+        raise ValueError(f"mais de {SCENE_MAX_PLACEMENTS} placements")
+    return doc
+
+
+def _floats(value, count):
+    if not isinstance(value, (list, tuple)) or len(value) != count:
+        return None
+    try:
+        out = tuple(float(v) for v in value)
+    except (TypeError, ValueError):
+        return None
+    return out if all(v == v and abs(v) != float("inf") for v in out) else None
+
+
+def placement_to_local(p, origin):
+    """(location, rotation (w, x, y, z), scale) of one placement relative to origin, or None when malformed."""
+    pos, rot, sca = _floats(p.get("position"), 3), _floats(p.get("rotation"), 4), _floats(p.get("scale"), 3)
+    if pos is None or rot is None or sca is None or not isinstance(p.get("modelId"), str):
+        return None
+    x, y, z, w = rot
+    return (tuple(a - b for a, b in zip(pos, origin)), (w, x, y, z), sca)
+
+
+def local_to_placement(key, model_id, name, location, rotation_wxyz, scale, origin):
+    """The placement dict Vanta reads back. Rotation goes from Blender's (w, x, y, z) to [x, y, z, w]."""
+    w, x, y, z = rotation_wxyz
+    return {
+        "key": key or None,
+        "modelId": model_id,
+        "name": name,
+        "position": [float(a + b) for a, b in zip(location, origin)],
+        "rotation": [float(x), float(y), float(z), float(w)],
+        "scale": [float(v) for v in scale],
+    }
+
+
+def resolve_keys(records):
+    """records: [{"key", "object", "recorded"}] (current object name, object name recorded at import).
+    Blender copies custom properties on Shift+D: a copy carries the key of its source. The object whose name
+    still matches the recorded one keeps the key; other holders become new placements (key None). When no
+    holder matches (the original was renamed) all keep it and Vanta keeps the closest one."""
+    holders = {}
+    for r in records:
+        if r.get("key"):
+            holders.setdefault(r["key"], []).append(r)
+    out = []
+    for r in records:
+        key = r.get("key")
+        if key and len(holders[key]) > 1 and r.get("recorded") != r["object"] \
+                and any(h.get("recorded") == h["object"] for h in holders[key]):
+            key = None
+        out.append(key)
+    return out
+
+
+def build_scene_doc(meta, placements):
+    return {
+        "format": SCENE_FORMAT,
+        "version": SCENE_VERSION,
+        "generator": "Blender add-on Importar GTA6 do Vanta",
+        "project": meta.get("project"),
+        "units": "meters",
+        "upAxis": "Z",
+        "origin": list(meta.get("origin", [0.0, 0.0, 0.0])),
+        "scope": list(meta.get("scope", [])),
+        "placements": placements,
+    }
+
+
+def safe_file_stem(name):
+    return "".join(c if c.isalnum() or c in "._-" else "_" for c in name)[:120] or "modelo"
+
+
+# --------------------------------------------------------------------------- scene round-trip (Blender)
+
+def _scene_collections():
+    return [c for c in bpy.data.collections if SCENE_META in c.keys()]
+
+
+def _proxy_template(model_id, name, models_dir, cache):
+    """A collection holding the model's GLB (imported once) when models_dir has <name>.glb, else None."""
+    if not models_dir:
+        return None
+    if model_id in cache:
+        return cache[model_id]
+    found = None
+    for stem in (name, safe_file_stem(name or ""), safe_file_stem(model_id)):
+        if stem and os.path.isfile(os.path.join(models_dir, stem + ".glb")):
+            found = os.path.join(models_dir, stem + ".glb")
+            break
+    coll = None
+    if found:
+        before = set(bpy.data.objects)
+        import_vanta_glb(found, with_hair=False)
+        imported = [o for o in bpy.data.objects if o not in before]
+        coll = bpy.data.collections.new(f"vanta_model {name or model_id}")
+        for o in imported:
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+            coll.objects.link(o)
+    cache[model_id] = coll
+    return coll
+
+
+def import_vanta_scene(path, models_dir=None):
+    doc = read_scene_doc(path)
+    origin = _floats(doc.get("origin"), 3) or (0.0, 0.0, 0.0)
+    stem = os.path.basename(path)
+    for suffix in (".vanta-blender.json", ".json"):
+        if stem.lower().endswith(suffix):
+            stem = stem[: -len(suffix)]
+            break
+    root = bpy.data.collections.new(f"Vanta {stem}")
+    bpy.context.scene.collection.children.link(root)
+    root[SCENE_META] = json.dumps({
+        "source": os.path.basename(path), "project": doc.get("project"),
+        "origin": list(origin), "scope": doc["scope"],
+    })
+    templates = bpy.data.collections.get("Vanta modelos")
+    cache, created, skipped = {}, 0, 0
+    for p in doc["placements"]:
+        if not isinstance(p, dict):
+            skipped += 1
+            continue
+        local = placement_to_local(p, origin)
+        if local is None:
+            skipped += 1
+            continue
+        model_id = p["modelId"]
+        name = p.get("name") if isinstance(p.get("name"), str) else model_id
+        template = _proxy_template(model_id, name, models_dir, cache)
+        obj = bpy.data.objects.new(name, None)
+        if template is not None:
+            if templates is None:
+                templates = bpy.data.collections.new("Vanta modelos")
+                bpy.context.scene.collection.children.link(templates)
+                bpy.context.view_layer.layer_collection.children[templates.name].exclude = True
+            if template.name not in templates.children:
+                templates.children.link(template)
+            obj.instance_type = "COLLECTION"
+            obj.instance_collection = template
+        else:
+            obj.empty_display_type = "CUBE"
+            obj.empty_display_size = 0.5
+        obj.location, (w, x, y, z), obj.scale = local[0], local[1], local[2]
+        obj.rotation_mode = "QUATERNION"
+        obj.rotation_quaternion = (w, x, y, z)
+        root.objects.link(obj)
+        if isinstance(p.get("key"), str) and p["key"]:
+            obj["vanta_key"] = p["key"]
+        obj["vanta_model"] = model_id
+        obj["vanta_name"] = name
+        obj["vanta_object"] = obj.name
+        created += 1
+    return {"collection": root.name, "objects": created, "skipped": skipped, "origin": list(origin)}
+
+
+def _scene_collection_for(context):
+    colls = _scene_collections()
+    if not colls:
+        raise ValueError("Nenhuma cena do Vanta neste arquivo. Use File > Import > Cena do Vanta primeiro.")
+    if len(colls) == 1:
+        return colls[0]
+    active = context.active_object if context else None
+    for c in colls:
+        if active is not None and active.name in c.all_objects:
+            return c
+    raise ValueError("Há mais de uma cena do Vanta: selecione um objeto da cena a exportar.")
+
+
+def export_vanta_scene(path, collection):
+    meta = json.loads(collection[SCENE_META])
+    origin = _floats(meta.get("origin"), 3) or (0.0, 0.0, 0.0)
+    objs = [o for o in collection.all_objects if isinstance(o.get("vanta_model"), str)]
+    ignored = sum(1 for o in collection.all_objects if not isinstance(o.get("vanta_model"), str)
+                  and o.parent is None)
+    if len(objs) > SCENE_MAX_PLACEMENTS:
+        raise ValueError(f"mais de {SCENE_MAX_PLACEMENTS} placements")
+    keys = resolve_keys([{"key": o.get("vanta_key"), "object": o.name, "recorded": o.get("vanta_object")} for o in objs])
+    placements = []
+    for o, key in zip(objs, keys):
+        loc, rot, sca = o.matrix_world.decompose()
+        name = o.get("vanta_name") if isinstance(o.get("vanta_name"), str) else o.name
+        if key is None and o.get("vanta_key"):
+            name = o.name  # a duplicate: its own Blender name tells it apart in Vanta's diff
+        placements.append(local_to_placement(key, o["vanta_model"], name, tuple(loc), tuple(rot), tuple(sca), origin))
+    doc = build_scene_doc(meta, placements)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, indent=1)
+    return {"objects": len(placements), "ignored": ignored, "deleted": len(set(meta.get("scope", [])) - set(k for k in keys if k))}
+
+
+class IMPORT_SCENE_OT_vanta_scene(bpy.types.Operator, ImportHelper):
+    """Importar uma cena exportada pelo editor de mapa do Vanta (Mapa > Blender)"""
+    bl_idname = "import_scene.vanta_scene"
+    bl_label = "Importar cena do Vanta"
+    bl_options = {"REGISTER", "UNDO"}
+
+    filename_ext = ".json"
+    filter_glob: StringProperty(default="*.vanta-blender.json", options={"HIDDEN"})
+    models_dir: StringProperty(name="Pasta de modelos (.glb)", subtype="DIR_PATH",
+                               description="Opcional: pasta com <nome>.glb exportados pelo Vanta; sem ela cada objeto vira um cubo")
+
+    def execute(self, context):
+        try:
+            r = import_vanta_scene(self.filepath, bpy.path.abspath(self.models_dir) if self.models_dir else None)
+        except Exception as ex:  # noqa: BLE001 - report to the user
+            self.report({"ERROR"}, str(ex))
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"{r['objects']} objetos em '{r['collection']}'" + (f", {r['skipped']} ignorados" if r["skipped"] else ""))
+        return {"FINISHED"}
+
+
+class EXPORT_SCENE_OT_vanta_scene(bpy.types.Operator, ExportHelper):
+    """Exportar a cena editada de volta para o Vanta (Mapa > Blender > Importar alterações do Blender)"""
+    bl_idname = "export_scene.vanta_scene"
+    bl_label = "Exportar cena do Vanta"
+
+    filename_ext = ".json"
+    filter_glob: StringProperty(default="*.vanta-blender.json", options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        try:
+            meta = json.loads(_scene_collection_for(context)[SCENE_META])
+            self.filepath = meta.get("source") or "cena.vanta-blender.json"
+        except Exception:  # noqa: BLE001 - fall back to the default name
+            pass
+        return ExportHelper.invoke(self, context, event)
+
+    def execute(self, context):
+        path = self.filepath
+        if not path.lower().endswith(".vanta-blender.json"):
+            path = path[:-5] if path.lower().endswith(".json") else path
+            path += ".vanta-blender.json"
+        try:
+            r = export_vanta_scene(path, _scene_collection_for(context))
+        except Exception as ex:  # noqa: BLE001 - report to the user
+            self.report({"ERROR"}, str(ex))
+            return {"CANCELLED"}
+        msg = f"{r['objects']} objetos exportados, {r['deleted']} excluídos"
+        if r["ignored"]:
+            msg += f"; {r['ignored']} objetos sem vanta_model ignorados"
+        self.report({"INFO"}, msg)
+        return {"FINISHED"}
+
+
+class OBJECT_OT_vanta_add_placement(bpy.types.Operator):
+    """Novo placement do Vanta no cursor 3D (vira um objeto novo no projeto ao importar de volta)"""
+    bl_idname = "object.vanta_add_placement"
+    bl_label = "Novo placement do Vanta"
+    bl_options = {"REGISTER", "UNDO"}
+
+    model_id: StringProperty(name="ID do modelo", description="archive.rpf@hex, como no Vanta (Adicionar objeto / Onde está)")
+    name: StringProperty(name="Nome", default="")
+
+    def invoke(self, context, event):
+        active = context.active_object
+        if active is not None and isinstance(active.get("vanta_model"), str) and not self.model_id:
+            self.model_id = active["vanta_model"]
+            self.name = active.get("vanta_name", "")
+        return context.window_manager.invoke_props_dialog(self)
+
+    def execute(self, context):
+        if "@" not in self.model_id or ".rpf" not in self.model_id.lower():
+            self.report({"ERROR"}, "ID do modelo inválido (esperado archive.rpf@hex)")
+            return {"CANCELLED"}
+        try:
+            coll = _scene_collection_for(context)
+        except ValueError as ex:
+            self.report({"ERROR"}, str(ex))
+            return {"CANCELLED"}
+        name = self.name or self.model_id
+        obj = bpy.data.objects.new(name, None)
+        obj.empty_display_type = "CUBE"
+        obj.empty_display_size = 0.5
+        obj.location = context.scene.cursor.location
+        obj.rotation_mode = "QUATERNION"
+        coll.objects.link(obj)
+        obj["vanta_model"] = self.model_id
+        obj["vanta_name"] = name
+        for o in context.selected_objects:
+            o.select_set(False)
+        obj.select_set(True)
+        context.view_layer.objects.active = obj
+        return {"FINISHED"}
+
+
+class VIEW3D_PT_vanta_scene(bpy.types.Panel):
+    bl_label = "Cena do Vanta"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Vanta"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.operator(IMPORT_SCENE_OT_vanta_scene.bl_idname, text="Importar cena…", icon="IMPORT")
+        layout.operator(EXPORT_SCENE_OT_vanta_scene.bl_idname, text="Exportar para o Vanta…", icon="EXPORT")
+        layout.operator(OBJECT_OT_vanta_add_placement.bl_idname, icon="ADD")
+        obj = context.active_object
+        if obj is not None and "vanta_model" in obj.keys():
+            box = layout.box()
+            box.label(text=obj.get("vanta_name", obj.name))
+            box.prop(obj, '["vanta_model"]', text="Modelo")
+            box.label(text=f"Chave: {obj.get('vanta_key', '(novo)')}")
+
+
 def menu_import(self, context):
     self.layout.operator(IMPORT_SCENE_OT_vanta_gta6.bl_idname, text="GTA6 do Vanta (.glb)")
+    self.layout.operator(IMPORT_SCENE_OT_vanta_scene.bl_idname, text="Cena do Vanta (.vanta-blender.json)")
+
+
+def menu_export(self, context):
+    self.layout.operator(EXPORT_SCENE_OT_vanta_scene.bl_idname, text="Cena do Vanta (.vanta-blender.json)")
+
+
+CLASSES = (IMPORT_SCENE_OT_vanta_gta6, IMPORT_SCENE_OT_vanta_scene, EXPORT_SCENE_OT_vanta_scene,
+           OBJECT_OT_vanta_add_placement, VIEW3D_PT_vanta_scene)
 
 
 def register():
-    bpy.utils.register_class(IMPORT_SCENE_OT_vanta_gta6)
+    for cls in CLASSES:
+        bpy.utils.register_class(cls)
     bpy.types.TOPBAR_MT_file_import.append(menu_import)
+    bpy.types.TOPBAR_MT_file_export.append(menu_export)
 
 
 def unregister():
+    bpy.types.TOPBAR_MT_file_export.remove(menu_export)
     bpy.types.TOPBAR_MT_file_import.remove(menu_import)
-    bpy.utils.unregister_class(IMPORT_SCENE_OT_vanta_gta6)
+    for cls in reversed(CLASSES):
+        bpy.utils.unregister_class(cls)
 
 
 # --------------------------------------------------------------------------- headless
@@ -458,6 +814,15 @@ def main(argv):
 
     for o in list(bpy.data.objects):  # factory startup cube, camera, light
         bpy.data.objects.remove(o, do_unlink=True)
+    if path.lower().endswith(".vanta-blender.json"):
+        rep = import_vanta_scene(path, opt("--models"))
+        if opt("--export-scene"):
+            rep["export"] = export_vanta_scene(opt("--export-scene"), bpy.data.collections[rep["collection"]])
+        rep["blender"] = bpy.app.version_string
+        print("vanta_gta6 scene: " + json.dumps(rep))
+        if opt("--save"):
+            bpy.ops.wm.save_as_mainfile(filepath=opt("--save"))
+        return
     rep = import_vanta_glb(path, with_hair="--no-hair" not in argv)
     rep["blender"] = bpy.app.version_string
     if opt("--render"):

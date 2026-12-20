@@ -92,6 +92,8 @@ public static class MapEditProject
                 WriteProject(file, snapshot, terrainReferences);
                 file.Flush(flushToDisk: true);
             }
+            // The previous version is kept as <project>.bak (one generation) before it is replaced.
+            WriteBackup(target);
             if (OperatingSystem.IsWindows())
             {
                 try { File.Move(temporary, target); }
@@ -118,6 +120,38 @@ public static class MapEditProject
             }
         }
     }
+
+    /// <summary>
+    /// Copies the current project to its .bak. Best effort: a backup that cannot be written (for example a .bak held
+    /// open without delete sharing) never blocks the save itself.
+    /// </summary>
+    private static void WriteBackup(string target)
+    {
+        if (!File.Exists(target))
+            return;
+        string backup = BackupPath(target);
+        string temporary = Path.Combine(Path.GetDirectoryName(target)!, $".vanta-map-{Guid.NewGuid():N}.bak.tmp");
+        try
+        {
+            File.Copy(target, temporary, overwrite: false);
+            try { File.Move(temporary, backup, overwrite: true); }
+            catch (IOException) when (OperatingSystem.IsWindows() && File.Exists(backup))
+            {
+                File.Replace(temporary, backup, destinationBackupFileName: null);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        finally
+        {
+            try { File.Delete(temporary); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>Where <see cref="Save(string, IEnumerable{MapEditPlacement}, IEnumerable{string})"/> keeps the previous version.</summary>
+    public static string BackupPath(string projectPath) => Path.GetFullPath(projectPath) + ".bak";
 
     private static void WriteProject(Stream file, MapEditPlacement[] placements, string[] terrainReferences)
     {
@@ -220,7 +254,7 @@ public static class MapEditProject
         }
     }
 
-    private static string CanonicalKey(string key)
+    internal static string CanonicalKey(string key)
     {
         // Source indices are numbers; a different decimal spelling is not another entity.
         // Keep the original key in the JSON for existing documents with a single alias.
@@ -231,7 +265,7 @@ public static class MapEditProject
         return key[..(separator + 1)] + index.ToString(CultureInfo.InvariantCulture);
     }
 
-    private static bool IsValidKey(string key)
+    internal static bool IsValidKey(string key)
     {
         if (string.IsNullOrEmpty(key))
             return false;

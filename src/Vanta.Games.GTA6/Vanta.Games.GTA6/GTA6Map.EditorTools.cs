@@ -1,0 +1,299 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Threading;
+using Vanta.Core.Editor;
+using Vanta.Core.Engine;
+using Vanta.Core.Numerics;
+using Vanta.Games.GTA6.Integration.Map;
+using Vanta.Games.GTA6.Integration.Names;
+
+namespace Vanta.Games.GTA6;
+
+/// <summary>Map editor tools: ghost placement, "where" search, scene text and the Blender round-trip.</summary>
+public partial class GTA6Map : IMapEditorToolsSession
+{
+	private EditorGhostPlacementTool _ghostTool;
+
+	public bool BeginGhostPlacement(EditorScene editor, string modelId)
+	{
+		if (editor?.CurrentPlayer == null || _dump == null)
+			return false;
+		var model = ResolvePlacementModel(modelId?.Trim() ?? "")
+			?? throw new InvalidOperationException($"Modelo não encontrado no catálogo do mapa: {modelId}.");
+		var piece = Cache.GetOrLoadPiece(model.ModelId, model.Name, LoadTexturesSetting.GetBool())
+			?? throw new InvalidOperationException($"Não foi possível carregar o modelo {model.Name ?? model.ModelId}.");
+		var ghost = new Entity(piece, Vector3.Zero, Quaternion.Identity, Vector3.One)
+		{
+			Level = this,
+			Name = model.Name ?? model.ModelId,
+			EditorLocked = true,
+			DisablePhysics = true,
+			StreamAutoCleanup = false,
+		};
+		string name = model.Name ?? model.ModelId;
+		string id = model.ModelId;
+		int generation = Volatile.Read(ref _editState).Generation;
+		_ghostTool ??= new EditorGhostPlacementTool(editor);
+		_ghostTool.Begin(ghost, transform =>
+		{
+			// A project opened while placing invalidates the ghost.
+			if (Volatile.Read(ref _editState).Generation != generation)
+			{
+				editor.CurrentPlayer?.EquipTool(editor.SelectTool);
+				return false;
+			}
+			var placed = new Transform(transform.Position, transform.Orientation, transform.Scale);
+			return editor.CreateObjects(this, [new BaseCreateArgs(in placed)
+			{
+				Type = BaseCreateType.Entity,
+				AssetName = name,
+				InstanceData = new PlacementAsset(id)
+			}]) == 1;
+		});
+		return true;
+	}
+
+	public IReadOnlyList<MapPlacementMatch> FindPlacements(string query, bool wholeMap, int limit, CancellationToken cancellation)
+	{
+		query = query?.Trim() ?? "";
+		if (query.Length == 0 || _dump is not { } dump)
+			return Array.Empty<MapPlacementMatch>();
+		limit = Math.Clamp(limit, 1, 5000);
+		uint? hash = TryParseArchetypeHash(query);
+		bool Matches(string name, string modelId, uint archetype) =>
+			(name != null && name.Contains(query, StringComparison.OrdinalIgnoreCase))
+			|| (modelId != null && modelId.Contains(query, StringComparison.OrdinalIgnoreCase))
+			|| (hash is { } h && archetype == h);
+
+		var state = Volatile.Read(ref _editState);
+		var results = new List<MapPlacementMatch>();
+		foreach (var placement in state.Placements.Values.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
+		{
+			if (!placement.Deleted && Matches(placement.Name, placement.ModelId, NameHash.Joaat(placement.Name ?? "")))
+				results.Add(new MapPlacementMatch(placement.Key, placement.Name ?? placement.ModelId, placement.ModelId, placement.Position, true));
+			if (results.Count >= limit)
+				return results;
+		}
+
+		IEnumerable<MapFile> files;
+		if (wholeMap)
+		{
+			files = dump.ReadIndex().Where(info => info.Space is MapSpace.World or MapSpace.WorldInterior)
+				.Select(info => dump.ReadMapFileIfAvailable(info.Id)).Where(file => file != null);
+		}
+		else
+		{
+			files = SnapshotLoadedFiles();
+		}
+		foreach (var file in files)
+		{
+			cancellation.ThrowIfCancellationRequested();
+			if (file.Space is not (MapSpace.World or MapSpace.WorldInterior))
+				continue;
+			for (int i = 0; i < file.Entities.Count; i++)
+			{
+				var entity = file.Entities[i];
+				if (entity is not { Render: true } || MapStreamer.GetLodTier(entity.Lod?.Level) != 0
+					|| !Matches(entity.Name, entity.ModelId, entity.Archetype))
+					continue;
+				string key = $"{file.Id}#{i}";
+				if (state.Placements.ContainsKey(key))
+					continue; // Listed above with its edited transform, or deleted.
+				results.Add(new MapPlacementMatch(key, entity.Name ?? entity.ModelId ?? $"0x{entity.Archetype:x8}",
+					entity.ModelId, entity.Position, false));
+				if (results.Count >= limit)
+					return results;
+			}
+		}
+		return results;
+	}
+
+	private static uint? TryParseArchetypeHash(string query)
+	{
+		var digits = query.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? query.AsSpan(2) : query.AsSpan();
+		return digits.Length is > 0 and <= 8 && (query.Length > digits.Length || digits.Length == 8)
+			&& uint.TryParse(digits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint value) ? value : null;
+	}
+
+	private MapFile[] SnapshotLoadedFiles()
+	{
+		// The streamer replaces its set while streaming; retry a torn enumeration.
+		for (int attempt = 0; ; attempt++)
+		{
+			try { return Streamer?.Files.ToArray() ?? []; }
+			catch (InvalidOperationException) when (attempt < 3) { Thread.Sleep(5); }
+		}
+	}
+
+	public string CopySelectionAsText(EditorScene editor)
+	{
+		var selected = GetEditableSelection(editor);
+		return selected == null ? null : MapSceneText.Write(selected);
+	}
+
+	public MapScenePasteResult PasteSceneText(EditorScene editor, string text, bool atCamera)
+	{
+		if (editor?.CurrentPlayer?.Camera is not { } camera || _dump == null)
+			throw new InvalidOperationException("O editor de mapa não está pronto.");
+		var document = MapSceneText.Parse(text);
+		// Without an anchor line the positions are already absolute.
+		Vector3 anchor = atCamera ? camera.Position + camera.ViewDirection * 12f : document.Anchor ?? Vector3.Zero;
+		int skipped = document.SkippedLines;
+		var objects = new List<BaseCreateArgs>();
+		foreach (var item in document.Objects)
+		{
+			var model = ResolvePlacementModel(item.ModelId);
+			if (model == null)
+			{
+				skipped++;
+				continue;
+			}
+			var transform = new Transform(anchor + item.Position, item.Rotation, item.Scale);
+			objects.Add(new BaseCreateArgs(in transform)
+			{
+				Type = BaseCreateType.Entity,
+				AssetName = item.Name ?? model.Name ?? model.ModelId,
+				InstanceData = new PlacementAsset(model.ModelId)
+			});
+		}
+		if (objects.Count == 0)
+			throw new InvalidDataException("Nenhum modelo do texto existe no catálogo deste mapa.");
+		int created = editor.CreateObjects(this, objects);
+		return new MapScenePasteResult(created, skipped + objects.Count - created);
+	}
+
+	public int ExportBlenderScene(string path, Vector3 center, float radius)
+	{
+		if (_dump == null)
+			throw new InvalidOperationException("O mapa base ainda está carregando.");
+		var state = Volatile.Read(ref _editState);
+		var placements = new List<MapEditPlacement>();
+		if (!(radius > 0f))
+		{
+			placements.AddRange(state.Placements.Values.Where(p => !p.Deleted).OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase));
+		}
+		else
+		{
+			float radiusSquared = radius * radius;
+			placements.AddRange(state.Placements.Values.Where(p => !p.Deleted && Vector3.DistanceSquared(p.Position, center) <= radiusSquared)
+				.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase));
+			foreach (var file in SnapshotLoadedFiles().OrderBy(file => file.Id, StringComparer.OrdinalIgnoreCase))
+			{
+				if (file.Space is not (MapSpace.World or MapSpace.WorldInterior))
+					continue;
+				for (int i = 0; i < file.Entities.Count; i++)
+				{
+					var entity = file.Entities[i];
+					string key = $"{file.Id}#{i}";
+					if (entity is not { Render: true } || MapStreamer.GetLodTier(entity.Lod?.Level) != 0
+						|| !MapEditProject.IsValidModelId(entity.ModelId) || state.Placements.ContainsKey(key)
+						|| Vector3.DistanceSquared(entity.Position, center) > radiusSquared)
+						continue;
+					placements.Add(GetBasePlacement(key, entity));
+				}
+			}
+		}
+		if (placements.Count == 0)
+			throw new InvalidOperationException(radius > 0f
+				? "Nenhum objeto editável nesta área. Aproxime a câmera ou aumente o raio."
+				: "O projeto ainda não tem objetos editados ou adicionados.");
+		var origin = radius > 0f
+			? new Vector3(MathF.Round(center.X), MathF.Round(center.Y), MathF.Round(center.Z))
+			: MapBlenderScene.SuggestOrigin(placements);
+		MapBlenderScene.Write(path, state.Path, origin, placements);
+		return placements.Count;
+	}
+
+	private sealed record BlenderImportToken(EditState State, MapSceneDiff Diff, IReadOnlyDictionary<string, MapEditPlacement> Bases);
+
+	public MapSceneImportPreview PreviewBlenderImport(string path)
+	{
+		if (_dump == null)
+			throw new InvalidOperationException("O mapa base ainda está carregando.");
+		var document = MapBlenderScene.Read(path);
+		var state = Volatile.Read(ref _editState);
+		var files = new Dictionary<string, MapFile>(StringComparer.OrdinalIgnoreCase);
+		var bases = new Dictionary<string, MapEditPlacement>(StringComparer.OrdinalIgnoreCase);
+		MapEditPlacement Current(string key)
+		{
+			if (state.Placements.TryGetValue(key, out var edited))
+				return edited.Deleted ? null : edited;
+			if (IsNewPlacement(key))
+				return null;
+			var basePlacement = ReadBasePlacement(key, files);
+			if (basePlacement != null)
+				bases[basePlacement.Key] = basePlacement;
+			return basePlacement;
+		}
+		var diff = MapBlenderScene.Compute(document, Current, () => $"new:{Guid.NewGuid():N}");
+		var lines = MapBlenderScene.Describe(diff).Take(2000).ToList();
+		if (diff.Changes.Count > lines.Count)
+			lines.Add($"… e mais {diff.Changes.Count - lines.Count} alteração(ões).");
+		return new MapSceneImportPreview(Path.GetFullPath(path), diff.Count(MapSceneChangeKind.Moved), diff.Count(MapSceneChangeKind.Added),
+			diff.Count(MapSceneChangeKind.Deleted), diff.Unchanged, lines, diff.Warnings, new BlenderImportToken(state, diff, bases));
+	}
+
+	/// <summary>The unedited map placement for a source key, or null when the map no longer has an editable entity there.</summary>
+	private MapEditPlacement ReadBasePlacement(string key, Dictionary<string, MapFile> files)
+	{
+		int separator = key.LastIndexOf('#');
+		if (separator <= 0)
+			return null;
+		string map = key[..separator];
+		if (!files.TryGetValue(map, out var file))
+			files.Add(map, file = _dump.ReadMapFileIfAvailable(map));
+		if (file == null || file.Space is not (MapSpace.World or MapSpace.WorldInterior)
+			|| !int.TryParse(key.AsSpan(separator + 1), NumberStyles.None, CultureInfo.InvariantCulture, out int index)
+			|| (uint)index >= (uint)file.Entities.Count || file.Entities[index] is not { Render: true } entity
+			|| MapStreamer.GetLodTier(entity.Lod?.Level) != 0 || !MapEditProject.IsValidModelId(entity.ModelId))
+			return null;
+		return GetBasePlacement($"{file.Id}#{index}", entity);
+	}
+
+	public int ApplyBlenderImport(EditorScene editor, MapSceneImportPreview preview)
+	{
+		if (preview?.Token is not BlenderImportToken token)
+			throw new ArgumentException("Prévia de importação inválida.", nameof(preview));
+		var state = Volatile.Read(ref _editState);
+		if (!ReferenceEquals(state, token.State))
+			throw new InvalidOperationException("O projeto mudou depois da prévia. Abra a importação de novo.");
+		var placements = state.Placements.ToBuilder();
+		var originals = state.Originals.ToBuilder();
+		foreach (var change in token.Diff.Changes)
+		{
+			var target = change.After ?? change.Before with { Deleted = true };
+			string key = target.Key;
+			if (IsNewPlacement(key))
+			{
+				if (change.Kind == MapSceneChangeKind.Deleted)
+					placements.Remove(key);
+				else
+					placements[key] = target;
+				continue;
+			}
+			if (!originals.TryGetValue(key, out var original))
+			{
+				if (!token.Bases.TryGetValue(key, out original))
+					throw new InvalidOperationException($"A entidade {key} não foi encontrada no mapa base.");
+				originals[key] = original;
+			}
+			if (target == original)
+				placements.Remove(key);
+			else
+				placements[key] = target;
+		}
+		ClearClothPreview();
+		editor?.ClearSelection();
+		editor?.ClearUndoHistory();
+		// A new generation rebuilds the streamed entities from the new placements; the saved snapshot stays, so the project is dirty.
+		Volatile.Write(ref _editState, new EditState(state.Generation + 1, state.Path, placements.ToImmutable(), originals.ToImmutable(),
+			new(StringComparer.OrdinalIgnoreCase)));
+		StreamUpdateRequest = true;
+		return token.Diff.Changes.Count;
+	}
+}
