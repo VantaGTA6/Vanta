@@ -146,6 +146,10 @@ public partial class ExploreForm : Form
 
 	private ToolStripMenuItem ToolsLearnedNamesMenu;
 
+	private ToolStripMenuItem ToolsScriptsMenu;
+
+	private ToolStripMenuItem ToolsMetadataViewerMenu;
+
 	private ToolStripMenuItem ToolsHashGeneratorMenu;
 
 	private ToolStripMenuItem ToolsHashLookupMenu;
@@ -1788,6 +1792,9 @@ public partial class ExploreForm : Form
 				case FileTypeAction.ViewAudio:
 					ViewAudio(item, name, path, data, gameArchiveFileInfo);
 					break;
+				case FileTypeAction.ViewScript:
+					ViewScript(item, name, path, data, gameArchiveFileInfo);
+					break;
 				default:
 					ViewHex(item, name, path, data, gameArchiveFileInfo);
 					break;
@@ -1930,6 +1937,34 @@ public partial class ExploreForm : Form
 			MessageBoxEx.Show(this, ex.ToString());
 		}
 	}
+
+	private void ViewScript(MainListItem item, string name, string path, byte[] data, GameArchiveFileInfo e)
+	{
+		try
+		{
+			FileManager fileManager = GetFileManager(item);
+			ScriptDocument script = fileManager.LoadScript(e, data);
+			if (script == null)
+			{
+				ViewHex(item, name, path, data, e);
+				return;
+			}
+			ScriptViewerForm form = NewScriptViewer(fileManager);
+			form.Show(this);
+			form.AddScript(script);
+		}
+		catch (Exception ex)
+		{
+			MessageBoxEx.Show(this, ex is InvalidDataException ? ex.Message : ex.ToString());
+		}
+	}
+
+	private static ScriptViewerForm NewScriptViewer(FileManager fileManager) =>
+		new ScriptViewerForm(fileManager == null ? null : (string path) =>
+		{
+			byte[] bytes = File.ReadAllBytes(path);
+			return fileManager.LoadScript(fileManager.CreateFileEntry(Path.GetFileName(path), path, ref bytes), bytes);
+		}, fileManager);
 
 	private void ViewAudio(MainListItem item, string name, string path, byte[] data, GameArchiveFileInfo e)
 	{
@@ -4623,6 +4658,64 @@ public partial class ExploreForm : Form
 		}
 	}
 
+	private void ToolsScriptsMenu_Click(object sender, EventArgs e)
+	{
+		try
+		{
+			ScriptViewerForm form = NewScriptViewer(GetCurrentFileManager());
+			form.Show(this);
+			var errors = new List<string>();
+			foreach (var (item, file, data) in SelectedFileData())
+			{
+				try
+				{
+					form.AddScript(GetFileManager(item).LoadScript(file, data));
+				}
+				catch (InvalidDataException ex)
+				{
+					errors.Add(ex.Message);
+				}
+			}
+			if (errors.Count > 0)
+			{
+				MessageBoxEx.Show(this, string.Join(Environment.NewLine, errors.Take(20)));
+			}
+		}
+		catch (Exception ex)
+		{
+			MessageBoxEx.Show(this, ex.ToString());
+		}
+	}
+
+	private void ToolsMetadataViewerMenu_Click(object sender, EventArgs e)
+	{
+		try
+		{
+			FileManager fileManager = GetCurrentFileManager();
+			MetadataViewerForm form = new MetadataViewerForm(fileManager == null ? null : (string path) =>
+			{
+				byte[] bytes = File.ReadAllBytes(path);
+				string xml = fileManager.ConvertToXml(fileManager.CreateFileEntry(Path.GetFileName(path), path, ref bytes), bytes, out _, out _);
+				return (xml, Path.GetFileName(path));
+			});
+			form.Show(this);
+			var selected = MainListView.SelectedIndices.Count == 1 ? SelectedFileData().FirstOrDefault() : default;
+			if (selected.Item != null)
+			{
+				string xml = GetFileManager(selected.Item).ConvertToXml(selected.File, selected.Data, out _, out _);
+				form.LoadXml(xml, selected.Item.Name);
+			}
+		}
+		catch (System.Xml.XmlException ex)
+		{
+			MessageBoxEx.Show(this, "The selected file did not turn into XML: " + ex.Message);
+		}
+		catch (Exception ex)
+		{
+			MessageBoxEx.Show(this, ex.ToString());
+		}
+	}
+
 	private void ToolsLearnedNamesMenu_Click(object sender, EventArgs e)
 	{
 		FileManager fileManager = GetCurrentFileManager();
@@ -5020,6 +5113,8 @@ public partial class ExploreForm : Form
 		this.ToolsAudioExplorerMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.ToolsTextTablesMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.ToolsLearnedNamesMenu = new System.Windows.Forms.ToolStripMenuItem();
+		this.ToolsScriptsMenu = new System.Windows.Forms.ToolStripMenuItem();
+		this.ToolsMetadataViewerMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.OptionsMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.OptionsStartInEditModeMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.OptionsStartInFolderMenu = new System.Windows.Forms.ToolStripMenuItem();
@@ -5283,7 +5378,7 @@ public partial class ExploreForm : Form
 		this.ViewThemeDarkMenu.Size = new System.Drawing.Size(123, 22);
 		this.ViewThemeDarkMenu.Text = "Dark";
 		this.ViewThemeDarkMenu.Click += new System.EventHandler(this.ViewThemeDarkMenu_Click);
-		this.ToolsMenu.DropDownItems.AddRange(this.ToolsBinSearchMenu, this.ToolsHashGeneratorMenu, this.ToolsHashLookupMenu, this.toolStripSeparator1, this.ToolsAudioExplorerMenu, this.ToolsTextTablesMenu, this.ToolsLearnedNamesMenu);
+		this.ToolsMenu.DropDownItems.AddRange(this.ToolsBinSearchMenu, this.ToolsHashGeneratorMenu, this.ToolsHashLookupMenu, this.toolStripSeparator1, this.ToolsAudioExplorerMenu, this.ToolsTextTablesMenu, this.ToolsLearnedNamesMenu, this.ToolsScriptsMenu, this.ToolsMetadataViewerMenu);
 		this.ToolsMenu.Name = "ToolsMenu";
 		this.ToolsMenu.Size = new System.Drawing.Size(46, 20);
 		this.ToolsMenu.Text = "Tools";
@@ -5313,6 +5408,14 @@ public partial class ExploreForm : Form
 		this.ToolsLearnedNamesMenu.Size = new System.Drawing.Size(165, 22);
 		this.ToolsLearnedNamesMenu.Text = "Learned Names...";
 		this.ToolsLearnedNamesMenu.Click += new System.EventHandler(this.ToolsLearnedNamesMenu_Click);
+		this.ToolsScriptsMenu.Name = "ToolsScriptsMenu";
+		this.ToolsScriptsMenu.Size = new System.Drawing.Size(165, 22);
+		this.ToolsScriptsMenu.Text = "Scripts...";
+		this.ToolsScriptsMenu.Click += new System.EventHandler(this.ToolsScriptsMenu_Click);
+		this.ToolsMetadataViewerMenu.Name = "ToolsMetadataViewerMenu";
+		this.ToolsMetadataViewerMenu.Size = new System.Drawing.Size(165, 22);
+		this.ToolsMetadataViewerMenu.Text = "Metadata Viewer...";
+		this.ToolsMetadataViewerMenu.Click += new System.EventHandler(this.ToolsMetadataViewerMenu_Click);
 		this.OptionsMenu.DropDownItems.AddRange(this.OptionsStartInEditModeMenu, this.OptionsStartInFolderMenu);
 		this.OptionsMenu.Name = "OptionsMenu";
 		this.OptionsMenu.Size = new System.Drawing.Size(61, 20);

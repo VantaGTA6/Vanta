@@ -7,5 +7,6 @@ public enum FileTypeAction
 	ViewXml,
 	ViewModels,
 	ViewTextures,
-	ViewAudio
+	ViewAudio,
+	ViewScript
 }

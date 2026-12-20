@@ -211,6 +211,16 @@ public abstract class FileManager
 	/// <summary>Names learned from the user's own files, or null when the game plugin keeps none.</summary>
 	public virtual LearnedNameStore NameStore => null;
 
+	/// <summary>The compiled game script in <paramref name="file"/>, or null when it is not one this plugin reads.
+	/// Throws <see cref="System.IO.InvalidDataException"/> with a reason when it is a script that cannot be read.</summary>
+	public virtual ScriptDocument LoadScript(GameArchiveFileInfo file, byte[] data = null) => null;
+
+	/// <summary>Where the plugin looks for the user's own script name tables (natives, built-in methods), or null.</summary>
+	public virtual string ScriptTablesFolder => null;
+
+	/// <summary>Adds a natives catalog file of the user's (JSON or TSV) to the script name sources; returns how many natives it named.</summary>
+	public virtual int AddScriptNativesSource(string path) => 0;
+
 	public virtual bool CanInspectMaterials(GameArchiveFileInfo file) => false;
 
 	public virtual MaterialInspectionRow[] InspectMaterials(GameArchiveFileInfo file) => Array.Empty<MaterialInspectionRow>();
