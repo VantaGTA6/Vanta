@@ -17,9 +17,7 @@ public class GroundPreviewIntegrationTests
     public void AuthoredHeightSwitchOutsideKeyLento_UsesFourLayersAndOptionalHeight()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        Skip.IfNot(File.Exists(Path.Combine(TestEnv.DumpsDir, "shader_effects.json")), "Bindings missing.");
-        new MaterialsIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var arc = TestEnv.OpenArchive("levels.rpf");
         var (virtualData, physicalData) = arc.LoadResourceSegments(0x7f45a0010L);
         var drawable = Gta6DrawableDecoder.DecodeDrawable(virtualData, physicalData, "n04_w05_001_hd");
@@ -44,9 +42,7 @@ public class GroundPreviewIntegrationTests
     static Gta6DecodedDrawable Load()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        Skip.IfNot(File.Exists(Path.Combine(TestEnv.DumpsDir,"shader_effects.json")), "Bindings missing.");
-        new MaterialsIntegration { DumpsDir=TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var arc=TestEnv.OpenArchive("levels.rpf");
         var (v,p)=arc.LoadResourceSegments(0xf01484010L);
         return Gta6DrawableDecoder.DecodeDrawable(v,p,"s11_w05_012_hd");
@@ -134,9 +130,7 @@ public class GroundPreviewIntegrationTests
     public void JasonFloorNormal_PreviewBindsAuthoredLinearBc7WithoutChangingGeometry()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        Skip.IfNot(File.Exists(Path.Combine(TestEnv.DumpsDir, "shader_effects.json")), "Bindings missing.");
-        new MaterialsIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var (system, graphics) = TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(0x149011010L);
         var drawable = Gta6DrawableDecoder.DecodeDrawable(system, graphics, "ky35_hse1b_house_shell");
         const ulong normalHash = 0x7EBECA6CD5DF2763UL;

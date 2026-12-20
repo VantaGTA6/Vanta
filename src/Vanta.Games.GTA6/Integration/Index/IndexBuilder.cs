@@ -62,6 +62,7 @@ public static class IndexBuilder
     public static readonly List<IIndexStep> Steps = new()
     {
         new Names.NamesStep(),
+        new Materials.ShaderEffectsStep(),
     };
 
     public sealed record Status(int ArchivesTotal, int ArchivesCurrent, int StepsTotal, int StepsCurrent, IReadOnlyList<string> Missing)

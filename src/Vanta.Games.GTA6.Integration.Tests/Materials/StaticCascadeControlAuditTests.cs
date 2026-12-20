@@ -14,8 +14,7 @@ public class StaticCascadeControlAuditTests
     [SkippableFact]
     public void ControlGeometry_AllOpaqueLodsAndExactA8()
     {
-        TestEnv.RequireGame(); TestEnv.RequireDumps();
-        new MaterialsIntegration{ DumpsDir=TestEnv.DumpsDir }.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         foreach(var (name,offset,mask) in new[]{
             ("prop_am_rob_lockbox_03b",0x103fb0d010L,"_sh00"),
             ("prop_am_fence_wire_01a",0x105da68010L,"_sh06")}){

@@ -32,8 +32,9 @@ public sealed class EffectBindings
 }
 
 /// <summary>
-/// Bindings reais de shaders.rpf, lidos do JSON reduzido (Tools/make_effect_bindings.py) da saida de
-/// `sixng shader-bindings`. Indexa por nome e por joaat do nome em minusculas (o hash que o drawable guarda).
+/// Bindings reais de shaders.rpf, lidos de <c>shader_effects.json</c> (escrito por <see cref="ShaderEffectsStep"/>).
+/// Indexa por nome e por joaat do nome em minusculas (o hash que o drawable guarda). Nomes ausentes no arquivo
+/// sao resolvidos pelo dicionario de nomes, quando houver.
 /// </summary>
 public sealed class EffectBindingsDb
 {
@@ -42,7 +43,7 @@ public sealed class EffectBindingsDb
 
     public IReadOnlyCollection<EffectBindings> Effects => _byName.Values;
     public int EffectCount => _byName.Count;
-    /// <summary>Parametros de textura de material (total, sem nome), do resumo do SixNG.</summary>
+    /// <summary>Parametros de textura de material distintos (total, sem nome no arquivo).</summary>
     public int MaterialParamTotal { get; private set; }
     public int MaterialParamUnnamed { get; private set; }
 

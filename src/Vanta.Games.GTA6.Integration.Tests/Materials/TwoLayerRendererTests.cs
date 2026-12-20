@@ -32,8 +32,7 @@ public class TwoLayerRendererTests
     [SkippableFact]
     public void House_ConstantsAndExtendedMesh_AndMissingMaskFallback()
     {
-        Skip.IfNot(File.Exists(Path.Combine(TestEnv.DumpsDir, "shader_effects.json")), "Bindings missing.");
-        new MaterialsIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var arc = TestEnv.OpenArchive("levels.rpf");
         var (v,p) = arc.LoadResourceSegments(0x70015f010L);
         var d = Gta6DrawableDecoder.DecodeDrawable(v,p,"ky_35_playerhousec_01_a");

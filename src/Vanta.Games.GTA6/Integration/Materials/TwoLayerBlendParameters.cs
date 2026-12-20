@@ -5,8 +5,7 @@ using System.Numerics;
 
 namespace Vanta.Games.GTA6.Integration.Materials;
 
-/// <summary>Verified static standard_2lyr constants. Layout evidence: local SixNG drawable.rs
-/// and material.rs TWO_LAYER_BLEND; see NOTICE and audit report. No guessed defaults.</summary>
+/// <summary>Verified static standard_2lyr constants, read from the material's constant buffer. No guessed defaults.</summary>
 public readonly record struct TwoLayerBlendParameters(float Softness, float Intensity, float Offset,
     Vector4 MaskWeights, bool InvertMask, bool MaskUv1, bool LayerAlpha)
 {

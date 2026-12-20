@@ -55,8 +55,7 @@ public class StandardDirtCompositionTests
     [SkippableFact]
     public void RealMaterials_AuthoredConstantsAndVertexAlpha()
     {
-        TestEnv.RequireGame();TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         foreach(var (name,offset) in new[]{
             ("prop_am_bowling_ball_01a",0x104a6d6010L),
             ("prop_am_electricbox_18a",0x105acc2010L),

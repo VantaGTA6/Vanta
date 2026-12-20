@@ -28,8 +28,7 @@ public class DirtFamilyBindingTests
     public void BatchDirt_OptInDualUvPreviewPreservesFallback()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        ShaderEffectsFile.Register();
         var samples=new[]{
             ("prop_am_construction_chute_01b",0x1056490010L,new[]{
                 ("ttdb_props_0_3",0x6E181D81D907C4C4UL),("ttdb_maps_3_7",0x528C40CA9226D2BBUL),
@@ -120,8 +119,7 @@ public class DirtFamilyBindingTests
     public void BatchDirt_RealDrawablesSeparatePrimaryAndSecondary()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        ShaderEffectsFile.Register();
         foreach(var (name,offset) in new[]{("prop_am_aircon_cage_01a",0xfbcd81010L),("prop_am_construction_chute_01b",0x1056490010L),("prop_am_gate_res_02a_frame",0x1061a69010L)}){
             var (s,g)=TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(offset);
             var d=Gta6DrawableDecoder.DecodeDrawable(s,g,name);
