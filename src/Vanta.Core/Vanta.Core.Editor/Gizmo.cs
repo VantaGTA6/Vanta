@@ -69,6 +69,9 @@ public class Gizmo : Entity
 
 	public float SnapAngleDegrees;
 
+	/// <summary>Grid step in metres for move drags; 0 disables grid snapping.</summary>
+	public float SnapMoveStep;
+
 	public bool ScaleLockXY;
 
 	public GizmoMode TransformOuterRingMode = GizmoMode.Scale;
@@ -540,14 +543,12 @@ public class Gizmo : Entity
 			b.Y = 0f;
 			break;
 		}
-		if (TransformSpace == EditorTransformSpace.ObjectSpace)
-		{
-			b = Orientation.Multiply(in b);
-		}
 		if (b.Length() < 10000f)
 		{
 			Vector3 position = Position;
-			Vector3 pos2 = DragStartPosition + b;
+			// Grid snapping: only the axes this drag actually moves along are snapped.
+			Vector3 pos2 = EditorSnapping.SnapMove(DragStartPosition, b, Orientation,
+				TransformSpace == EditorTransformSpace.ObjectSpace, SnapMoveStep, b.X != 0f, b.Y != 0f, b.Z != 0f);
 			if (pos2 != position)
 			{
 				SetTransform(in pos2, GetScaleForPosition(in pos2));
@@ -905,14 +906,8 @@ public class Gizmo : Entity
 
 	private float SnapAngle(float a)
 	{
-		if (SnapAngleDegrees <= 0f)
-		{
-			return a;
-		}
-		float num = SnapAngleDegrees * ((float)Math.PI / 180f);
-		float num2 = a + num * 0.5f;
-		float num3 = num2 % num;
-		return num2 - num3;
+		// Rounds to the nearest step on both sides of zero (the previous modulo truncated negative angles).
+		return EditorSnapping.SnapAngle(a, SnapAngleDegrees);
 	}
 
 	private GizmoAxis LockScaleXYAxes(GizmoAxis axis)
