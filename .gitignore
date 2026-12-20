@@ -33,6 +33,7 @@ src/Vanta.Games.GTA6/Vanta.Games.GTA6.strings.txt
 # Local-only projects
 discord-bot/
 
-# Internal notes and images, kept local
-docs/
+# Internal notes and images, kept local (public format notes in docs/formats are the exception)
+docs/*
+!docs/formats/
 Infográfico.png
