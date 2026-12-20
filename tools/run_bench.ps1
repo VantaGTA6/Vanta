@@ -7,6 +7,10 @@
   python tools\bench_compare.py bench\baseline.json bench\after.json
 .PARAMETER Bin
   Run a copy of the build output (lets you rebuild while a benchmark runs).
+.PARAMETER SettleSeconds
+  Longest wait per view for streaming to finish (default 180).
+.PARAMETER AbOcclusion
+  Also time every view with occlusion culling off and on, alternating inside one process.
 .PARAMETER Set
   Setting overrides for this run only, e.g. "GTA6Map.RadiusCells=6".
 #>
@@ -19,6 +23,8 @@ param(
     [string]$Size = "1600x900",
     [string[]]$Set = @(),
     [switch]$Images,
+    [switch]$AbOcclusion,
+    [int]$SettleSeconds = 0,
     [switch]$Build,
     [string]$Bin = "",
     [int]$TimeoutMinutes = 30
@@ -43,6 +49,8 @@ $argv = @("--bench", "--bench-label", (Quote $Label), "--bench-out", (Quote $Out
           "--bench-frames", $Frames, "--bench-size", $Size)
 if ($Views)  { $argv += @("--bench-views", (Quote ([IO.Path]::GetFullPath($Views)))) }
 if ($Only)   { $argv += @("--bench-only", (Quote $Only)) }
+if ($AbOcclusion) { $argv += "--bench-ab-occlusion" }
+if ($SettleSeconds -gt 0) { $argv += @("--bench-settle", $SettleSeconds) }
 if ($Images) { $argv += @("--bench-images", (Quote (Join-Path (Split-Path -Parent $Out) ([IO.Path]::GetFileNameWithoutExtension($Out) + "_images")))) }
 foreach ($s in $Set) { $argv += @("--set", (Quote $s)) }
 

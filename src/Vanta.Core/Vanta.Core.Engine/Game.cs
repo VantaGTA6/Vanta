@@ -56,12 +56,14 @@ public abstract class Game
 			FileManager = CreateFileManager();
 			if (initOnCreate && FileManager != null)
 			{
+				long started = System.Diagnostics.Stopwatch.GetTimestamp();
 				if (!FileManager.Init())
 				{
 					return null;
 				}
 				FileManager.Clear();
 				FileManager.InitArchives();
+				VantaBench.RecordPhase($"{Name}.archive_index", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 			}
 		}
 		return FileManager;

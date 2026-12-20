@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Vanta.Games.GTA6.Integration.Toc;
+using Vanta.Core.Engine;
 using Vanta.Games.GTA6.RPF9;
 
 namespace Vanta.Games.GTA6.Integration.Map;
@@ -21,11 +22,11 @@ public sealed class MapStreamer
 {
     private readonly record struct LodFileRange(int MaxTier, float Lod, float Slod1);
 
-    readonly MapDump _dump;
-    readonly SectorGrid _grid;
-    readonly List<MapFileInfo> _world;
-    readonly List<(MapFileInfo Info, LodFileRange Range)> _farLodFiles;
-    readonly List<MapFileInfo> _globalSlodFiles;
+    MapDump _dump;
+    SectorGrid _grid;
+    List<MapFileInfo> _world;
+    List<(MapFileInfo Info, LodFileRange Range)> _farLodFiles;
+    List<MapFileInfo> _globalSlodFiles;
     readonly Dictionary<string, MapFile> _loaded = new();
     readonly Dictionary<MapEntity, (string MapId, int Index)> _lodParentOverrides = new();
     readonly HashSet<string> _previewExcludedMaps = new(StringComparer.OrdinalIgnoreCase);
@@ -43,6 +44,13 @@ public sealed class MapStreamer
     internal bool IsPreviewExcluded(string mapId) => _previewExcludedMaps.Contains(mapId);
 
     public MapStreamer(MapDump dump)
+    {
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        try { Init(dump); }
+        finally { VantaBench.RecordPhase("map.streamer_init", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds); }
+    }
+
+    private void Init(MapDump dump)
     {
         _dump = dump;
         _grid = dump.ReadSectorGrid();
@@ -352,9 +360,12 @@ public sealed class MapStreamer
         // If a placement is missing, locked or malformed, the caller receives the error,
         // and a subsequent update of the same target cell can safely retry.
         var additions = new List<(string Id, MapFile File)>();
+        long readStart = VantaBench.Stamp();
         foreach (var fi in want)
             if (!_loaded.ContainsKey(fi.Id))
                 additions.Add((fi.Id, _dump.ReadMapFile(fi.Id)));
+        VantaBench.AddTime("map.cell_files_read", readStart);
+        VantaBench.Count("map.files_read", additions.Count);
 
         foreach (var id in _loaded.Keys.Where(k => !ids.Contains(k)).ToList())
             _loaded.Remove(id);

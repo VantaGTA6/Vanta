@@ -33,6 +33,9 @@ public static class VantaBench
 		public double StartupTimeoutSeconds { get; set; } = 600;
 		public List<(string Key, string Value)> SettingOverrides { get; } = new();
 		public List<string> OnlyViews { get; } = new();
+		/// <summary>Also measure each view with occlusion culling off and on in alternating blocks inside the
+		/// same process, so the comparison does not depend on run-to-run noise.</summary>
+		public bool AbOcclusion { get; set; }
 	}
 
 	/// <summary>Default views around the verified downtown Vice City sample area (see tools/verify_vanta_live.py).
@@ -58,6 +61,18 @@ public static class VantaBench
 	/// <summary>Adds to a named counter included in the report (cache hits, evictions...). Safe from any thread.</summary>
 	public static void Count(string name, long delta = 1) => counters.AddOrUpdate(name, delta, (_, v) => v + delta);
 
+	/// <summary>Timestamp for <see cref="AddTime"/>; 0 (free) when no benchmark runs.</summary>
+	public static long Stamp() => Active ? Stopwatch.GetTimestamp() : 0;
+
+	/// <summary>Adds the time since <paramref name="start"/> to counter <c>name_us</c> and one to <c>name</c>.</summary>
+	public static void AddTime(string name, long start)
+	{
+		if (start == 0)
+			return;
+		Count(name + "_us", (long)Stopwatch.GetElapsedTime(start).TotalMicroseconds);
+		Count(name);
+	}
+
 	/// <summary>Parses <c>--bench</c> arguments. Returns null when the flag is absent.</summary>
 	public static Options ParseArguments(string[] args)
 	{
@@ -76,6 +91,7 @@ public static class VantaBench
 			case "--bench-label": options.Label = Next(); break;
 			case "--bench-frames": options.Frames = Math.Clamp(int.Parse(Next()), 5, 2000); break;
 			case "--bench-settle": options.SettleTimeoutSeconds = Math.Clamp(double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture), 5, 3600); break;
+			case "--bench-ab-occlusion": options.AbOcclusion = true; break;
 			case "--bench-only": options.OnlyViews.AddRange(Next().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); break;
 			case "--set":
 				string kv = Next();
@@ -96,6 +112,8 @@ public static class VantaBench
 	/// <summary>Applies setting overrides for this process only (they are not saved unless a menu saves settings).</summary>
 	public static void ApplySettingOverrides(Options options)
 	{
+		// Overrides are for this run only: never write them to the settings file.
+		Settings.SaveDisabled = true;
 		// Keep the window rendering at full rate when it is not focused.
 		var all = new List<(string Key, string Value)> { ("Render.InactiveSleepTime", "0") };
 		all.AddRange(options.SettingOverrides);
@@ -278,6 +296,13 @@ public static class VantaBench
 		double settleMs = settle.Elapsed.TotalMilliseconds;
 		if (first)
 			RecordPhase("first_view_settle", settleMs);
+		// Let LOD dissolves that started during the settle finish, so images compare steady state.
+		for (var fades = Stopwatch.StartNew(); fades.Elapsed.TotalSeconds < 5; )
+		{
+			await SendJson(new VantaDiagnostics.Request { Command = "frame_stats" });
+			if (LodFade.LastFrameFading == 0)
+				break;
+		}
 		// A few frames for temporal effects and residency to converge.
 		for (int i = 0; i < 10; i++)
 			await SendJson(new VantaDiagnostics.Request { Command = "frame_stats" });
@@ -291,6 +316,7 @@ public static class VantaBench
 				samples.Add(stats);
 		}
 		var lastFrame = samples.LastOrDefault();
+		object ab = options.AbOcclusion ? await MeasureOcclusionAb(options.Frames) : null;
 
 		// 4. Image checksum: exact SHA-256 plus a 32x18 luminance signature for tolerant comparison.
 		string sha = null;
@@ -334,10 +360,16 @@ public static class VantaBench
 			Entities = Summary(samples.Select(s => (double)s.Entities)),
 			Lights = Summary(samples.Select(s => (double)s.Lights)),
 			OccludedEntities = Summary(samples.Select(s => (double)s.OccludedEntities)),
+			OcclusionTested = Vanta.Core.Rendering.OcclusionCulling.LastTestedCount,
+			OcclusionState = Vanta.Core.Rendering.OcclusionCulling.CaptureState,
+			OcclusionDroppedReadbacks = Vanta.Core.Rendering.OcclusionCulling.DroppedReadbacks,
+			LodFading = LodFade.LastFrameFading,
 			Views = lastFrame?.Views,
 			VramLocalBytes = lastFrame?.VramLocalBytes,
 			VramEstimateBytes = lastFrame?.VramEstimateBytes,
 			ManagedBytes = GC.GetTotalMemory(false),
+			GpuCaches = VantaDiagnostics.GpuCacheStatsProvider?.Invoke(),
+			OcclusionAb = ab,
 			ImageSha256 = sha,
 			ImageSignature = signature,
 			Image = png,
@@ -346,6 +378,43 @@ public static class VantaBench
 
 	private static long? Get(JsonElement e, string name) =>
 		e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt64() : null;
+
+	/// <summary>Alternates occlusion culling off/on in four blocks of frames and summarises each side.</summary>
+	private static async Task<object> MeasureOcclusionAb(int frames)
+	{
+		bool original = Vanta.Core.Rendering.OcclusionCulling.Enabled.GetBool();
+		var on = new List<VantaDiagnostics.FrameStats>();
+		var off = new List<VantaDiagnostics.FrameStats>();
+		int block = Math.Max(5, frames / 2);
+		try
+		{
+			for (int b = 0; b < 4; b++)
+			{
+				bool enable = b % 2 == 1;
+				await SendJson(new VantaDiagnostics.Request { Command = "set_render_options", Occlusion = enable });
+				// Re-enabling needs a few frames before a depth grid is published again.
+				for (int i = 0; i < 8; i++)
+					await SendJson(new VantaDiagnostics.Request { Command = "frame_stats" });
+				for (int i = 0; i < block; i++)
+				{
+					if (await Send(new VantaDiagnostics.Request { Command = "frame_stats", IncludeGpu = true }, TimeSpan.FromSeconds(20)) is VantaDiagnostics.FrameStats stats)
+						(enable ? on : off).Add(stats);
+				}
+			}
+		}
+		finally
+		{
+			await SendJson(new VantaDiagnostics.Request { Command = "set_render_options", Occlusion = original });
+		}
+		object Side(List<VantaDiagnostics.FrameStats> list) => new
+		{
+			CpuMs = Summary(list.Select(s => s.CpuRenderMilliseconds)),
+			GpuMs = Summary(list.Where(s => s.GpuRenderMilliseconds.HasValue).Select(s => s.GpuRenderMilliseconds.Value)),
+			MeshDraws = Summary(list.Select(s => (double)s.MeshDraws)),
+			OccludedEntities = Summary(list.Select(s => (double)s.OccludedEntities)),
+		};
+		return new { On = Side(on), Off = Side(off) };
+	}
 
 	private static object Summary(IEnumerable<double> values)
 	{

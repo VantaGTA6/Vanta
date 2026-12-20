@@ -81,8 +81,15 @@ public static class Settings
 		return result;
 	}
 
+	/// <summary>When set (benchmark runs), <see cref="Save"/> does nothing so temporary overrides never reach the ini.</summary>
+	public static bool SaveDisabled;
+
 	public static string Save()
 	{
+		if (SaveDisabled)
+		{
+			return "Saving settings is disabled for this run.";
+		}
 		StringBuilder stringBuilder = new StringBuilder();
 		lock (SyncRoot)
 		{

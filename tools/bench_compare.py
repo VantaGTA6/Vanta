@@ -80,6 +80,17 @@ def main(paths):
         same = ["=" if o and o.get("ImageSha256") == view.get("ImageSha256") else fmt(d, 2)
                 for o, d in zip(others[1:], dists)]
         print(f"  {'image diff':18} " + " | ".join(same))
+        for o in others:
+            ab = o.get("OcclusionAb") if o else None
+            if not ab:
+                continue
+            on, off = ab["On"], ab["Off"]
+            parts = []
+            for key in ("CpuMs", "GpuMs", "MeshDraws"):
+                a, b = (off.get(key) or {}).get("Mean"), (on.get(key) or {}).get("Mean")
+                if a and b:
+                    parts.append(f"{key} {a:.2f} -> {b:.2f} ({(b - a) / a * 100:+.0f}%)")
+            print(f"  {'A/B occl off->on':18} " + ", ".join(parts))
 
 
 if __name__ == "__main__":
