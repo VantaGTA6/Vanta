@@ -58,6 +58,12 @@ public class PreviewForm : SceneForm
 	private PreviewClipInfo[] animationClips = Array.Empty<PreviewClipInfo>();
 	private bool syncingClips;
 	private float activeClipDuration;
+	private ToolStripComboBox animationSpeed;
+	private ToolStripButton animationLoop, animationBones;
+	private float playbackSpeed = 1f;
+	private bool playbackLoop = true, showBones;
+	private Entity boneOverlay;
+	private static readonly float[] SpeedSteps = { 0.1f, 0.25f, 0.5f, 1f, 1.5f, 2f, 4f };
 
 	private void InitializeAnimationControls()
 	{
@@ -93,15 +99,78 @@ public class PreviewForm : SceneForm
 			AutoSize = false, Width = 200, Visible = false };
 		animationClipPicker.SelectedIndexChanged += (_, _) => { if (!syncingClips && animationClipPicker.SelectedIndex >= 0) SelectPreviewClip(animationClipPicker.SelectedIndex); };
 		animationTimeline = new TrackBar { Name = "PreviewAnimationTimeline", Minimum = 0, Maximum = 1000,
-			TickStyle = TickStyle.None, AutoSize = false, Width = 140, Height = 23, SmallChange = 10, LargeChange = 100 };
+			TickStyle = TickStyle.None, AutoSize = false, Width = 240, Height = 23, SmallChange = 10, LargeChange = 100 };
 		animationTimeline.Scroll += (_, _) => SeekPreviewTimeline();
 		animationTimelineHost = new ToolStripControlHost(animationTimeline) { Name = "PreviewAnimationTimelineHost",
-			AutoSize = false, Width = 145, Height = 25, Visible = false };
+			AutoSize = false, Width = 245, Height = 25, Visible = false };
 		animationTime = new ToolStripLabel { Name = "PreviewAnimationTime", Visible = false };
 		animationClock = new System.Windows.Forms.Timer { Interval = 100 };
 		animationClock.Tick += (_, _) => RefreshPreviewTimeline();
+		animationSpeed = new ToolStripComboBox("PreviewAnimationSpeed") { DropDownStyle = ComboBoxStyle.DropDownList,
+			AutoSize = false, Width = 60, Visible = false, ToolTipText = "Playback speed" };
+		animationSpeed.Items.AddRange(SpeedSteps.Select(x => (object)$"{x:0.##}x").ToArray());
+		animationSpeed.SelectedIndex = Array.IndexOf(SpeedSteps, 1f);
+		animationSpeed.SelectedIndexChanged += (_, _) =>
+		{
+			if (animationSpeed.SelectedIndex < 0) return;
+			playbackSpeed = SpeedSteps[animationSpeed.SelectedIndex];
+			QueueAnimationCommand(a => { if (a is IAnimationPlaybackControl c) c.Speed = playbackSpeed; });
+		};
+		animationLoop = new ToolStripButton("Loop") { Name = "PreviewAnimationLoop", Visible = false, CheckOnClick = true, Checked = true,
+			ToolTipText = "Repeat the clip (off: stop at the end)" };
+		animationLoop.CheckedChanged += (_, _) =>
+		{
+			playbackLoop = animationLoop.Checked;
+			QueueAnimationCommand(a => { if (a is IAnimationPlaybackControl c) c.Loop = playbackLoop; });
+		};
+		animationBones = new ToolStripButton("Bones") { Name = "PreviewAnimationBones", Visible = false, CheckOnClick = true,
+			ToolTipText = "Show the skeleton's bones, posed by the clip" };
+		animationBones.CheckedChanged += (_, _) => { showBones = animationBones.Checked; long g = previewGeneration; Editor.Invoke(() => { if (g == previewGeneration) SyncBoneOverlay(); }); };
 		strip.Items.AddRange(new ToolStripItem[] { animationAssociate, animationOpenSet, animationClipPicker,
-			animationPlay, animationPause, animationRestart, animationTimelineHost, animationTime });
+			animationPlay, animationPause, animationRestart, animationTimelineHost, animationTime,
+			animationSpeed, animationLoop, animationBones });
+	}
+
+	/// <summary>Editor thread: add or remove the bone overlay of the current animator.</summary>
+	private void SyncBoneOverlay()
+	{
+		if (boneOverlay != null && (!showBones || previewAnimator is not IBoneOverlayAnimator))
+		{
+			Level.Remove(boneOverlay);
+			(previewAnimator as IBoneOverlayAnimator)?.ReleaseBoneOverlay();
+			boneOverlay = null;
+		}
+		if (showBones && boneOverlay == null && previewAnimator is IBoneOverlayAnimator overlay)
+		{
+			boneOverlay = overlay.CreateBoneOverlay();
+			if (boneOverlay != null) { boneOverlay.UpdateBounds(); Level.Add(boneOverlay); }
+		}
+	}
+
+	/// <summary>
+	/// Play a native clip prepared by the game plugin (Animation Viewer). Shows <see cref="NativeClipPreview.Pack"/>
+	/// with the clip on the timeline; play/pause/restart, scrub, speed, loop and bones apply to it.
+	/// </summary>
+	public void PlayNativeClip(NativeClipPreview preview, FileManager manager)
+	{
+		ArgumentNullException.ThrowIfNull(preview);
+		if (preview.Pack?.Pieces?.Count != 1 || preview.Clip == null)
+			throw new ArgumentException("A native clip plays on a single model.");
+		localParticlePack = null;
+		ClearLocalWardrobe();
+		localPedPack = null;
+		ClearPreviewClipSet();
+		animationClips = new[] { preview.Clip };
+		syncingClips = true;
+		try
+		{
+			animationClipPicker.Items.Add($"{preview.Clip.Name} ({preview.Clip.Duration:0.00} s)");
+			animationClipPicker.SelectedIndex = 0;
+		}
+		finally { syncingClips = false; }
+		PiecePack = preview.Pack;
+		FileManager = manager;
+		SelectPreviewClip(0);
 	}
 
 	private bool CanAssociateClip => PreviewMode && localParticlePack == null && FileManager is IPreviewClipProvider &&
@@ -215,6 +284,8 @@ public class PreviewForm : SceneForm
 		animationClipPicker.Visible = hasSet;
 		animationClipPicker.Enabled = available;
 		animationTimelineHost.Visible = animationTime.Visible = hasSet && available;
+		animationSpeed.Visible = animationLoop.Visible = available && previewAnimator is IAnimationPlaybackControl;
+		animationBones.Visible = available && previewAnimator is IBoneOverlayAnimator;
 		animationTimeline.Enabled = hasSet && available;
 		if (hasSet && available) animationClock.Start(); else animationClock.Stop();
 	}
@@ -472,6 +543,7 @@ public class PreviewForm : SceneForm
 		loadedDictionary=null;
 		isolatedMember=null;
 		previewAnimator=null;
+		boneOverlay=null;
 		Editor.Select(default,add:false,addUndoStage:false);
 		Level.Clear();
 		Level.Name = gameArchiveFileInfo?.Name ?? "Level";
@@ -496,6 +568,7 @@ public class PreviewForm : SceneForm
 					{
 						previewAnimator = animatorFactory(entity);
 						entity.Animator = previewAnimator;
+						if (previewAnimator is IAnimationPlaybackControl playback) { playback.Speed = playbackSpeed; playback.Loop = playbackLoop; }
 						if(localPedPack!=null&&previewAnimator is ILocalClothAnimator cloth&&cloth.HasLocalCloth)
 							cloth.SetLocalClothEnabled(localClothEnabled);
 					}
@@ -566,6 +639,7 @@ public class PreviewForm : SceneForm
 			}
 			HierarchyUI?.SetTabsVisibility(Level.Entities.Count > 1, piece: true, lod: false);
 			HierarchyUI?.EntityPage?.Refresh();
+			SyncBoneOverlay();
 			bool hasAnimation = previewAnimator != null;
 			BeginInvoke(() => {
 				if (!IsDisposed && generation == previewGeneration) SetAnimationControls(hasAnimation);
@@ -588,6 +662,7 @@ public class PreviewForm : SceneForm
 		Editor.Invoke(() => {
 			if (generation != previewGeneration) return;
 			if (previewAnimator != null) previewAnimator.Playing = false;
+			if (boneOverlay != null) { Level.Remove(boneOverlay); boneOverlay = null; }
 			previewAnimator = null;
 		});
 		GameArchiveFileInfo gameArchiveFileInfo = txp?.FileInfo;

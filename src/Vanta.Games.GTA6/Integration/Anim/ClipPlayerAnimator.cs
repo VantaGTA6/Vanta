@@ -6,11 +6,21 @@ namespace Vanta.Games.GTA6.Integration.Anim;
 
 /// <summary>Adapts an explicitly supplied clip to a preview entity's private skeleton.
 /// The existing Level animator update and skeleton upload paths do the rendering.</summary>
-public sealed class ClipPlayerAnimator : Animator, ILocalClothAnimator
+public sealed class ClipPlayerAnimator : Animator, ILocalClothAnimator, IAnimationPlaybackControl, IBoneOverlayAnimator
 {
     private readonly ClipPlayer player;
     private readonly Skeleton skeleton;
     private double lastTime = double.NaN;
+    private readonly Gta6DecodedSkeleton overlaySource;
+    private Entity overlay;
+    private float speed = 1f;
+
+    /// <summary>Playback rate (1 = real time, negative = backwards).</summary>
+    public float Speed { get => speed; set => speed = float.IsFinite(value) ? Math.Clamp(value, -16f, 16f) : 1f; }
+    /// <summary>Wrap at the ends (default) or stop there.</summary>
+    public bool Loop { get; set; } = true;
+    public float Duration => player.Duration;
+    public ClipPlayer Player => player;
     private readonly Vanta.Games.GTA6.Integration.Physics.LocalPedCloth cloth;
     public bool HasLocalCloth => cloth != null;
     public bool ClothEnabled { get; private set; }
@@ -56,7 +66,10 @@ public sealed class ClipPlayerAnimator : Animator, ILocalClothAnimator
         }
     }
 
-    public ClipPlayerAnimator(Entity target, ClipPlayer player)
+    public ClipPlayerAnimator(Entity target, ClipPlayer player) : this(target, player, null) { }
+
+    /// <param name="overlaySkeleton">Skeleton the bone overlay is built from (the one the player poses); null = no overlay.</param>
+    public ClipPlayerAnimator(Entity target, ClipPlayer player, Gta6DecodedSkeleton overlaySkeleton)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(player);
@@ -72,16 +85,31 @@ public sealed class ClipPlayerAnimator : Animator, ILocalClothAnimator
         target.CreateSkeletonInstance();
         skeleton = target.Skeleton;
         cloth = Vanta.Games.GTA6.Integration.Physics.LocalPedCloth.TryCreate(target.Piece, skeleton);
+        overlaySource = overlaySkeleton != null && overlaySkeleton.Bones.Count == bones.Length ? overlaySkeleton : null;
         Playing = false;
         Update(0);
     }
 
+    public Entity CreateBoneOverlay()
+    {
+        if (overlaySource == null) return null;
+        var piece = BoneOverlay.Build(overlaySource);
+        if (piece == null) return null;
+        var e = new Entity(piece) { Position = Target.Position, Scale = Target.Scale };
+        e.CreateSkeletonInstance();
+        if (e.Skeleton?.Bones?.Length != skeleton.Bones.Length) return null;
+        overlay = e;
+        lastTime = double.NaN;
+        Update(0);
+        return e;
+    }
+
+    public void ReleaseBoneOverlay() => overlay = null;
+
     public override void Update(float elapsed)
     {
-        if (!double.IsFinite(CurrentTime)) CurrentTime = 0;
-        base.Update(float.IsFinite(elapsed) ? Math.Max(0, elapsed) : 0);
-        if (Playing && CurrentTime >= player.Duration) CurrentTime %= player.Duration;
-        else CurrentTime = Math.Clamp(CurrentTime, 0, player.Duration);
+        ElapsedTime = float.IsFinite(elapsed) ? Math.Max(0, elapsed) : 0;
+        (CurrentTime, Playing) = ClipPlaybackClock.Advance(CurrentTime, ElapsedTime, speed, Loop, player.Duration, Playing);
         if (lastTime == CurrentTime) return;
         var pose = player.Evaluate((float)CurrentTime);
         for (int i = 0; i < skeleton.Bones.Length; i++)
@@ -94,6 +122,17 @@ public sealed class ClipPlayerAnimator : Animator, ILocalClothAnimator
         if(ClothEnabled) cloth.Apply(player, (float)CurrentTime);
         skeleton.UpdateBoneTransforms(false);
         skeleton.UpdateThisFrame = true;
+        if (overlay?.Skeleton is { } os && os.Bones.Length == pose.World.Length)
+        {
+            for (int i = 0; i < os.Bones.Length; i++)
+            {
+                os.Bones[i].AnimTransform = pose.World[i];
+                Matrix4x4.Invert(pose.World[i], out os.Bones[i].AnimTransformInv);
+                os.Bones[i].SkinTransform = pose.Skin[i];
+            }
+            os.UpdateBoneTransforms(false);
+            os.UpdateThisFrame = true;
+        }
         lastTime = CurrentTime;
     }
 }
