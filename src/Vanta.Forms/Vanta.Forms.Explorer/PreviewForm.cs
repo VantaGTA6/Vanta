@@ -11,7 +11,7 @@ using Vanta.Core.Utilities;
 
 namespace Vanta.Forms.Explorer;
 
-public class PreviewForm : SceneForm
+public partial class PreviewForm : SceneForm
 {
 	public ExploreForm ExploreForm;
 
@@ -126,6 +126,7 @@ public class PreviewForm : SceneForm
 		animationBones = new ToolStripButton("Bones") { Name = "PreviewAnimationBones", Visible = false, CheckOnClick = true,
 			ToolTipText = "Show the skeleton's bones, posed by the clip" };
 		animationBones.CheckedChanged += (_, _) => { showBones = animationBones.Checked; long g = previewGeneration; Editor.Invoke(() => { if (g == previewGeneration) SyncBoneOverlay(); }); };
+		InitializePropAnimation(strip);
 		strip.Items.AddRange(new ToolStripItem[] { animationAssociate, animationOpenSet, animationClipPicker,
 			animationPlay, animationPause, animationRestart, animationTimelineHost, animationTime,
 			animationSpeed, animationLoop, animationBones });
@@ -288,6 +289,7 @@ public class PreviewForm : SceneForm
 		animationBones.Visible = available && previewAnimator is IBoneOverlayAnimator;
 		animationTimeline.Enabled = hasSet && available;
 		if (hasSet && available) animationClock.Start(); else animationClock.Stop();
+		RefreshPropAnimation();
 	}
 
 	private void QueueAnimationCommand(Action<Animator> command)

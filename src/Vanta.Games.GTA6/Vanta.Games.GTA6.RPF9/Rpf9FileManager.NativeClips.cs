@@ -22,10 +22,73 @@ public partial class Rpf9FileManager : INativeClipProvider
     public bool IsClipDictionary(GameArchiveFileInfo file) =>
         file is Rpf9FileEntry { Archive: Rpf9File } e && (e.Name ?? "").EndsWith(".ycd9", StringComparison.OrdinalIgnoreCase);
 
-    public IReadOnlyList<GameArchiveFileInfo> ListClipDictionaries() =>
-        (AllArchives ?? new List<GameArchive>()).Where(a => a?.AllEntries != null)
-            .SelectMany(a => a.AllEntries).OfType<Rpf9FileEntry>().Where(IsClipDictionary)
-            .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).Cast<GameArchiveFileInfo>().ToList();
+    public IReadOnlyList<GameArchiveFileInfo> ListClipDictionaries()
+    {
+        var listed = (AllArchives ?? new List<GameArchive>()).Where(a => a?.AllEntries != null)
+            .SelectMany(a => a.AllEntries).OfType<Rpf9FileEntry>().Where(IsClipDictionary).ToList();
+        var seen = new HashSet<(Rpf9File, ulong)>(listed.Select(e => ((Rpf9File)e.Archive, e.Offset)));
+        listed.AddRange(MapClipEntries().Where(e => seen.Add(((Rpf9File)e.Archive, e.Offset))));
+        return listed.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).Cast<GameArchiveFileInfo>().ToList();
+    }
+
+    readonly object mapClipLock = new();
+    MapClipCatalog mapClips;
+    List<Rpf9FileEntry> mapClipEntries;
+    Dictionary<MapClipDictionary, Rpf9FileEntry> mapClipEntryByDict;
+
+    /// <summary>
+    /// Clip dictionaries among the map resources (TOC resource type 67 outside anim.rpf: levels.rpf props, doors, roofs),
+    /// named from the cached catalog. Built on first use; empty without TOC dumps.
+    /// </summary>
+    public MapClipCatalog MapClips
+    {
+        get
+        {
+            lock (mapClipLock)
+            {
+                if (mapClips != null) return mapClips;
+                var dicts = new List<MapClipDictionary>();
+                var entries = new List<Rpf9FileEntry>();
+                var byDict = new Dictionary<MapClipDictionary, Rpf9FileEntry>(ReferenceEqualityComparer.Instance);
+                var toc = Vanta.Games.GTA6.Integration.Integrations.Toc;
+                string cacheDir = MapClipCatalog.DefaultCacheDirectory();
+                foreach (var rpf in (AllArchives ?? new List<GameArchive>()).OfType<Rpf9File>())
+                {
+                    if (rpf.IsRds5Container || rpf.Name.Equals("anim.rpf", StringComparison.OrdinalIgnoreCase)) continue;
+                    var archiveToc = toc?.Get(rpf.Name);
+                    if (archiveToc == null) continue;
+                    foreach (var d in MapClipCatalog.LoadArchive(rpf.FilePath, archiveToc, cacheDir))
+                    {
+                        var fe = new Rpf9FileEntry
+                        {
+                            Archive = rpf,
+                            Name = d.Name + ".ycd9",
+                            Path = rpf.Path + "\\" + d.Name + ".ycd9",
+                            Offset = (ulong)(d.Offset - 0x10),
+                            Size = d.StoredSize,
+                            IsResource = true,
+                        };
+                        dicts.Add(d);
+                        entries.Add(fe);
+                        byDict[d] = fe;
+                    }
+                }
+                mapClipEntries = entries;
+                mapClipEntryByDict = byDict;
+                return mapClips = new MapClipCatalog(dicts);
+            }
+        }
+    }
+
+    List<Rpf9FileEntry> MapClipEntries() { _ = MapClips; return mapClipEntries; }
+
+    /// <summary>Map clips named after <paramref name="modelName"/> (a placed prop's own animation).</summary>
+    public IReadOnlyList<NativeModelClip> FindModelClips(string modelName)
+    {
+        var catalog = MapClips;
+        return catalog.FindModelClips(modelName)
+            .Select(h => new NativeModelClip(mapClipEntryByDict[h.Dictionary], h.ClipIndex, h.ClipName, h.Dictionary.Name)).ToList();
+    }
 
     /// <summary>Decoded dictionary of a .ycd9 entry (resource offset = entry offset + 0x10, as the TOC naming).</summary>
     public ClipDictionary LoadClipDictionary(GameArchiveFileInfo file)
@@ -82,7 +145,12 @@ public partial class Rpf9FileManager : INativeClipProvider
     public NativeClipPreview CreateNativePreview(GameArchiveFileInfo dictionary, int clipIndex, PiecePack targetPack, Piece target)
     {
         var d = LoadClipDictionary(dictionary);
-        var clip = NativeClipPlayback.ClipAt(d, clipIndex);
+        return CreateNativePreview(d, NativeClipPlayback.ClipAt(d, clipIndex), targetPack, target);
+    }
+
+    /// <summary>Preview of a decoded clip (a dictionary entry, or a cutscene with its sections joined) on an explicit target.</summary>
+    public NativeClipPreview CreateNativePreview(ClipDictionary d, Clip clip, PiecePack targetPack, Piece target)
+    {
         var report = new StringBuilder();
         var decoded = DecodePreviewTarget(targetPack, target);
         if (decoded?.Skeleton != null)
@@ -96,7 +164,7 @@ public partial class Rpf9FileManager : INativeClipProvider
             var info = NativeClipPlayback.CreatePreview(d, clip, piece, decoded.Skeleton);
             var m = NativeClipPlayback.Match(d, clip, decoded.Skeleton);
             report.AppendLine($"{m.MatchedBones}/{m.ClipBones} animated bones on {decoded.Skeleton.Bones.Count} skeleton bones ({m.Note}).");
-            report.AppendLine($"{skin.SkinnedMeshes} skinned meshes follow the bones; {skin.StaticMeshes} meshes stay static.");
+            report.AppendLine($"{skin.SkinnedMeshes} skinned and {skin.RigidMeshes} rigid meshes follow the bones; {skin.StaticMeshes} meshes stay static.");
             foreach (var n in skin.Notes.Take(8)) report.AppendLine(n);
             return new NativeClipPreview(info, pack, report.ToString());
         }
@@ -113,7 +181,12 @@ public partial class Rpf9FileManager : INativeClipProvider
     public string ExportAnimatedGlb(GameArchiveFileInfo dictionary, int clipIndex, PiecePack targetPack, Piece target, string folder)
     {
         var d = LoadClipDictionary(dictionary);
-        var clip = NativeClipPlayback.ClipAt(d, clipIndex);
+        return ExportAnimatedGlb(d, NativeClipPlayback.ClipAt(d, clipIndex), targetPack, target, folder);
+    }
+
+    /// <summary>Target model with a decoded clip as an animated GLB.</summary>
+    public string ExportAnimatedGlb(ClipDictionary d, Clip clip, PiecePack targetPack, Piece target, string folder)
+    {
         var decoded = DecodePreviewTarget(targetPack, target)
             ?? throw new InvalidDataException("Animated export needs a model opened from the game archives.");
         if (decoded.Skeleton == null) throw new InvalidDataException("This model has no skeleton of its own.");

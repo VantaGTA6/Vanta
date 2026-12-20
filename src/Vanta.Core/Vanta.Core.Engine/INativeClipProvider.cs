@@ -27,6 +27,9 @@ public sealed record ClipTargetMatch(int ClipBones, int MatchedBones, int Skelet
 /// <summary>A clip ready to play: the animator factory and the pack to show (single piece).</summary>
 public sealed record NativeClipPreview(PreviewClipInfo Clip, PiecePack Pack, string Report);
 
+/// <summary>A clip named after a model (map props: fans, doors, pumps), found by <see cref="INativeClipProvider.FindModelClips"/>.</summary>
+public sealed record NativeModelClip(GameArchiveFileInfo Dictionary, int ClipIndex, string ClipName, string DictionaryName);
+
 /// <summary>Game plugin support for native clip dictionaries (list, decode, play on an explicit target, export).</summary>
 public interface INativeClipProvider
 {
@@ -50,6 +53,9 @@ public interface INativeClipProvider
 
 	/// <summary>Write the target model with the clip as a glTF animation; returns a short report.</summary>
 	string ExportAnimatedGlb(GameArchiveFileInfo dictionary, int clipIndex, PiecePack targetPack, Piece target, string folder);
+
+	/// <summary>Clips whose name is the model's name (the game's own model-to-clip convention for animated props).</summary>
+	IReadOnlyList<NativeModelClip> FindModelClips(string modelName) => System.Array.Empty<NativeModelClip>();
 }
 
 /// <summary>Optional playback settings of a preview animator.</summary>

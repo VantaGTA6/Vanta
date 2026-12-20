@@ -8,18 +8,47 @@ using Vanta.Games.GTA6.Integration.Names;
 namespace Vanta.Games.GTA6.Integration.Anim;
 
 /// <summary>
-/// Makes a preview piece built from a native drawable follow its skeleton: meshes whose geometry carries skin weights
-/// are rewritten to the weighted vertex declaration already proven by the local ped preview (PWWIINCTX, stride 96,
-/// eight float weights + eight byte indices into a per-mesh palette); every other mesh is explicitly unbound (static).
-/// Joint -> bone mapping is the GLB exporter's (<see cref="Gta6GltfConverter.JointMap"/>). Nothing is guessed:
-/// a mesh whose vertices do not match the decoded geometry, or whose layout is not the plain PNCTX one, stays static.
+/// Makes a preview piece built from a native drawable follow its skeleton. A mesh whose vertices all sit on one bone
+/// with full weight (a rigid part: blend indices of one bone, or a joint-less geometry bound by its model's one-bone
+/// mask) keeps its vertex layout and is drawn on that bone (<see cref="Mesh.BoneIndex"/>). A mesh weighted to several
+/// bones is rewritten to a weighted declaration, eight float weights + eight byte indices into a per-mesh palette:
+/// PWWIINCTX (stride 96) or PWWIINCCCTTTX (stride 120), whichever skinned technique the default shader picks for the
+/// mesh (the "Ex" one when it has more than five textures and no Vanta preview-shader marker). Sources are PNCTX and
+/// the layered PNCCCTTTX; colours and UV sets are copied element by element (missing ones white / zero, extra ones
+/// dropped), so a layered preview material falls back to the default one while the mesh is animated. Every other mesh
+/// is explicitly unbound (static). Joint -> bone mapping is the GLB exporter's
+/// (<see cref="Gta6GltfConverter.JointMap"/>). Nothing is guessed: a mesh whose vertices do not match the decoded
+/// geometry stays static.
 /// </summary>
 public static class NativeSkinPreview
 {
-    public sealed record Result(int SkinnedMeshes, int StaticMeshes, IReadOnlyList<string> Notes);
+    public sealed record Result(int SkinnedMeshes, int StaticMeshes, IReadOnlyList<string> Notes)
+    {
+        /// <summary>Meshes drawn on a single bone (counted in <see cref="SkinnedMeshes"/> too).</summary>
+        public int RigidMeshes { get; init; }
+    }
 
-    const int PlainStride = 56;
+    /// <summary>Source layouts that can be weighted: semantics -> (stride, colour sets, UV sets). P float4, N float3, C u32, T float2, X float4.</summary>
+    static readonly Dictionary<string, (int Stride, int Colours, int Uvs)> Sources = new()
+    {
+        ["PNCTX"] = (56, 1, 1),
+        ["PNCCCTTTX"] = (80, 3, 3),
+    };
+    const float MaxBuilderOffset = 0.0065f;
     static readonly VertexLayout Weighted = new("PWWIINCTX", "444553524");
+    static readonly VertexLayout WeightedEx = new("PWWIINCCCTTTX", "4445535552224");
+
+    /// <summary>True when <paramref name="semantics"/> is a layout this class can weight.</summary>
+    public static bool SupportsLayout(string semantics) => semantics != null && Sources.ContainsKey(semantics);
+
+    /// <summary>Whether the default shader draws the skinned mesh with its "Ex" technique (DefaultShader.GetTechnique).</summary>
+    static bool UsesExTechnique(Mesh mesh)
+    {
+        uint? marker = mesh.ShaderInputs?.GetUInt32(Vanta.Core.Utilities.JenkHash.GenHash("MeshPadding1"));
+        bool custom = marker == Vanta.Core.Shaders.VantaTwoLayerShader.Marker || marker == Vanta.Core.Shaders.VantaFourLayerShader.Marker
+            || marker == Vanta.Core.Shaders.VantaStandardDirtShader.Marker;
+        return (mesh.Textures?.Length ?? 0) > 5 && !custom;
+    }
 
     public static Result Apply(Gta6DecodedDrawable drawable, Piece piece)
     {
@@ -29,13 +58,13 @@ public static class NativeSkinPreview
         var byName = new Dictionary<uint, int>();
         for (int i = 0; i < nJoints; i++) byName.TryAdd(NameHash.Joaat((bones[i].Name ?? "").ToLowerInvariant()), i);
         var notes = new List<string>();
-        int skinned = 0, still = 0;
+        int skinned = 0, still = 0, rigid = 0;
         foreach (var mesh in piece.AllModels.SelectMany(m => m.Meshes ?? Array.Empty<Mesh>()))
         {
             if (mesh == null) continue;
             var g = mesh.Index >= 0 && mesh.Index < drawable.Geometries.Count ? drawable.Geometries[mesh.Index] : null;
-            string why = TrySkin(mesh, g, piece.Skeleton, nJoints, byName, notes);
-            if (why == null) { skinned++; continue; }
+            string why = TrySkin(mesh, g, piece.Skeleton, nJoints, byName, notes, out bool onOneBone);
+            if (why == null) { skinned++; if (onOneBone) rigid++; continue; }
             mesh.IsSkin = false;
             mesh.BoneIndex = -1;
             mesh.RigMode = MeshRigMode.MeshRig;
@@ -45,25 +74,28 @@ public static class NativeSkinPreview
         }
         piece.UpdateAllModels();
         piece.UpdateBounds();
-        return new Result(skinned, still, notes);
+        return new Result(skinned, still, notes) { RigidMeshes = rigid };
     }
 
     /// <summary>null when the mesh was rewritten as skinned; otherwise why it stays static ("" = it has no weights).</summary>
-    static string TrySkin(Mesh mesh, Gta6DecodedGeometry g, Skeleton skeleton, int nJoints, Dictionary<uint, int> byName, List<string> warnings)
+    static string TrySkin(Mesh mesh, Gta6DecodedGeometry g, Skeleton skeleton, int nJoints, Dictionary<uint, int> byName, List<string> warnings, out bool onOneBone)
     {
+        onOneBone = false;
         if (g == null || g.Name != mesh.Name) return "no matching decoded geometry";
         int vc = g.Positions.Length;
         if (g.Joints0 == null || g.Joints0.Length != vc * 4) return "";
         if (mesh.IsSkin) return "already skinned";
         var src = mesh.VertexData;
-        if (mesh.VertexLayout.SemanticsString != "PNCTX" || mesh.VertexStride != PlainStride || src == null || src.Length != vc * PlainStride)
-            return $"vertex layout {mesh.VertexLayout.SemanticsString}/{mesh.VertexStride} is not the proven plain layout";
+        string semantics = mesh.VertexLayout.SemanticsString;
+        if (!Sources.TryGetValue(semantics, out var layout) || mesh.VertexStride != layout.Stride || src == null || src.Length != vc * layout.Stride)
+            return $"vertex layout {semantics}/{mesh.VertexStride} cannot be weighted";
+        int stride = layout.Stride;
         for (int v = 0; v < vc; v++)
         {
-            var p = g.Positions[v];
-            if (MathF.Abs(BitConverter.ToSingle(src, v * PlainStride) - p.X) > 1e-5f ||
-                MathF.Abs(BitConverter.ToSingle(src, v * PlainStride + 4) - p.Y) > 1e-5f ||
-                MathF.Abs(BitConverter.ToSingle(src, v * PlainStride + 8) - p.Z) > 1e-5f)
+            // the mesh builder pushes decal vertices 6 mm along their normal; allow that, nothing more
+            var d = new System.Numerics.Vector3(BitConverter.ToSingle(src, v * stride), BitConverter.ToSingle(src, v * stride + 4),
+                BitConverter.ToSingle(src, v * stride + 8)) - g.Positions[v];
+            if (d.LengthSquared() > MaxBuilderOffset * MaxBuilderOffset)
                 return "vertex order differs from the decoded geometry";
         }
         var map = Gta6GltfConverter.JointMap(g, nJoints, byName, warnings);
@@ -102,19 +134,39 @@ public static class NativeSkinPreview
                 }
             }
         }
-        using var ms = new MemoryStream(vc * Weighted.Stride);
+        if (palette.Count == 1 && unweighted == 0)
+        {
+            // Rigid part: every vertex on one bone with full weight. Keep the vertices; draw the mesh on that bone.
+            mesh.IsSkin = false;
+            mesh.BoneIndex = palette[0];
+            mesh.RigMode = MeshRigMode.Default;
+            mesh.Rig = null;
+            onOneBone = true;
+            return null;
+        }
+        bool ex = UsesExTechnique(mesh);
+        var weighted = ex ? WeightedEx : Weighted;
+        int outColours = ex ? 3 : 1, outUvs = ex ? 3 : 1;
+        int nOff = 16, cOff = 28, tOff = 28 + 4 * layout.Colours, xOff = tOff + 8 * layout.Uvs;
+        using var ms = new MemoryStream(vc * weighted.Stride);
         using var w8 = new BinaryWriter(ms);
         for (int v = 0; v < vc; v++)
         {
-            w8.Write(src, v * PlainStride, 16);
+            int o = v * stride;
+            w8.Write(src, o, 16);
             for (int k = 0; k < 8; k++) w8.Write(weights[v * 8 + k]);
             for (int k = 0; k < 8; k++) w8.Write(weights[v * 8 + k] > 0 ? slot[bones[v * 8 + k]] : (byte)0);
-            w8.Write(src, v * PlainStride + 16, PlainStride - 16);
+            w8.Write(src, o + nOff, 12);
+            for (int c = 0; c < outColours; c++)
+                if (c < layout.Colours) w8.Write(src, o + cOff + 4 * c, 4); else w8.Write(0xFFFFFFFFu);
+            for (int t = 0; t < outUvs; t++)
+                if (t < layout.Uvs) w8.Write(src, o + tOff + 8 * t, 8); else w8.Write(0UL);
+            w8.Write(src, o + xOff, 16);
         }
         var data = ms.ToArray();
-        if (data.Length != vc * Weighted.Stride) return "weighted vertex size mismatch";
-        mesh.VertexLayout = Weighted;
-        mesh.VertexStride = Weighted.Stride;
+        if (data.Length != vc * weighted.Stride) return "weighted vertex size mismatch";
+        mesh.VertexLayout = weighted;
+        mesh.VertexStride = weighted.Stride;
         mesh.VertexData = data;
         mesh.IsSkin = true;
         mesh.BoneIndex = -1;

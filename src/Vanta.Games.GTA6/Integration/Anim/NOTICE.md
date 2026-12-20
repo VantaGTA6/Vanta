@@ -17,3 +17,12 @@ O cabecalho de `anim.rs` diz que contem codigo MIT portado (ver `THIRD_PARTY_NOT
   das tracks absolutos que substituem o repouso, quaternions xyzw, Z-up -> Y-up do glTF) foram conferidas na leitura
   do SixNG `anim.rs`/`gltf.rs` e da documentacao do Leonida Forge (`docs/animation.md`), ambos GPL-3.0; nenhum trecho
   de codigo foi copiado.
+
+## Props animados e cutscenes
+
+- `MapClipCatalog.cs`, `NativeSkinPreview.cs` (malhas rigidas, layout PNCCCTTTX), `GTA6Map.PropAnimation.cs`: codigo novo do Vanta.
+  A regra "clipe com o nome do modelo" e a convencao de dicionario de clipes de arquetipo do GTA V, conferida nos dados.
+- `Cutscenes.cs`: formato do catalogo e nomes de dicionario (`cin@cena`, secoes) do SixNG `cutscene.rs`; juncao de secoes
+  via `ClipDictionary.Join` (porta de `anim.rs::join`); tipos de ator pelo nome da animacao e FOV de camera (0x4A5A04F4)
+  adaptados do OpenSix `Gta6Cutscene.cs` (https://github.com/mybugga/OpenSix).
+- Mascara de ossos do modelo (`Gta6DrawableDecoder.ReadModelBoneMask`): leitura adaptada do OpenSix `Gta6Drawable`.

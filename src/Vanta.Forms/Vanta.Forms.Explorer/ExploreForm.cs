@@ -18,7 +18,7 @@ using Vanta.Forms.Utilities;
 
 namespace Vanta.Forms.Explorer;
 
-public class ExploreForm : Form
+public partial class ExploreForm : Form
 {
 	private Console EngineConsole = new Console();
 
@@ -371,6 +371,9 @@ public class ExploreForm : Form
 		var animationMenu = new ToolStripMenuItem("Animation Viewer...") { Name = "AnimationViewerMenu" };
 		animationMenu.Click += (_, _) => OpenAnimationViewer();
 		ToolsMenu.DropDownItems.Add(animationMenu);
+		var cutsceneMenu = new ToolStripMenuItem("Cutscenes...") { Name = "CutsceneViewerMenu" };
+		cutsceneMenu.Click += (_, _) => OpenCutsceneViewer();
+		ToolsMenu.DropDownItems.Add(cutsceneMenu);
 		var propMenu = new ToolStripMenuItem("Open local prop...") { Name = "LocalPropOpenMenu" };
 		propMenu.Click += (_, _) => ChooseLocalProp();
 		FileMenu.DropDownItems.Insert(2, propMenu);
