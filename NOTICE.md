@@ -20,6 +20,7 @@ with the per-file detail.
 | 08 Physics | `Integration/Physics` | `fragphys.rs`, `cloth.rs`, `texture::f16` | fragment and cloth readers. Detail in `Integration/Physics/NOTICE.md` |
 | 08 AI | `Integration/Ai` | `navmesh.rs`, `paths.rs` | navmesh and street graph readers. Detail in `Integration/Ai/NOTICE.md` |
 | 08 World | `Integration/Text`, `Timecycle`, `Water` | `text.rs`, `timecycle.rs`, `water.rs` | water: grid, settings and `water_` keys only. Detail in `Integration/World/NOTICE.md` |
+| Audio | `Integration/Audio` | `audio.rs` (commit `fe174a96`) | ADAT/AWC banks, music stems, Ogg Opus, PCM WAV, XMA2 remux. Detail in `Integration/Audio/NOTICE.md` |
 
 `tools/vanta_gta6_blender` adapts the hair-curve builder of SixNG `scripts/blender_hair_curves.py`.
 
@@ -32,11 +33,65 @@ From **VIctory** (https://github.com/Marvisak/VIctory):
 - `src/Vanta.Games.GTA6/Vanta.Games.GTA6/Gta6Addrlib.cs` and `tools/gta6/addrlib.py` port the AMD addrlib
   rules of `victory-formats/src/texture.rs` (MIT, below).
 
+## rpf9-audio (MIT)
+
+`src/Vanta.Games.GTA6/Integration/Audio` also follows the AWC/ADAT notes of **rpf9-audio**
+(https://github.com/jaylikesbunda/rpf9-audio, commit `33c08397`, `docs/FORMAT.md`, `src/rpf9_audio/awc.py`).
+
+> MIT License. Copyright (c) 2026 rpf9-audio contributors.
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+> documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+> rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+> persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+> Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+> WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+> COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+> OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Concentus (BSD-3-Clause)
+
+Opus audio is decoded by **Concentus** 2.2.3 (https://github.com/lostromb/concentus, NuGet package `Concentus`),
+a managed C# port of the Opus reference library. Vanta uses only the managed decoder (no native library is loaded).
+
+> Copyright (c) by various holding parties, including (but not limited to): Skype Limited, Xiph.Org Foundation,
+> CSIRO, Microsoft Corporation, Jean-Marc Valin, Gregory Maxwell, Mark Borgerding, Timothy B. Terriberry,
+> Logan Stromberg. All rights are reserved by their respective holders.
+>
+> Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+> following conditions are met:
+>
+> * Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+>   disclaimer.
+> * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+>   disclaimer in the documentation and/or other materials provided with the distribution.
+> * Neither the name of Internet Society, IETF or IETF Trust, nor the names of specific contributors, may be used to
+>   endorse or promote products derived from this software without specific prior written permission.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+> INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+> DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+> SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+> SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+> WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+> OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## Lineup (GPL-3.0)
+
+The local name cache (`src/Vanta.Games.GTA6/Integration/Names/LocalNameCache.cs`) follows the method described in
+**Lineup** (https://github.com/TheAirborneCoder/Lineup, `docs/names.md`): names are learned only from the user's own
+game files (hashes the files reference, matched with identifier strings found in them; a hash two words reach is
+dropped). No Lineup code is ported, and no third-party name list is imported or shipped.
+
 ## Game data
 
 Vanta reads files from a copy of the game that you own. Data generated from those files (TOC dumps,
 `names.json`, `shader_effects*.json`, map and ped dumps, SixNG indexes, test reference fixtures and the
-hash-name strings file) is not part of this repository and must not be distributed.
+hash-name strings file, and the learned-name cache `names.local.json`) is not part of this repository and must not be distributed.
 
 ## Third-party notices carried over from SixNG
 

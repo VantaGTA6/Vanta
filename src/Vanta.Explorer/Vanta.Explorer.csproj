@@ -19,6 +19,8 @@
   <ItemGroup />
   <ItemGroup>
     <ProjectReference Include="..\Vanta.Forms\Vanta.Forms.csproj" />
+    <!-- Dependency of the GTA6 plugin (Opus decoding), which is copied in without its packages -->
+    <PackageReference Include="Concentus" Version="2.2.3" />
     <ProjectReference Include="..\Vanta.Games.GTA6\Vanta.Games.GTA6.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <Target Name="CopyGamePlugins" AfterTargets="Build">

@@ -14,12 +14,15 @@ public enum NameContext { Shader, Param, Field, Audio }
 /// </summary>
 public sealed class NameDictionary
 {
-    static readonly string[] OrderDefault = { "common", "shaders", "derived", "audio", "mounts", "banks" };
-    static readonly string[] OrderParam = { "derived", "shaders", "common", "audio", "mounts", "banks" };
-    static readonly string[] OrderAudio = { "banks", "audio", "mounts", "common", "shaders", "derived" };
+    static readonly string[] OrderDefault = { "common", "shaders", "derived", "audio", "mounts", "banks", LocalSource };
+    static readonly string[] OrderParam = { "derived", "shaders", "common", "audio", "mounts", "banks", LocalSource };
+    static readonly string[] OrderAudio = { "banks", "audio", "mounts", "common", "shaders", "derived", LocalSource };
 
     readonly Dictionary<uint, List<(string Name, string Source)>> _names = new();
     readonly Dictionary<uint, List<(string Name, string Source)>> _exact = new();
+
+    /// <summary>Source tag of names merged from <see cref="LocalNameCache"/> (learned from the user's own files); ranked last.</summary>
+    public const string LocalSource = "local";
 
     public int NameCount => _names.Count;
     public int ExactCount => _exact.Count;
@@ -55,6 +58,32 @@ public sealed class NameDictionary
             }
             into[h] = list;
         }
+    }
+
+    /// <summary>Empty dictionary, filled by <see cref="Merge"/> when there is no names.json.</summary>
+    public static NameDictionary Empty() => new NameDictionary();
+
+    /// <summary>
+    /// Adds the names of the local cache with source "local", after the names.json sources: names.json wins when both name a hash.
+    /// A name goes under its lower-case joaat and, when it differs, under its exact joaat. Returns how many hashes gained a name.
+    /// </summary>
+    public int Merge(LocalNameCache cache)
+    {
+        int added = 0;
+        foreach (var (hash, name, _) in cache.Entries())
+        {
+            if (NameHash.Joaat(name) == hash) added += Add(_names, hash, name);
+            else if (NameHash.JoaatExact(name) == hash) added += Add(_exact, hash, name);
+        }
+        return added;
+    }
+
+    static int Add(Dictionary<uint, List<(string Name, string Source)>> into, uint hash, string name)
+    {
+        if (!into.TryGetValue(hash, out var list)) into[hash] = list = new List<(string, string)>();
+        foreach (var (n, s) in list) if (s == LocalSource || string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) return 0;
+        list.Add((name, LocalSource));
+        return list.Count == 1 ? 1 : 0;
     }
 
     /// <summary>Melhor nome para o hash no contexto, ou null. Em Field tenta antes o joaat exato.</summary>

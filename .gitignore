@@ -29,6 +29,8 @@ src/Vanta.Games.GTA6/Integration/*/HOOKS.md
 src/Vanta.Games.GTA6.Integration.Tests/*/Data/
 src/Vanta.Games.GTA6.Integration.Tests/TestEnv.local.json
 src/Vanta.Games.GTA6/Vanta.Games.GTA6.strings.txt
+names.local.json
+names.local.json.tmp
 
 # Local-only projects
 discord-bot/

@@ -322,6 +322,10 @@ public class Rpf9File : GameArchive
 		{
 			return ".pso";
 		}
+		if (data.Length >= 4 && data[0] == 'A' && data[1] == 'D' && data[2] == 'A' && data[3] == 'T')
+		{
+			return ".awc";
+		}
 		if (data.Length >= 4 && data[0] == 'R' && data[1] == 'B' && data[2] == 'F' && data[3] == '0')
 		{
 			return ".rbf";
@@ -863,6 +867,9 @@ public class Rpf9File : GameArchive
 			br.BaseStream.Position = StartPos + (long)entry.Offset;
 			int len = (int)Math.Min(entry.GetFileSize(), Math.Max(0, br.BaseStream.Length - br.BaseStream.Position));
 			byte[] raw = len > 0 ? br.ReadBytes(len) : Array.Empty<byte>();
+			// AWC banks are stored uncompressed even where the tree marks every entry compressed
+			if (raw.Length >= 4 && raw[0] == 'A' && raw[1] == 'D' && raw[2] == 'A' && raw[3] == 'T')
+				return raw;
 			if (entry.IsCompressed && !compressed && raw.Length >= 2)
 			{
 				using var ms = new MemoryStream(raw);
