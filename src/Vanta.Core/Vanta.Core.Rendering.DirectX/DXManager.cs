@@ -218,6 +218,21 @@ RWStructuredBuffer<float4> Output : register(u0);
 			CreateDevice();
 			CreateBuffers();
 			VantaDiagnostics.AdapterInfoProvider = AdapterInfo;
+			VantaDiagnostics.GpuCacheStatsProvider = () =>
+			{
+				var cache = Core.Renderer.RenderableCache;
+				return new
+				{
+					Budget = cache.BudgetDescription,
+					Lookups = cache.AllLookups.Select(l => new
+					{
+						Kind = l.GetType().GenericTypeArguments.LastOrDefault()?.Name,
+						UseBytes = Interlocked.Read(ref l.CacheUse), LimitBytes = l.CacheLimit,
+						Loaded = l.CurrentLoadedCount, Queued = l.QueueLength,
+						l.EvictedItems, l.EvictedBytes, l.StaleLoadsSkipped, l.RejectedByBudget, l.OverBudgetLoads
+					}).ToArray()
+				};
+			};
 			VantaDiagnostics.GpuUploadQueueProvider = () =>
 			{
 				int queued = 0;

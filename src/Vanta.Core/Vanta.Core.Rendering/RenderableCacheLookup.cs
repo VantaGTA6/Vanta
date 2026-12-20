@@ -24,6 +24,29 @@ public abstract class RenderableCacheLookup
 
 	public abstract int QueueLength { get; }
 
+	/// <summary>Bytes evicted early because use passed <see cref="EvictHighWater"/> of the limit.</summary>
+	public long EvictedBytes;
+
+	public int EvictedItems;
+
+	/// <summary>Queued loads dropped because nothing requested them within the cache time.</summary>
+	public int StaleLoadsSkipped;
+
+	public int RejectedByBudget;
+
+	/// <summary>Fraction of <see cref="CacheLimit"/> at which least-recently-used, farthest items are evicted.</summary>
+	public static double EvictHighWater = 0.9;
+
+	/// <summary>Eviction stops once use falls under this fraction of the limit.</summary>
+	public static double EvictLowWater = 0.85;
+
+	/// <summary>Items requested nearer than this (metres) load even above the limit: the budget decides what
+	/// is kept far away, it never leaves holes next to the camera.</summary>
+	public static float AlwaysLoadDistance = 150f;
+
+	/// <summary>Loads allowed above the limit because the item was near the camera.</summary>
+	public int OverBudgetLoads;
+
 	public abstract int CurrentLoadedCount { get; }
 
 	public abstract int CurrentCacheCount { get; }
@@ -38,7 +61,10 @@ public abstract class RenderableCacheLookup
 }
 public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVal : Renderable<TKey>, new()
 {
-	private ConcurrentQueue<TVal> ItemsToLoad = new ConcurrentQueue<TVal>();
+	// Nearest-first upload queue. Items may appear twice after a re-prioritisation; stale entries are skipped.
+	private readonly PriorityQueue<TVal, (float Priority, long Order)> ItemsToLoad = new();
+	private readonly object LoadQueueLock = new();
+	private long loadOrder;
 
 	private ConcurrentQueue<TVal> ItemsToUnload = new ConcurrentQueue<TVal>();
 
@@ -54,7 +80,14 @@ public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVa
 
 	public int ExtraLoadedCount;
 
-	public override int QueueLength => ItemsToLoad.Count;
+	public override int QueueLength
+	{
+		get
+		{
+			lock (LoadQueueLock)
+				return ItemsToLoad.Count;
+		}
+	}
 
 	public override int CurrentLoadedCount => LoadedItems.Count + ExtraLoadedCount;
 
@@ -75,8 +108,12 @@ public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVa
 		items.UnionWith(LoadedItems);
 		items.UnionWith(PreloadedItems);
 		items.UnionWith(ItemsToUnload);
-		items.UnionWith(ItemsToLoad);
-		ItemsToLoad = new ConcurrentQueue<TVal>();
+		lock (LoadQueueLock)
+		{
+			foreach (var (queued, _) in ItemsToLoad.UnorderedItems)
+				items.Add(queued);
+			ItemsToLoad.Clear();
+		}
 		PreloadedItems = new ConcurrentQueue<TVal>();
 		foreach (TVal item in items)
 		{
@@ -100,14 +137,28 @@ public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVa
 		Device = device;
 		LoadedCount = 0;
 		TVal result;
-		while (ItemsToLoad.TryDequeue(out result))
+		while (TryDequeueLoad(out result))
 		{
-			if (result.IsLoaded)
+			if (result.IsLoaded || !result.LoadQueued)
 			{
+				continue; // Duplicate entry of an item already loaded or rejected.
+			}
+			if (LastFrameTime - Volatile.Read(ref result.LastUseTime) > CacheTime)
+			{
+				// Nobody asked for it recently (camera moved on): do not spend VRAM or upload time on it.
+				result.LoadQueued = false;
+				StaleLoadsSkipped++;
+				ItemsRejectedByBudget.Enqueue(result);
 				continue;
 			}
 			LoadedCount++;
-			if (CacheLimit - Interlocked.Read(in CacheUse) >= result.DataSize)
+			bool fits = CacheLimit - Interlocked.Read(in CacheUse) >= result.DataSize;
+			if (!fits && result.LoadPriority < AlwaysLoadDistance)
+			{
+				fits = true;
+				OverBudgetLoads++;
+			}
+			if (fits)
 			{
 				try
 				{
@@ -123,6 +174,7 @@ public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVa
 			else
 			{
 				result.LoadQueued = false;
+				RejectedByBudget++;
 				ItemsRejectedByBudget.Enqueue(result);
 			}
 			if (LoadedCount >= maxitemsperloop)
@@ -139,8 +191,48 @@ public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVa
 		return LoadedCount;
 	}
 
+	private bool TryDequeueLoad(out TVal item)
+	{
+		lock (LoadQueueLock)
+			return ItemsToLoad.TryDequeue(out item, out _);
+	}
+
+	private void EnqueueLoad(TVal item, float priority)
+	{
+		item.QueuedPriority = priority;
+		lock (LoadQueueLock)
+			ItemsToLoad.Enqueue(item, (priority, loadOrder++));
+	}
+
+	/// <summary>Updates the per-frame nearest distance and (re)queues the item for upload.</summary>
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	private void RequestLoad(TVal value, float priority)
+	{
+		if (value.PriorityTime != LastFrameTime)
+		{
+			value.PriorityTime = LastFrameTime;
+			value.LoadPriority = priority;
+		}
+		else if (priority < value.LoadPriority)
+		{
+			value.LoadPriority = priority;
+		}
+		if (value.IsLoaded)
+			return;
+		if (!value.LoadQueued)
+		{
+			value.LoadQueued = true;
+			EnqueueLoad(value, value.LoadPriority);
+		}
+		else if (value.LoadPriority < value.QueuedPriority * 0.5f - 1f)
+		{
+			EnqueueLoad(value, value.LoadPriority); // Became much nearer: move it up.
+		}
+	}
+
 	public override void UnloadProc()
 	{
+		EvictOverBudget();
 		LinkedListNode<TVal> linkedListNode = LoadedItems.First;
 		while (linkedListNode != null)
 		{
@@ -155,6 +247,38 @@ public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVa
 			{
 				linkedListNode = linkedListNode.Next;
 			}
+		}
+	}
+
+	/// <summary>Above <see cref="EvictHighWater"/> of the limit, unloads items not drawn this frame, least
+	/// recently used and farthest first, until use is under <see cref="EvictLowWater"/>.</summary>
+	private void EvictOverBudget()
+	{
+		long use = Interlocked.Read(in CacheUse);
+		if (CacheLimit <= 0 || use <= CacheLimit * EvictHighWater)
+			return;
+		long target = (long)(CacheLimit * EvictLowWater);
+		var candidates = new List<LinkedListNode<TVal>>();
+		for (var node = LoadedItems.First; node != null; node = node.Next)
+		{
+			if (Volatile.Read(ref node.Value.LastUseTime) < LastFrameTime)
+				candidates.Add(node);
+		}
+		candidates.Sort((a, b) =>
+		{
+			int c = Volatile.Read(ref a.Value.LastUseTime).CompareTo(Volatile.Read(ref b.Value.LastUseTime));
+			return c != 0 ? c : b.Value.LoadPriority.CompareTo(a.Value.LoadPriority);
+		});
+		foreach (var node in candidates)
+		{
+			if (use <= target)
+				break;
+			var item = node.Value;
+			LoadedItems.Remove(node);
+			ItemsToUnload.Enqueue(item);
+			use -= item.DataSize;
+			EvictedBytes += item.DataSize;
+			EvictedItems++;
 		}
 	}
 
@@ -188,7 +312,11 @@ public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVa
 	}
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
-	public TVal Get(TKey key)
+	public TVal Get(TKey key) => Get(key, float.MaxValue / 4f);
+
+	/// <param name="priority">Camera distance of the requester; nearer items upload first.</param>
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	public TVal Get(TKey key, float priority)
 	{
 		if (key == null)
 		{
@@ -203,11 +331,7 @@ public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVa
 		}
 		double num = Interlocked.Exchange(ref value.LastUseTime, LastFrameTime);
 		value.RefreshReferences = num != LastFrameTime;
-		if (!value.IsLoaded && !value.LoadQueued)
-		{
-			value.LoadQueued = true;
-			ItemsToLoad.Enqueue(value);
-		}
+		RequestLoad(value, priority);
 		return value;
 	}
 

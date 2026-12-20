@@ -22,6 +22,9 @@ public static class VantaDiagnostics
 
 	/// <summary>Set by the renderer: number of renderables waiting for GPU upload.</summary>
 	internal static Func<int> GpuUploadQueueProvider;
+
+	/// <summary>Set by the DirectX manager: GPU cache use, limits and eviction counters.</summary>
+	internal static Func<object> GpuCacheStatsProvider;
 	private static RenderOverrides renderOverrides = new(null, null, null, null, null, null, null, null, false);
 	private static readonly bool PreviewSsr = Environment.GetEnvironmentVariable("VANTA_PREVIEW_SSR") == "1";
 
