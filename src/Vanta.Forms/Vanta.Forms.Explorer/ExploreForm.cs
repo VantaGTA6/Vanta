@@ -365,6 +365,9 @@ public class ExploreForm : Form
 		var nativePedMenu = new ToolStripMenuItem("Native Peds...") { Name = "NativePedViewerMenu" };
 		nativePedMenu.Click += (_, _) => OpenNativePeds();
 		ToolsMenu.DropDownItems.Add(nativePedMenu);
+		var vehicleMenu = new ToolStripMenuItem("Vehicles...") { Name = "VehicleViewerMenu" };
+		vehicleMenu.Click += (_, _) => OpenVehicles();
+		ToolsMenu.DropDownItems.Add(vehicleMenu);
 		var particleMenu = new ToolStripMenuItem("Particle Viewer...") { Name = "LocalParticleViewerMenu" };
 		particleMenu.Click += (_, _) => ChooseLocalParticle();
 		ToolsMenu.DropDownItems.Add(particleMenu);
@@ -386,6 +389,18 @@ public class ExploreForm : Form
 			return;
 		}
 		new NativePedForm((INativePedProvider)manager, manager).Show(this);
+	}
+
+	/// <summary>Open the vehicle panel for the first game file manager that can list vehicles.</summary>
+	private void OpenVehicles()
+	{
+		var manager = FileManagers?.FirstOrDefault(m => m is IVehicleProvider);
+		if (manager == null)
+		{
+			MessageBox.Show(this, "No loaded game can list vehicles. Set the game folder first.", "Vehicles", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			return;
+		}
+		new VehicleViewerForm((IVehicleProvider)manager, manager).Show(this);
 	}
 
 	private void ChooseLocalProp()
