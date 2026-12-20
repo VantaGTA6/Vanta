@@ -18,6 +18,15 @@ public abstract class Renderable<T>
 
 	public long DataSize;
 
+	/// <summary>Upload priority: nearest camera distance requested in the current frame (lower loads first).</summary>
+	public float LoadPriority = float.MaxValue;
+
+	/// <summary>Frame time at which <see cref="LoadPriority"/> was last reset.</summary>
+	public double PriorityTime = double.NaN;
+
+	/// <summary>Priority the item was queued with (re-queued when it becomes much nearer).</summary>
+	public float QueuedPriority = float.MaxValue;
+
 	public Renderer Renderer;
 
 	public abstract void Init(T i);

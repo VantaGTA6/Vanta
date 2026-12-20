@@ -217,6 +217,29 @@ RWStructuredBuffer<float4> Output : register(u0);
 		{
 			CreateDevice();
 			CreateBuffers();
+			VantaDiagnostics.AdapterInfoProvider = AdapterInfo;
+			VantaDiagnostics.GpuCacheStatsProvider = () =>
+			{
+				var cache = Core.Renderer.RenderableCache;
+				return new
+				{
+					Budget = cache.BudgetDescription,
+					Lookups = cache.AllLookups.Select(l => new
+					{
+						Kind = l.GetType().GenericTypeArguments.LastOrDefault()?.Name,
+						UseBytes = Interlocked.Read(ref l.CacheUse), LimitBytes = l.CacheLimit,
+						Loaded = l.CurrentLoadedCount, Queued = l.QueueLength,
+						l.EvictedItems, l.EvictedBytes, l.StaleLoadsSkipped, l.RejectedByBudget, l.OverBudgetLoads
+					}).ToArray()
+				};
+			};
+			VantaDiagnostics.GpuUploadQueueProvider = () =>
+			{
+				int queued = 0;
+				foreach (var lookup in Core.Renderer.RenderableCache.AllLookups)
+					queued += lookup.QueueLength;
+				return queued;
+			};
 			Form.DXFormLoaded += Form_Loaded;
 			Form.DXFormClosing += Form_FormClosing;
 			Form.DXFormResized += Form_Resized;
@@ -750,6 +773,51 @@ RWStructuredBuffer<float4> Output : register(u0);
 		};
 		System.IO.File.WriteAllText(path + ".json", System.Text.Json.JsonSerializer.Serialize(meta,
 			new System.Text.Json.JsonSerializerOptions { IncludeFields = true, WriteIndented = true }));
+	}
+
+	private SharpDX.DXGI.Adapter3 videoMemoryAdapter;
+	private bool videoMemoryQueryUnavailable;
+
+	/// <summary>Process VRAM use reported by DXGI for the local (dedicated) segment, or null where unsupported.</summary>
+	internal long? QueryLocalVideoMemoryUsage() => QueryVideoMemory()?.CurrentUsage;
+
+	/// <summary>OS VRAM budget for this process on the local segment, or null where unsupported.</summary>
+	internal long? QueryLocalVideoMemoryBudget() => QueryVideoMemory()?.Budget;
+
+	private SharpDX.DXGI.QueryVideoMemoryInformation? QueryVideoMemory()
+	{
+		if (videoMemoryQueryUnavailable || Device == null)
+			return null;
+		try
+		{
+			if (videoMemoryAdapter == null)
+			{
+				using var dxgiDevice = Device.QueryInterface<SharpDX.DXGI.Device>();
+				using var adapter = dxgiDevice.Adapter;
+				videoMemoryAdapter = adapter.QueryInterface<SharpDX.DXGI.Adapter3>();
+			}
+			var info = videoMemoryAdapter.QueryVideoMemoryInfo(0, SharpDX.DXGI.MemorySegmentGroup.Local);
+			return info;
+		}
+		catch (SharpDXException)
+		{
+			videoMemoryQueryUnavailable = true;
+			return null;
+		}
+	}
+
+	/// <summary>Adapter description and dedicated VRAM, for benchmark reports.</summary>
+	internal (string Name, long DedicatedBytes)? AdapterInfo()
+	{
+		try
+		{
+			if (Device == null) return null;
+			using var dxgiDevice = Device.QueryInterface<SharpDX.DXGI.Device>();
+			using var adapter = dxgiDevice.Adapter;
+			var d = adapter.Description;
+			return (d.Description?.TrimEnd('\0'), (long)d.DedicatedVideoMemory);
+		}
+		catch (SharpDXException) { return null; }
 	}
 
 	private VantaDiagnostics.Frame CaptureBackBuffer()

@@ -16,6 +16,7 @@ with the per-file detail.
 | 04 Ped | `Integration/Ped` | `hairgen.rs`, `groom.rs`, `headdelta.rs`, `resource.rs`, `meta7a.rs`, `pso.rs`, `texusers.rs`, `wardrobe.rs`, `pedtint.rs`, `gfx10.rs`, `pedlook.rs`, `outfit.rs`, `matlib.rs`, `names.rs` | full table in `Integration/Ped/NOTICE.md` |
 | 05 Animation | `Integration/Anim` | `anim.rs`, `resource.rs` | `anim.rs` contains MIT code from rage9-re (below). `ClipPlayer.cs` is new Vanta code |
 | 06 Map | `Integration/Map` | formats of `export.rs`, `batches.rs`, `lodlinks.rs`, `interiorents.rs`, `sectorgrid.rs` | reads dumps only; `MapStreamer.cs` is new Vanta code |
+| 06 Map lights | `Integration/Map/MapLights.cs` | format of `sixng lights` (`sixng-cli/src/main.rs` `Cmd::Lights`, fields from `lights.rs`) | reads `lights/<archive>/world.jsonl` only; provisional (intensity and cone units unverified) |
 | 08 Physics | `Integration/Physics` | `fragphys.rs`, `cloth.rs`, `texture::f16` | fragment and cloth readers. Detail in `Integration/Physics/NOTICE.md` |
 | 08 AI | `Integration/Ai` | `navmesh.rs`, `paths.rs` | navmesh and street graph readers. Detail in `Integration/Ai/NOTICE.md` |
 | 08 World | `Integration/Text`, `Timecycle`, `Water` | `text.rs`, `timecycle.rs`, `water.rs` | water: grid, settings and `water_` keys only. Detail in `Integration/World/NOTICE.md` |

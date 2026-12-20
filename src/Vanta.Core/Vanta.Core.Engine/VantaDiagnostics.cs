@@ -14,7 +14,17 @@ namespace Vanta.Core.Engine;
 
 public static class VantaDiagnostics
 {
-	private static Request pending;
+	// Single in-flight request shared by the named-pipe server and the in-process benchmark driver.
+	internal static Request PendingSlot;
+
+	/// <summary>Set by the DirectX manager: adapter name and dedicated VRAM.</summary>
+	internal static Func<(string Name, long DedicatedBytes)?> AdapterInfoProvider;
+
+	/// <summary>Set by the renderer: number of renderables waiting for GPU upload.</summary>
+	internal static Func<int> GpuUploadQueueProvider;
+
+	/// <summary>Set by the DirectX manager: GPU cache use, limits and eviction counters.</summary>
+	internal static Func<object> GpuCacheStatsProvider;
 	private static RenderOverrides renderOverrides = new(null, null, null, null, null, null, null, null, false);
 	private static readonly bool PreviewSsr = Environment.GetEnvironmentVariable("VANTA_PREVIEW_SSR") == "1";
 
@@ -54,7 +64,9 @@ public static class VantaDiagnostics
 		bool ScreenSpaceReflectionsApplied, int OceanRenderables, int HiddenOceanRenderables, object PreviewAudit = null);
 
 	public sealed record FrameStats(long FrameNumber, int ProjectPlacementsWithDraws, int ProjectMeshDraws,
-		double CpuRenderMilliseconds, int Width, int Height, double? GpuRenderMilliseconds = null);
+		double CpuRenderMilliseconds, int Width, int Height, double? GpuRenderMilliseconds = null,
+		int MeshDraws = 0, int Entities = 0, int Lights = 0, int Views = 0,
+		long VramEstimateBytes = 0, long? VramLocalBytes = null, int OccludedEntities = 0);
 
 	public sealed class Request
 	{
@@ -93,6 +105,7 @@ public static class VantaDiagnostics
 		public bool? EnvironmentMap { get; init; }
 		public bool? PostProcessing { get; init; }
 		public bool? Ssao { get; init; }
+		public bool? Occlusion { get; init; }
 		public string DebugBuffer { get; init; }
 		public int? DebugSample { get; init; }
 		public string EnvironmentComponent { get; init; }
@@ -163,12 +176,12 @@ public static class VantaDiagnostics
 
 	public static void Start(Func<Frame, byte[]> encodePng) => _ = Task.Run(() => Serve(encodePng));
 
-	public static bool IsPending(string command) => Volatile.Read(ref pending)?.Command == command;
+	public static bool IsPending(string command) => Volatile.Read(ref PendingSlot)?.Command == command;
 
 	public static Request Take(string command)
 	{
-		var request = Volatile.Read(ref pending);
-		return request?.Command == command && Interlocked.CompareExchange(ref pending, null, request) == request
+		var request = Volatile.Read(ref PendingSlot);
+		return request?.Command == command && Interlocked.CompareExchange(ref PendingSlot, null, request) == request
 			? request : null;
 	}
 
@@ -250,7 +263,7 @@ public static class VantaDiagnostics
 				if (request.Command == "set_render_options" && request.DebugSample is int sample
 					&& (sample < 0 || sample >= 8 || request.DebugBuffer is not ("albedo" or "normals" or "specular" or "irradiance" or "depth")))
 					throw new ArgumentException("Choose a G-buffer and a sample between 0 and 7.");
-				Volatile.Write(ref pending, request);
+				Volatile.Write(ref PendingSlot, request);
 				object result = await request.Completion.Task.WaitAsync(timeout.Token);
 				if (result is Frame frame)
 					result = new { frame.Width, frame.Height, frame.BackBufferSamples, frame.DeferredSamples, frame.DebugSample,
@@ -267,7 +280,7 @@ public static class VantaDiagnostics
 			finally
 			{
 				if (request != null)
-					Interlocked.CompareExchange(ref pending, null, request);
+					Interlocked.CompareExchange(ref PendingSlot, null, request);
 			}
 			try { await writer.WriteLineAsync(JsonSerializer.Serialize(response)); }
 			catch (IOException) { }
@@ -292,6 +305,8 @@ public static class VantaDiagnostics
 				}
 				Renderer.EnablePostProcessing.Set(options.PostProcessing.Value);
 			}
+			if (options.Occlusion.HasValue)
+				OcclusionCulling.Enabled.Set(options.Occlusion.Value);
 			Volatile.Write(ref renderOverrides, new RenderOverrides(options.Ssr, options.RefractionBlur, options.EnvironmentMap,
 				options.Ssao, options.DebugBuffer, options.EnvironmentComponent, options.DebugSample,
 				options.Ocean, options.FreezeRefraction));
@@ -300,7 +315,8 @@ public static class VantaDiagnostics
 			options.Complete(new { Ssr = ScreenSpaceReflectionsEnabled, RefractionBlur = RefractionBlurEnabled,
 				Ocean = OceanVisible, FreezeRefraction = RefractionFrozen,
 				EnvironmentMap = EnvironmentMapEnabled,
-				Ssao = AmbientOcclusionEnabled, DebugBuffer = DeferredDebugSelection.Buffer, options.DebugSample, EnvironmentComponent, PostProcessing=Renderer.EnablePostProcessing.GetBool() });
+				Ssao = AmbientOcclusionEnabled, DebugBuffer = DeferredDebugSelection.Buffer, options.DebugSample, EnvironmentComponent, PostProcessing=Renderer.EnablePostProcessing.GetBool(),
+				Occlusion = OcclusionCulling.Enabled.GetBool(), OccludedEntities = OcclusionCulling.LastOccludedCount });
 		}
 		if (scene?.DontRender != false || scene.Camera == null)
 			return;

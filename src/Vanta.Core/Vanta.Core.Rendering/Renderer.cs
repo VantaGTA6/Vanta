@@ -106,7 +106,11 @@ public class Renderer
 	{
 		_collectProjectDraws = false;
 		var stats = new VantaDiagnostics.FrameStats(CurrentFrame, _drawnProjectPlacements.Count,
-			_projectMeshDraws, cpuRenderMilliseconds, WindowWidth, WindowHeight);
+			_projectMeshDraws, cpuRenderMilliseconds, WindowWidth, WindowHeight,
+			MeshDraws: RenderedMeshesStat.FrameCounter, Entities: RenderedEntitiesStat.FrameCounter,
+			Lights: RenderedLightsStat.FrameCounter, Views: RenderedViewsStat.FrameCounter,
+			VramEstimateBytes: GraphicsMemoryUseStat.TotalBytes, VramLocalBytes: DXMan.QueryLocalVideoMemoryUsage(),
+			OccludedEntities: OcclusionCulling.LastOccludedCount);
 		_drawnProjectPlacements.Clear();
 		return stats;
 	}
@@ -363,8 +367,11 @@ public class Renderer
 		}
 	}
 
+	internal OcclusionCulling Occlusion;
+
 	private void InitDeviceObjects()
 	{
+		Occlusion = new OcclusionCulling(Device);
 		RenderStates = new RenderStates(Device);
 		RenderShapes = new RenderShapes(Device);
 		CommonShaders.Load(Device);
@@ -372,6 +379,8 @@ public class Renderer
 
 	private void DestroyDeviceObjects()
 	{
+		Occlusion?.Dispose();
+		Occlusion = null;
 		RenderStates.Dispose();
 		RenderStates = null;
 		RenderShapes.Dispose();
@@ -407,7 +416,8 @@ public class Renderer
 		{
 			return false;
 		}
-		RenderablePiece renderablePiece = (inst.Piece = RenderableCache.GetRenderablePiece(piece));
+		float distance = entityRef.CurrentDistance > 0f ? entityRef.CurrentDistance : float.MaxValue / 8f;
+		RenderablePiece renderablePiece = (inst.Piece = RenderableCache.GetRenderablePiece(piece, distance));
 		if (renderablePiece == null)
 		{
 			return false;
@@ -451,7 +461,7 @@ public class Renderer
 						Texture texture = mesh.Textures[j];
 						if (texture != null && (texture.Data != null || texture.SourceView != null))
 						{
-							renderableMesh.Textures[j] = RenderableCache.GetRenderableTexture(texture);
+							renderableMesh.Textures[j] = RenderableCache.GetRenderableTexture(texture, distance);
 						}
 					}
 				}
@@ -516,6 +526,8 @@ public class Renderer
 	public void SceneThreadSync(List<Scene> scenes)
 	{
 		SyncTimeStat.StartTimer();
+		OcclusionCulling.NewFrame();
+		LodFade.NewFrame();
 		RenderableInst item = default;
 		RenderViews.Clear();
 		OverlayViews.Clear();
@@ -817,6 +829,8 @@ public class Renderer
 		}
 		RenderableMeshInst item = default;
 		bool hideOcean = flag && !VantaDiagnostics.OceanVisible;
+		double fadeNow = LodFade.Enabled.GetBool() ? LodFade.Now : -1.0;
+		int fadeSamples = flag ? (view.DeferredScene?.MSAASampleCount ?? view.HDRScene?.SampleCount ?? MultiSampleCount.GetInt()) : 1;
 		for (int j = 0; j < view.Projections.Count; j++)
 		{
 			RenderableSceneViewProjection renderableSceneViewProjection = view.Projections[j];
@@ -855,6 +869,15 @@ public class Renderer
 					{
 						continue;
 					}
+					item.FadeMask = 0;
+					if (fadeNow >= 0.0 && item.Inst.EntityRef is Entity fadeEntity)
+					{
+						float fadeAlpha = LodFade.Alpha(fadeEntity, fadeNow, out bool fadingOut);
+						if (!LodFade.SampleMask(fadeAlpha, fadingOut, fadeSamples, out item.FadeMask))
+						{
+							continue;
+						}
+					}
 					item.Inst.UpdateViewProjMatrices(renderableSceneViewProjection);
 					foreach (RenderableModel renderableModel in array)
 					{
@@ -891,7 +914,7 @@ public class Renderer
 			}
 			for (int n = 0; n < renderableSceneViewProjection.Lights.Count; n++)
 			{
-				item.Inst = renderableSceneViewProjection.Lights[n];
+				item.Inst = renderableSceneViewProjection.Lights[n]; item.FadeMask = 0;
 				item.Inst.UpdateViewProjMatrices(renderableSceneViewProjection);
 				RenderableEntity entity = item.Inst.Entity;
 				if (entity == null)
@@ -1090,6 +1113,13 @@ public class Renderer
 							rendered=shader.Render(context,view,ref reference);
 							DXMan.CaptureDrawAudit(context,CurrentFrame,auditName,bucket.ID.ToString(),"after",CurrentShaderState.ToString(),singleSampleClip);
 						}finally{context.OutputMerger.SetBlendState(original,factor,unchecked((uint)mask));}
+					}
+					else if (reference.FadeMask != 0)
+					{
+						// LOD dissolve: draw into part of each pixel's samples only.
+						context.OutputMerger.SetBlendState(RenderStates.GetBS(CurrentShaderState.BlendState), null, reference.FadeMask);
+						try { rendered=shader.Render(context, view, ref reference); }
+						finally { context.OutputMerger.SetBlendState(RenderStates.GetBS(CurrentShaderState.BlendState)); }
 					}
 					else
 					{

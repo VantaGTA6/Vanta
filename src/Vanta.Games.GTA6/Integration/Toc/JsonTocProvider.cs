@@ -31,7 +31,7 @@ public sealed class JsonTocProvider : IRpf9TocProvider
         if (_cache.TryGetValue(stem, out var hit)) return hit;
         var path = Path.Combine(_dumpsDir, "toc_" + stem + ".json");
         if (!File.Exists(path)) return null;
-        return _cache.GetOrAdd(stem, _ => Load(path));
+        return _cache.GetOrAdd(stem, _ => LoadCached(path));
     }
 
     public bool TryReadToc(Rpf9File archive, BinaryReader br, Rpf9DirectoryEntry root)
@@ -90,6 +90,14 @@ public sealed class JsonTocProvider : IRpf9TocProvider
         if (b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) return b[3..];
         return b;
     }
+    /// <summary>Como <see cref="Load"/>, mas usa a copia binaria de <see cref="TocCache"/> quando o JSON nao mudou.</summary>
+    public static TocArchive LoadCached(string path)
+    {
+        long start = Vanta.Core.Engine.VantaBench.Stamp();
+        try { return TocCache.Load(path, Load); }
+        finally { Vanta.Core.Engine.VantaBench.AddTime("toc.load", start); }
+    }
+
     /// <summary>Le o JSON por tabela (o de levels tem 260 MB; o DOM de uma tabela por vez cabe em memoria).</summary>
     public static TocArchive Load(string path)
     {
@@ -160,7 +168,7 @@ public sealed class JsonTocProvider : IRpf9TocProvider
             ? ulong.Parse(v.GetString(), NumberStyles.HexNumber, CultureInfo.InvariantCulture) : null;
 
     /// <summary>Uma entrada e archive aninhado se (Base da tabela + offset) e a Base de outra tabela.</summary>
-    static void LinkNested(List<TocTable> tables)
+    internal static void LinkNested(List<TocTable> tables)
     {
         var bases = new HashSet<ulong>();
         foreach (var t in tables) if (t.Base != 0) bases.Add(t.Base);

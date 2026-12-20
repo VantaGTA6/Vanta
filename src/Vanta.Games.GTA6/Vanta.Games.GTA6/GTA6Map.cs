@@ -220,7 +220,9 @@ public class GTA6MapFileCache : StreamingCache
 			return null;
 
 		long started=CacheAuditEnabled?System.Diagnostics.Stopwatch.GetTimestamp():0;
+		long benchStart=VantaBench.Stamp();
 		var tex = FileManager.TryLoadTextureByHash(hash64);
+		VantaBench.AddTime("texture.load",benchStart);
 		if(CacheAuditEnabled){auditTextureLoads++;auditTextureTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-started;}
 		if (tex != null && tex.Width >= 4 && tex.Height >= 4 && tex.Data != null && tex.Data.Length > 0)
 		{
@@ -279,6 +281,7 @@ public class GTA6MapFileCache : StreamingCache
 		try
 		{
 			long started=CacheAuditEnabled?System.Diagnostics.Stopwatch.GetTimestamp():0;
+			long benchRead=VantaBench.Stamp();
 			byte[] d1, d2;
 			Dictionary<string, int> dictMembers = null;
 			if (!string.IsNullOrEmpty(memberName))
@@ -325,8 +328,12 @@ public class GTA6MapFileCache : StreamingCache
 			}
 
 			long beforeDecode=CacheAuditEnabled?System.Diagnostics.Stopwatch.GetTimestamp():0;
+			VantaBench.AddTime("piece.read",benchRead);
+			long benchDecode=VantaBench.Stamp();
 			var decoded = Gta6DrawableDecoder.DecodeDrawable(d1, d2, string.IsNullOrEmpty(name) ? modelId : name, memberName, dictMembers);
 			long beforeBuild=CacheAuditEnabled?System.Diagnostics.Stopwatch.GetTimestamp():0;
+			VantaBench.AddTime("piece.decode",benchDecode);
+			long benchBuild=VantaBench.Stamp();
 			if(CacheAuditEnabled){auditReadTicks+=beforeDecode-started;auditDecodeTicks+=beforeBuild-beforeDecode;}
 			if (decoded == null || decoded.Geometries.Count == 0)
 			{
@@ -351,6 +358,7 @@ public class GTA6MapFileCache : StreamingCache
 			else if (_decodeDynamicPreview && GTA6Map.SupportsDynamicPreview(modelId))
 				piece.Collider = GTA6Map.DecodeDynamicPreviewBounds(modelId, Gta6BoundsDecoder.DecodeBounds(d1));
 
+			VantaBench.AddTime("piece.build_with_textures",benchBuild);
 			EvictIfNeeded();
 			_pieces[modelId] = (piece, CurrentFrame);
 			if(CacheAuditEnabled){long end=System.Diagnostics.Stopwatch.GetTimestamp();auditLoads++;auditPieceTicks+=end-started;auditBuildTicks+=end-beforeBuild;}
@@ -469,6 +477,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 			_dump = dump;
 			try
 			{
+				long benchInit=VantaBench.Stamp();
 				Streamer = new MapStreamer(dump)
 				{
 					RadiusCells = Math.Clamp(RadiusCellsSetting.GetInt(), 0, 24),
@@ -494,6 +503,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 					}
 					System.Threading.Volatile.Write(ref _interiors, interiors);
 				}
+				VantaBench.AddTime("map.world_index",benchInit);
 				Console.Write("GTA6Map", $"MapStreamer ready (RadiusCells={Streamer.RadiusCells}, PropBatches={_propBatches?.Count ?? 0}, Interiors={_interiors?.Count ?? 0}, Start={StreamPosition}).");
 			}
 			catch (Exception ex)
@@ -765,6 +775,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 			return;
 		}
 		long passStart=System.Diagnostics.Stopwatch.GetTimestamp();
+		long benchPass=VantaBench.Stamp();
 		var decisions = inspection == null ? null : new List<LodDecision>();
 
 		int radius = Math.Clamp(RadiusCellsSetting.GetInt(), 0, 24);
@@ -1155,6 +1166,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 		}
 
 		var grassStats = StreamGrass(camPos, maxDrawDist);
+		StreamMapLights(camPos);
 
 		// Decode the local scene first, then fill in the skyline and more distant details.
 		int loadedUnique = 0;
@@ -1201,6 +1213,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 		}
 
 		SuppressTerrainFallbackDescendants();
+		VantaBench.AddTime("map.streaming_pass",benchPass);
 		List<string> failedProjectKeys = inspection != null ? [] : null;
 		var editStreaming = StreamEditedPlacements(editState, camPos, maxDrawDist, loadTextures, maxLoads, failedProjectKeys);
 

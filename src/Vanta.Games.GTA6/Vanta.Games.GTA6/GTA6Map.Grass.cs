@@ -17,6 +17,29 @@ public partial class GTA6Map
 	private readonly List<MapBatch> _grassBatches = new();
 	private readonly Dictionary<int, Entity> _grassEntities = new();
 	private readonly HashSet<int> _failedGrassBatches = new();
+	private readonly Dictionary<int, Entity> _grassFarEntities = new();
+
+	public static Setting GrassFarDensitySetting = Settings.Register("GTA6Map.GrassFarDensity", SettingType.Float, 0.5f,
+		"Share of grass instances kept in the far half of the grass range (1 = all, the old behaviour)");
+
+	/// <summary>
+	/// Deterministic, spatially scattered subset of a grass batch: instance <c>i</c> is kept when its
+	/// hash falls below <paramref name="density"/>, so the thinned set is stable and evenly spread.
+	/// </summary>
+	internal static GrassInstance[] ThinGrass(GrassInstance[] instances, float density)
+	{
+		if (density >= 1f)
+			return instances;
+		uint threshold = (uint)(Math.Clamp(density, 0f, 1f) * 65536f);
+		var kept = new List<GrassInstance>((int)(instances.Length * density) + 1);
+		for (int i = 0; i < instances.Length; i++)
+		{
+			uint h = unchecked((uint)i * 2654435761u) >> 16;
+			if (h < threshold)
+				kept.Add(instances[i]);
+		}
+		return kept.ToArray();
+	}
 
 	private static bool IsBatchProxy(string name) => name != null &&
 		(name.Contains("_imposter", StringComparison.OrdinalIgnoreCase) ||
@@ -50,7 +73,10 @@ public partial class GTA6Map
 			if (distance > range)
 			{
 				if (distance > range + 20f)
+				{
 					_grassEntities.Remove(i);
+					_grassFarEntities.Remove(i);
+				}
 				continue;
 			}
 			inRange++;
@@ -67,11 +93,19 @@ public partial class GTA6Map
 				}
 				continue;
 			}
-			if (!_grassEntities.TryGetValue(i, out var entity) || entity.Piece != piece)
+			// Far half of the range: a thinned copy of the batch (the LOD dissolve blends the switch).
+			float farDensity = GrassFarDensitySetting.GetFloat();
+			bool far = farDensity < 1f && distance > range * 0.5f;
+			var entities = far ? _grassFarEntities : _grassEntities;
+			if (!entities.TryGetValue(i, out var entity) || entity.Piece != piece)
 			{
 				try
 				{
-					entity = CreateGrassEntity(source, piece, _dump.ReadGrass(source));
+					var all = _dump.ReadGrass(source);
+					var kept = far ? ThinGrass(all, farDensity) : all;
+					if (kept.Length == 0)
+						kept = all;
+					entity = CreateGrassEntity(source, piece, kept);
 				}
 				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 				{
@@ -80,7 +114,7 @@ public partial class GTA6Map
 					continue;
 				}
 				entity.Level = this;
-				_grassEntities[i] = entity;
+				entities[i] = entity;
 			}
 			entity.StreamingDistance = distance;
 			entity.LodDistMax = range;
@@ -111,7 +145,8 @@ public partial class GTA6Map
 					Key = key, Hidden = _diagnosticHiddenPlacements.Contains(key),
 					source.Name, source.ModelId, source.Map, source.First, source.Count,
 					Distance = distance, Range = range, InRange = distance <= range,
-					Submitted = _grassEntities.TryGetValue(index, out var entity) && StreamEntities.CurrentSet.Contains(entity),
+					Submitted = (_grassEntities.TryGetValue(index, out var entity) && StreamEntities.CurrentSet.Contains(entity))
+						|| (_grassFarEntities.TryGetValue(index, out var farEntity) && StreamEntities.CurrentSet.Contains(farEntity)),
 					DecodeFailed = _failedGrassBatches.Contains(index) || Cache.IsFailed(source.ModelId),
 				};
 			})

@@ -1,0 +1,7 @@
+[
+  { "name": "downtown_street", "position": [-80, -930, 60], "rotation": [1.4, -0.1, 0] },
+  { "name": "tower_closeup", "position": [-95, -945, 90], "rotation": [1.4, -0.15, 0] },
+  { "name": "grass_ground", "position": [-58, -945, 10.2], "rotation": [-1.5707963, 0.24, 0] },
+  { "name": "aerial_downtown", "position": [-80, -930, 450], "rotation": [1.4, 0.7, 0] },
+  { "name": "west_skyline", "position": [-2780, -943, 91], "rotation": [1.5707963, 0, 0] }
+]

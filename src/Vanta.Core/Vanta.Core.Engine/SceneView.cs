@@ -12,6 +12,9 @@ public class SceneView
 {
 	public Scene Scene;
 
+	/// <summary>Latest occlusion depth grid read back for this view (written by the render thread).</summary>
+	public Vanta.Core.Rendering.OcclusionCulling.Snapshot Occlusion;
+
 	public Camera Camera;
 
 	public Light Light;

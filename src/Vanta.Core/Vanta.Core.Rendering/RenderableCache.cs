@@ -49,6 +49,18 @@ public class RenderableCache
 
 	public static Setting TextureCacheSize = Settings.Register("Render.TextureCacheSize", SettingType.Long, 2147483648L, requireRestart: true);
 
+	/// <summary>Percent of the OS video-memory budget for this process that streamed meshes and textures may use.
+	/// 0 keeps the fixed Render.PieceCacheSize / Render.TextureCacheSize limits.</summary>
+	public static Setting VramBudgetPercent = Settings.Register("Render.VramBudgetPercent", SettingType.Int, 60,
+		"Share of the GPU memory budget for streamed meshes and textures (0 = fixed cache sizes).", requireRestart: true);
+
+	/// <summary>Part of the streaming budget given to textures; meshes get the rest.</summary>
+	public static Setting VramTextureShare = Settings.Register("Render.VramTextureShare", SettingType.Float, 0.55f,
+		"Fraction of the streaming VRAM budget used by textures (meshes get the rest).", requireRestart: true);
+
+	/// <summary>Budget sources and limits chosen at device creation, for diagnostics.</summary>
+	public string BudgetDescription { get; private set; } = "fixed";
+
 	public Statistic GraphicsMemoryUseStat = Statistics.Register("RenderableCache.GraphicsMemoryUse", StatisticType.Memory);
 
 	public Statistic ItemCountStat = Statistics.Register("RenderableCache.ItemCount", StatisticType.Counter);
@@ -85,6 +97,47 @@ public class RenderableCache
 	public void OnDeviceCreated(Device device)
 	{
 		CurrentDevice = device;
+		ApplyVramBudget(device);
+	}
+
+	/// <summary>Sizes the mesh and texture caches from the DXGI local video-memory budget. The lookups evict
+	/// least-recently-used, farthest items once they pass 90% of these limits.</summary>
+	private void ApplyVramBudget(Device device)
+	{
+		int percent = Math.Clamp(VramBudgetPercent.GetInt(), 0, 95);
+		if (percent == 0)
+		{
+			BudgetDescription = $"fixed: meshes {PieceCacheSize.GetLong() >> 20} MiB, textures {TextureCacheSize.GetLong() >> 20} MiB";
+			return;
+		}
+		long budget = 0;
+		string source = "DXGI budget";
+		try
+		{
+			using var dxgiDevice = device.QueryInterface<SharpDX.DXGI.Device>();
+			using var adapter = dxgiDevice.Adapter;
+			using var adapter3 = adapter.QueryInterface<SharpDX.DXGI.Adapter3>();
+			budget = adapter3.QueryVideoMemoryInfo(0, SharpDX.DXGI.MemorySegmentGroup.Local).Budget;
+			if (budget <= 0)
+			{
+				budget = (long)adapter.Description.DedicatedVideoMemory;
+				source = "dedicated VRAM";
+			}
+		}
+		catch (SharpDX.SharpDXException)
+		{
+		}
+		if (budget < (256L << 20))
+		{
+			BudgetDescription = "fixed (no DXGI budget)";
+			return;
+		}
+		long streaming = budget / 100 * percent;
+		float share = Math.Clamp(VramTextureShare.GetFloat(), 0.1f, 0.9f);
+		Textures.CacheLimit = Math.Max(128L << 20, (long)(streaming * share));
+		Pieces.CacheLimit = Math.Max(64L << 20, streaming - Textures.CacheLimit);
+		BudgetDescription = $"{source} {budget >> 20} MiB x {percent}%: meshes {Pieces.CacheLimit >> 20} MiB, textures {Textures.CacheLimit >> 20} MiB";
+		Engine.Console.Write("Renderer", "VRAM streaming budget: " + BudgetDescription);
 	}
 
 	public void OnDeviceDestroyed()
@@ -167,7 +220,7 @@ public class RenderableCache
 	}
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
-	public RenderablePiece GetRenderablePiece(Piece piece)
+	public RenderablePiece GetRenderablePiece(Piece piece, float distance = float.MaxValue / 4f)
 	{
 		if (piece == null)
 		{
@@ -175,7 +228,7 @@ public class RenderableCache
 		}
 		if (!piece.ImmediateLoad)
 		{
-			return Pieces.Get(piece);
+			return Pieces.Get(piece, distance);
 		}
 		return Pieces.GetImmediate(piece);
 	}
@@ -187,9 +240,9 @@ public class RenderableCache
 	}
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
-	public RenderableTexture GetRenderableTexture(Texture texture)
+	public RenderableTexture GetRenderableTexture(Texture texture, float distance = float.MaxValue / 4f)
 	{
-		RenderableTexture renderableTexture = (texture.ImmediateLoad ? Textures.GetImmediate(texture) : Textures.Get(texture));
+		RenderableTexture renderableTexture = (texture.ImmediateLoad ? Textures.GetImmediate(texture) : Textures.Get(texture, distance));
 		renderableTexture.Sampler = GetSamplerState(texture.Sampler);
 		if (texture.SourceView != null)
 		{

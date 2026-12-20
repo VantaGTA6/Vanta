@@ -11,6 +11,9 @@ public struct RenderableMeshInst
 
 	public RenderableLight Light;
 
+	/// <summary>MSAA sample mask of a LOD dissolve, 0 when the mesh covers every sample.</summary>
+	public uint FadeMask;
+
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public RenderableBatch GetInstanceBuffer()
 	{
