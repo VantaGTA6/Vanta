@@ -70,6 +70,7 @@ public partial class MainForm
 		mapProjectButton.DropDownItems.Add(new ToolStripSeparator());
 		mapUndo = AddMapCommand("Desfazer", state => ReplayMapEditAsync(state, redo: false));
 		mapRedo = AddMapCommand("Refazer", state => ReplayMapEditAsync(state, redo: true));
+		InitializeMapToolsMenu();
 
 		components ??= new Container();
 		var editor = Editor;
@@ -175,6 +176,7 @@ public partial class MainForm
 		mapPhysicsPreview.Visible = mapEditorState?.PhysicsPreviewAvailable == true;
 		mapPhysicsPreview.Enabled = ready && (simulatingPhysics || mapEditorState.CanEditSelection);
 		mapPhysicsPreview.Text = simulatingPhysics ? "Encerrar prévia de física" : "Simular física da seleção";
+		UpdateMapToolsMenu(ready);
 		MainToolbar.SetMapProjectCommands(mapEditorState?.IsEditing == true ? ready : null, mapCopy.Enabled, mapPaste.Enabled);
 	}
 
@@ -291,7 +293,7 @@ public partial class MainForm
 	private async Task AddMapObjectAsync(MapEditorState state)
 	{
 		string model = PromptMapModel(state);
-		if (model != null)
+		if (model != null && !await BeginGhostPlacementAsync(state, model))
 			await EditMapObjectsAsync(state, (session, editor) => session.Add(editor, model), "Objeto adicionado.");
 	}
 

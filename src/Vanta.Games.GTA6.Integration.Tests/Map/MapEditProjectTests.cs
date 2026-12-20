@@ -15,6 +15,8 @@ public sealed class MapEditProjectTests : IDisposable
     private const string CreatedKey = "new:6da1dc413f0e4955a0a38fff78967e25";
     private readonly string _directory = Directory.CreateTempSubdirectory("vanta-map-edit-").FullName;
     private string ProjectPath => Path.Combine(_directory, "placas.vantamap");
+    // Saving over a project keeps the previous version as <project>.bak; nothing else may be left behind.
+    private string[] ProjectFiles() => Directory.GetFiles(_directory).Where(f => !f.EndsWith(".bak", StringComparison.Ordinal)).ToArray();
 
     [Fact]
     public void SaveAndLoad_RoundTripsOriginalCreatedAndDeletedPlacements()
@@ -32,7 +34,7 @@ public sealed class MapEditProjectTests : IDisposable
         using var document = JsonDocument.Parse(File.ReadAllText(ProjectPath));
         Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
         Assert.Equal(3, document.RootElement.GetProperty("placements").GetArrayLength());
-        Assert.Single(Directory.GetFiles(_directory));
+        Assert.Single(ProjectFiles());
     }
 
     [Fact]
@@ -75,7 +77,7 @@ public sealed class MapEditProjectTests : IDisposable
         using var oldSnapshot = new MemoryStream();
         reader.CopyTo(oldSnapshot);
         Assert.Equal(previousFormat, oldSnapshot.ToArray());
-        Assert.Single(Directory.GetFiles(_directory));
+        Assert.Single(ProjectFiles());
     }
 
     [Theory]
@@ -124,11 +126,11 @@ public sealed class MapEditProjectTests : IDisposable
         var duplicate = Original with { Key = Original.Key.ToUpperInvariant() };
         Assert.Contains("Duplicate", Assert.Throws<InvalidDataException>(() => MapEditProject.Save(ProjectPath, [Original, duplicate])).Message);
         Assert.Equal(previous, File.ReadAllText(ProjectPath));
-        Assert.Single(Directory.GetFiles(_directory));
+        Assert.Single(ProjectFiles());
 
         MapEditProject.Save(ProjectPath, []);
         Assert.Empty(MapEditProject.Load(ProjectPath));
-        Assert.Single(Directory.GetFiles(_directory));
+        Assert.Single(ProjectFiles());
     }
 
     [Fact]
@@ -145,7 +147,7 @@ public sealed class MapEditProjectTests : IDisposable
         var oldPosition = previous.RootElement.GetProperty("placements")[0].GetProperty("position");
         Assert.Equal(Original.Position.X, oldPosition[0].GetSingle());
         Assert.Equal(edited, Assert.Single(MapEditProject.Load(ProjectPath)));
-        Assert.Single(Directory.GetFiles(_directory));
+        Assert.Single(ProjectFiles());
     }
 
     [Fact]
@@ -157,7 +159,7 @@ public sealed class MapEditProjectTests : IDisposable
             var error = Record.Exception(() => MapEditProject.Save(ProjectPath, []));
             Assert.True(error is IOException or UnauthorizedAccessException, $"Expected an I/O error, got {error}.");
             Assert.Equal(Original, Assert.Single(MapEditProject.Load(ProjectPath)));
-            Assert.Single(Directory.GetFiles(_directory));
+            Assert.Single(ProjectFiles());
         }
     }
 
