@@ -5,12 +5,13 @@ using System.Text.Json;
 
 namespace Vanta.Games.GTA6.Integration.Names;
 
-/// <summary>Contexto da busca. Define a ordem das fontes (port de names.rs::order, SixNG 9a248114).</summary>
+/// <summary>Lookup context: decides which name source wins when several name the same hash.</summary>
 public enum NameContext { Shader, Param, Field, Audio }
 
 /// <summary>
-/// Dicionario hash joaat32 -> nome, carregado de names.json do SixNG ({"names":{hex8:[[nome,fonte],..]},"exact":{...}}).
-/// "exact" guarda o joaat sem minusculas (nomes de campo meta com maiusculas).
+/// Dictionary joaat32 hash -> name, loaded from names.json ({"names":{hex8:[[name,source],..]},"exact":{...}}),
+/// as <see cref="NamesStep"/> writes it into the index folder. "exact" is keyed by the joaat of the spelling as
+/// written (meta field names with capitals).
 /// </summary>
 public sealed class NameDictionary
 {

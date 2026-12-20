@@ -60,7 +60,7 @@ public class LearnedNamesForm : Form
 			AutoSize = false,
 			Height = 34,
 			Padding = new Padding(6, 4, 6, 4),
-			Text = "Names come only from this computer's game files, through Vanta's own decoders. They are kept locally and merged with the names.json of the game index. Do not commit or share the cache.",
+			Text = "Names come only from this computer's game files, through Vanta's own decoders. They are kept locally and merged with the names of Vanta's own index. Do not commit or share the cache.",
 		};
 		var bar = new StatusStrip();
 		bar.Items.Add(_status);

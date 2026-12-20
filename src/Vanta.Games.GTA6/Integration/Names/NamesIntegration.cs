@@ -1,19 +1,21 @@
 using System;
 using System.IO;
 using Vanta.Core.Utilities;
+using Vanta.Games.GTA6.Integration.Index;
 using Vanta.Games.GTA6.RPF9;
 
 namespace Vanta.Games.GTA6.Integration.Names;
 
 /// <summary>
-/// Feature 02: carrega names.json do SixNG e o cache local de nomes aprendidos dos arquivos do proprio usuario
-/// (<see cref="LocalNameCache"/>), mesclados. Sem nenhum dos dois, Dictionary fica null.
+/// Feature 02: loads the hash-name dictionary that Vanta's index builds from the game files (<see cref="NamesStep"/>,
+/// <c>names.json</c> in the index folder) and merges the local cache of names learned from the user's own files
+/// (<see cref="LocalNameCache"/>). An imported names.json (dumps folder) is only a fallback. With neither, Dictionary is null.
 /// </summary>
 public sealed class NamesIntegration : IGta6Integration
 {
     public string Name => "Names";
 
-    /// <summary>Pasta dos dumps; padrao: variavel SIXNG_DUMPS.</summary>
+    /// <summary>Optional imported dumps folder (fallback source of names.json); default: SIXNG_DUMPS variable.</summary>
     public string DumpsDir { get; set; } = Environment.GetEnvironmentVariable("SIXNG_DUMPS");
 
     /// <summary>Arquivo do cache local; null = <see cref="LocalNameCache.DefaultPath"/>.</summary>
@@ -21,16 +23,42 @@ public sealed class NamesIntegration : IGta6Integration
 
     public static NameDictionary Dictionary { get; private set; }
 
+    /// <summary>Path of the names.json that was loaded (null when none).</summary>
+    public static string LoadedFrom { get; private set; }
+
     /// <summary>Nomes aprendidos dos arquivos do usuario (sempre carregado; vazio se o cache nao existe).</summary>
     public static LocalNameCache LocalCache { get; private set; }
 
+    /// <summary>names.json to load: Vanta's index folder first, then imported index folders, then the dumps folder.</summary>
+    public static string FindNames(string dumpsDir)
+    {
+        var path = IndexStore.Find(NamesStep.FileName, dumpsDir);
+        if (path != null) return path;
+        if (string.IsNullOrEmpty(dumpsDir)) return null;
+        var dumped = Path.Combine(dumpsDir, NamesStep.FileName);
+        return File.Exists(dumped) ? dumped : null;
+    }
+
     public void Register(Rpf9FileManager manager)
     {
+        Dictionary = null;
+        LoadedFrom = null;
         LocalCache = LocalNameCache.Load(CachePath);
-        if (!string.IsNullOrEmpty(DumpsDir))
+        string path = null;
+        try
         {
-            var path = Path.Combine(DumpsDir, "names.json");
-            if (File.Exists(path)) Dictionary = NameDictionary.Load(path);
+            path = FindNames(DumpsDir);
+            if (path != null)
+            {
+                Dictionary = NameDictionary.Load(path);
+                LoadedFrom = path;
+            }
+        }
+        catch (Exception ex)
+        {
+            // A damaged names.json must not stop the other features; names then come from the local cache only.
+            Dictionary = null;
+            Vanta.Core.Engine.Console.Write("Names", $"Name dictionary not loaded ({path}): {ex.Message}");
         }
         if (LocalCache.Count > 0)
         {
