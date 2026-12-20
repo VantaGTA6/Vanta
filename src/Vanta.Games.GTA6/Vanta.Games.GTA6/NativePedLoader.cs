@@ -13,8 +13,10 @@ namespace Vanta.Games.GTA6;
 
 /// <summary>
 /// Native ped data path: list (catalog), look (wardrobe outfits), parts (archive entries, LOD ranking, own bones),
-/// assembly, preview and in-process export (GLB + strand hair GLB). Needs the game's packs.rpf and the SixNG index
-/// (packs.json, ped_models.json, texture_users, data.json; hair_links.json for strand hair).
+/// assembly, preview and in-process export (GLB + strand hair GLB). Needs the game's packs.rpf and Vanta's index
+/// (packs.json, data.json and the ped tables ped_models.json, texture_users.jsonl.gz, asset_drawables.json, built by
+/// the setup's Build index). Strand hair also needs hair_links.json, which only an imported dumps index has: the exact
+/// asset -> groom links come from the archive's encrypted table of contents.
 /// </summary>
 public sealed class NativePedLoader
 {
@@ -82,7 +84,7 @@ public sealed class NativePedLoader
         return _decoded[offset] = (d, own);
     }
 
-    /// <summary>The master skeleton for a body fit (largest copy of the body fragment, as SixNG pedskel does).</summary>
+    /// <summary>The master skeleton for a body fit (largest copy of the body fragment).</summary>
     public (Gta6DecodedSkeleton? Skeleton, string Source) Master(string? fit)
     {
         var body = PedSkeletonSource.BodyFor(fit);
@@ -98,8 +100,8 @@ public sealed class NativePedLoader
 
     /// <summary>
     /// Components of an outfit: each part's same-name archive entries. With several entries (packs ped parts normally have
-    /// three: LOD high/mid/low) they are ranked by vertex count, then index count, then size, then offset (SixNG
-    /// rank_entries_lods); outside strict mode the entry at rank <paramref name="lod"/> is chosen and the part is Provisional.
+    /// three: LOD high/mid/low) they are ranked by vertex count, then index count, then size, then offset;
+    /// outside strict mode the entry at rank <paramref name="lod"/> is chosen and the part is Provisional.
     /// </summary>
     public List<PedComponent> Components(LookOutfit outfit, int lod, bool strict)
     {
@@ -123,7 +125,7 @@ public sealed class NativePedLoader
         c.ChooseByRank(ranked[at].Entry, $"LOD rank {at + 1} of {ranked.Count} same-name entries by vertex count ({ranked[at].Vertices} vertices)");
     }
 
-    /// <summary>Same-name entries ranked as LODs (SixNG rank_entries_lods): vertices, indices, size, offset.</summary>
+    /// <summary>Same-name entries ranked as LODs: vertices, indices, size, offset.</summary>
     List<(PedPartCandidate Entry, long Vertices)> Rank(IReadOnlyList<PedPartCandidate> cands, string name) =>
         cands.Select(x =>
         {
@@ -192,7 +194,7 @@ public sealed class NativePedLoader
     {
         var pieces = new List<HairPiece>();
         var report = new List<string>();
-        if (Hair is null) { report.Add("hair_links.json not in the SixNG index: no strand hair"); return (pieces, report); }
+        if (Hair is null) { report.Add("no strand hair: the hair links (hair_links.json) need the encrypted archive table and can only come from an imported dumps index"); return (pieces, report); }
         var seen = new HashSet<long>();
         var presets = components.Any(x => x.Part.Strands && x.Enabled) ? HairColours() : null;
         if (presets is null && components.Any(x => x.Part.Strands && x.Enabled)) report.Add($"hair colour: stand-in ({HairPresetsError})");

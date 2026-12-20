@@ -6,9 +6,7 @@ using Vanta.Games.GTA6.Integration.Names;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/wardrobe.rs (variations, chain_tint, mask_has, pick, pick_for,
-// prefixes, variation_lists). Ver Integration\Ped\NOTICE.md.
-// Nao portado: dirt_presets (XML de common.rpf).
+// Sem os presets de sujeira (XML de common.rpf).
 
 public sealed record PartTint(string Spec, string Palette, string? PaletteName, byte[] Rows, string FromItem, bool DefaultPalette);
 

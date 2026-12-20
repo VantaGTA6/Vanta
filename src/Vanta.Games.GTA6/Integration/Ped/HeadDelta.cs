@@ -5,8 +5,7 @@ using System.Numerics;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/headdelta.rs (is_delta, decode, offsets). Ver NOTICE.md.
-// Nao portado: `run` (casamento delta -> cabeca por malha, depende do leitor de malhas do SixNG) e a escrita de GLB.
+// Deltas de forma de cabeca: deteccao, decodificacao e offsets. Sem casamento delta -> cabeca por malha nem escrita de GLB.
 
 /// <summary>
 /// Delta de identidade de cabeca: recurso sem nome do packs.rpf que move cada vertice da cabeca-base

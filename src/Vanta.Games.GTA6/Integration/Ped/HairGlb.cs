@@ -9,14 +9,12 @@ using System.Text.Json;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Strand hair as glTF (`<character>.hair.glb`). Layout ported from SixNG (GPL-3.0) gltf.rs `strands_glb`
-// (read at commit cee1b17a): one node + mesh per groom piece named `{slot}_{groom offset:x}`, primitive mode 1 (LINES)
+// Strand hair as glTF (`<character>.hair.glb`). Layout: one node + mesh per groom piece named `{slot}_{groom offset:x}`, primitive mode 1 (LINES)
 // with segments (s*k+j, s*k+j+1) so no segment joins two strands; per point POSITION (glTF Y-up = rage(x, z, -y)),
 // TEXCOORD_0 = the strand's root UV, _WIDTH / _CLUMP / _VARIANT float scalars and COLOR_0 linear RGBA float.
 // No skin, no material. Root node `<character>_hair`; scene extras {character, pieces, coordinate_system}.
-// Colour: per point from the hair colour presets (HairPresets, hairtone.rs presets and ramp), else one stand-in colour.
-// Not ported: hairtone.rs game ramp tables (hair_tables.json),
-// the BM_Head rigid transform of head pieces and the `<piece>_guides` extra pieces. See Integration\Ped\NOTICE.md.
+// Colour: per point from the hair colour presets (HairPresets: presets and ramp), else one stand-in colour.
+// Not written: the game's ramp tables, the BM_Head rigid transform of head pieces and the `<piece>_guides` extra pieces.
 
 /// <summary>One groom piece ready to write.</summary>
 public sealed class HairPiece

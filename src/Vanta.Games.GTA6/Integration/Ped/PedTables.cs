@@ -75,7 +75,7 @@ public static class PedTables
     }
 
     /// <summary>
-    /// The outfit list of every model. A packs PSO with records <c>78262a67</c> maps joaat(model) to its outfits; the
+    /// The outfit list of every model. A packs PSO with records <c>78262a67…</c> (Key, Item: records <c>a5ea6310</c>) maps joaat(model) to its outfits; the
     /// wardrobe meta resource of a model is the one that defines most of those variation ids. The ped model table
     /// (records <c>eb66d086</c>) gives each model a character name (field <c>dc3dfe39</c>).
     /// </summary>
@@ -104,9 +104,11 @@ public static class PedTables
                     if (!v.Contains((uint)nm)) v.Add((uint)nm);
                 }
             }
-            foreach (var o in m.Objects(OutfitList))
+            // the list record is the one whose 64-bit schema hash starts with 78262a67 (its low half is a generic 00000100)
+            foreach (var h in m.PsoHashes.Where(x => x.Value >> 32 == OutfitList).Select(x => x.Key).OrderBy(x => x))
+            foreach (var o in m.Objects(h))
             {
-                var ob = m.Object(OutfitList, o, 0);
+                var ob = m.Object(h, o, 0);
                 if (Wardrobe.U64(At(ob, key)) is not ulong model) continue;
                 var v = new List<(uint, uint, float)>();
                 foreach (var it in Arr(At(ob, item)))

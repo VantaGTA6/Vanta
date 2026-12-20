@@ -83,7 +83,7 @@ public static class NativePedPreview
 
     /// <summary>
     /// Strand hair as thin ribbons for the preview: one quad per strand segment (both windings), coloured by the piece's
-    /// point colours (display square root, as SixNG hairtone::display) and bound rigidly to the nearest of the groom's bones.
+    /// point colours (display square root) and bound rigidly to the nearest of the groom's bones.
     /// A preview stand-in for the game's strand renderer, not its look.
     /// </summary>
     static List<Mesh> HairMeshes(IReadOnlyList<HairPiece> pieces, Gta6DecodedSkeleton ds, Skeleton skeleton, List<string> warnings, out int shown, out int total)
@@ -224,7 +224,7 @@ public static class NativePedPreview
             int sum = 0, top = -1;
             for (int k = 0; k < 8; k++) { sum += weights[k]; if (weights[k] > 0 && (top < 0 || weights[k] > weights[top])) top = k; }
             if (top < 0) { bones[0] = used.Count > 0 ? used[0] : map.First(i => i >= 0); weights[0] = 255; top = 0; sum = 255; }
-            // dropped weight goes to the largest remaining influence (as SixNG's writer does)
+            // dropped weight goes to the largest remaining influence 
             weights[top] += 255 - sum;
             w.Write(src, v * stride, 16);
             for (int k = 0; k < 8; k++) w.Write(weights[k] / 255f);
