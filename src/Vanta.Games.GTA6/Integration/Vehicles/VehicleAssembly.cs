@@ -228,7 +228,7 @@ public static class VehicleAssembler
         return (-1, "vehicle space", best, -1);
     }
 
-    sealed class ShaderMerger
+    internal sealed class ShaderMerger
     {
         public readonly Gta6DecodedDrawable Into;
         int _base;
@@ -258,7 +258,7 @@ public static class VehicleAssembler
     }
 
     /// <summary>LOD 0 of a drawable (the lowest LOD index it has).</summary>
-    static List<Gta6DecodedGeometry> Top(Gta6DecodedDrawable d)
+    internal static List<Gta6DecodedGeometry> Top(Gta6DecodedDrawable d)
     {
         if (d.Geometries.Count == 0) return new();
         int lod = d.Geometries.Min(g => g.LodIndex);

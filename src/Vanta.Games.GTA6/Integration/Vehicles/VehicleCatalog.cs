@@ -54,6 +54,24 @@ public sealed class VehicleModelIndex
         return ix;
     }
 
+    /// <summary>
+    /// Build the index from the Explorer's own archive entries (any TOC): <c>name.ydr</c> / <c>name.yft</c> become dr / ft
+    /// entries at their resource offset. Needs no external index.
+    /// </summary>
+    public static VehicleModelIndex FromEntries(string archive, IEnumerable<(string FileName, long Offset, long Size)> entries)
+    {
+        var ix = new VehicleModelIndex { Archive = archive };
+        foreach (var (file, off, size) in entries)
+        {
+            if (string.IsNullOrEmpty(file)) continue;
+            string? rtype = file.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) ? "dr"
+                : file.EndsWith(".yft", StringComparison.OrdinalIgnoreCase) ? "ft" : null;
+            if (rtype == null) continue;
+            ix.Add(file[..^4], new Entry($"{archive}@{off:x}", off, size, rtype));
+        }
+        return ix;
+    }
+
     public IReadOnlyList<Entry> Get(string name) =>
         ByName.TryGetValue(name, out var l) ? l : (IReadOnlyList<Entry>)Array.Empty<Entry>();
 
