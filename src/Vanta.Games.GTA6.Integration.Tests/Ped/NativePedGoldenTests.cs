@@ -195,8 +195,8 @@ public class NativePedGoldenTests
     public void Loader_ListsAndAssemblesLuciaFirstOutfit()
     {
         TestEnv.RequireGame();
-        var idx = Vanta.Games.GTA6.Integration.Toc.SixngIndexTree.FindIndexDir(TestEnv.DumpsDir);
-        Skip.If(idx == null, "índice do SixNG ausente");
+        var idx = Vanta.Games.GTA6.Integration.Index.IndexStore.FindDir(TestEnv.DumpsDir, "packs.json");
+        Skip.If(idx == null, "archive index not built");
         var loader = NativePedLoader.TryCreate(TestEnv.GameDir, idx, TestEnv.OpenArchive("packs.rpf"), out var why);
         Skip.If(loader == null, why);
         var cat = loader!.Catalog();

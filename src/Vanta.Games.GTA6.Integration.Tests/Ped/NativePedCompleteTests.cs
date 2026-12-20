@@ -182,8 +182,8 @@ public class NativePedCompleteTests
     static NativePedLoader Loader()
     {
         TestEnv.RequireGame();
-        var idx = Vanta.Games.GTA6.Integration.Toc.SixngIndexTree.FindIndexDir(TestEnv.DumpsDir);
-        Skip.If(idx == null, "SixNG index not found");
+        var idx = Vanta.Games.GTA6.Integration.Index.IndexStore.FindDir(TestEnv.DumpsDir, "packs.json");
+        Skip.If(idx == null, "archive index not built");
         var loader = NativePedLoader.TryCreate(TestEnv.GameDir, idx, TestEnv.OpenArchive("packs.rpf"), out var why);
         Skip.If(loader == null, why);
         return loader!;

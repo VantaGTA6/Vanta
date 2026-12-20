@@ -6,7 +6,7 @@ using System.Text;
 using Vanta.Core.Engine;
 using Vanta.Games.GTA6.Integration.Anim;
 using Vanta.Games.GTA6.Integration.Ped;
-using Vanta.Games.GTA6.Integration.Toc;
+using Vanta.Games.GTA6.Integration.Index;
 
 namespace Vanta.Games.GTA6.RPF9;
 
@@ -20,8 +20,6 @@ public partial class Rpf9FileManager : INativePedProvider
     {
         if (_pedLoader != null || _pedUnavailable != null) return _pedLoader;
         string index = PedIntegration.Instance?.IndexDir;
-        if (string.IsNullOrEmpty(index) || !Directory.Exists(index))
-            index = Environment.GetEnvironmentVariable("SIXNG_INDEX") is { Length: > 0 } e ? e : SixngIndexTree.FindIndexDir(GTA6Game.DumpsFolder);
         var packs = AllArchives.OfType<Rpf9File>().FirstOrDefault(a => string.Equals(Path.GetFileName(a.Path), "packs.rpf", StringComparison.OrdinalIgnoreCase));
         _pedLoader = NativePedLoader.TryCreate(Folder, index, packs, out var why,
             TexturesByHash.Count > 0 ? TryLoadTextureByHash : null, TexturesByHash.Count > 0 ? TryGetTexturePng : null, TexturesByHash);

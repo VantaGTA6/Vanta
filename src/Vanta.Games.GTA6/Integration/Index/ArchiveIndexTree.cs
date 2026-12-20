@@ -4,45 +4,36 @@ using System.IO;
 using System.Text.Json;
 using Vanta.Games.GTA6.RPF9;
 
-namespace Vanta.Games.GTA6.Integration.Toc;
+namespace Vanta.Games.GTA6.Integration.Index;
 
 /// <summary>
-/// Explorer tree from SixNG's carving index (`work\index\&lt;archive&gt;.json`, written by `sixng index`): every
-/// entry SixNG found, with the name it recovered, grouped in folders by resource type (dr, ft, dd, txd ...).
-/// Replaces the built-in zlib carving, which only scans the first 64 MB of an archive and stops at 256 entries.
-/// The entry offset is the resource offset SixNG uses (`packs.rpf@442c9010`), which is what
-/// <see cref="Rpf9File.LoadResourceSegments"/> takes, so models open and export as before.
-/// No index for an archive: falls back to <paramref name="fallback"/> (the TOC provider) and then to carving.
+/// Explorer tree from an archive index (<c>&lt;stem&gt;.json</c>, see <see cref="IndexStore"/>): every carved entry
+/// with the name recovered from it, grouped in folders by resource type (dr, ft, dd, txd ...). Replaces the quick
+/// built-in carving, which only scans the first 64 MB of an archive and stops at 256 entries. The entry offset is the
+/// resource offset that <see cref="Rpf9File.LoadResourceSegments"/> takes, so models open and export as before.
+/// Vanta's own index folder is searched first, then any imported index folder. No index for an archive: falls back to
+/// <paramref name="fallback"/> and then to the built-in carving.
 /// </summary>
-public sealed class SixngIndexTree : IRpf9TocProvider
+public sealed class ArchiveIndexTree : IRpf9TocProvider
 {
-    readonly string _indexDir;
+    readonly IReadOnlyList<string> _dirs;
     readonly IRpf9TocProvider _fallback;
 
-    public SixngIndexTree(string indexDir, IRpf9TocProvider fallback)
+    public ArchiveIndexTree(IReadOnlyList<string> indexDirs, IRpf9TocProvider fallback)
     {
-        _indexDir = indexDir;
+        _dirs = indexDirs ?? Array.Empty<string>();
         _fallback = fallback;
     }
 
-    /// <summary>
-    /// SixNG index folder: SIXNG_INDEX, else &lt;SixNG root&gt;\work\index next to SIXNG_EXE, else
-    /// &lt;dumps&gt;\..\..\tools\SixNG\work\index (the repository layout). Null when none exists.
-    /// </summary>
-    public static string FindIndexDir(string dumpsDir)
+    string FindFile(Rpf9File archive)
     {
-        if (Environment.GetEnvironmentVariable("SIXNG_INDEX") is { Length: > 0 } env && Directory.Exists(env))
-            return env;
-        if (Environment.GetEnvironmentVariable("SIXNG_EXE") is { Length: > 0 } exe && File.Exists(exe))
-            for (var d = new DirectoryInfo(Path.GetDirectoryName(exe)); d != null; d = d.Parent)
-            {
-                var p = Path.Combine(d.FullName, "work", "index");
-                if (Directory.Exists(p)) return p;
-            }
-        if (!string.IsNullOrEmpty(dumpsDir))
+        foreach (var dir in _dirs)
         {
-            var p = Path.GetFullPath(Path.Combine(dumpsDir, "..", "..", "tools", "SixNG", "work", "index"));
-            if (Directory.Exists(p)) return p;
+            foreach (var stem in new[] { IndexStore.Stem(archive.Path ?? archive.Name), Path.GetFileNameWithoutExtension(archive.Name) })
+            {
+                var p = Path.Combine(dir, stem + ".json");
+                if (File.Exists(p)) return p;
+            }
         }
         return null;
     }
@@ -76,14 +67,14 @@ public sealed class SixngIndexTree : IRpf9TocProvider
 
     public bool TryReadToc(Rpf9File archive, BinaryReader br, Rpf9DirectoryEntry root)
     {
-        string path = Path.Combine(_indexDir ?? "", Path.GetFileNameWithoutExtension(archive.Name) + ".json");
-        if (_indexDir == null || !File.Exists(path))
+        string path = FindFile(archive);
+        if (path == null)
             return _fallback?.TryReadToc(archive, br, root) ?? false;
 
         List<(long Off, long CSize, long USize, string Kind, string Ext, string Name, string RType)> entries;
         try
         {
-            entries = Read(path, archive.Name);
+            entries = Read(path, archive);
         }
         catch
         {
@@ -123,10 +114,17 @@ public sealed class SixngIndexTree : IRpf9TocProvider
         return true;
     }
 
-    /// <summary>Streams the "entries" array (levels.json is ~100 MB).</summary>
-    static List<(long, long, long, string, string, string, string)> Read(string path, string archiveName)
+    static bool SameArchive(string id, Rpf9File archive)
     {
-        var bytes = JsonTocProvider.ReadUtf8(path);
+        string a = id.Replace('\\', '/');
+        return string.Equals(a, archive.Name, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(a, (archive.Path ?? "").Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Streams the "entries" array (levels.json is ~100 MB).</summary>
+    static List<(long, long, long, string, string, string, string)> Read(string path, Rpf9File archive)
+    {
+        var bytes = Toc.JsonTocProvider.ReadUtf8(path);
         var reader = new Utf8JsonReader(bytes);
         var list = new List<(long, long, long, string, string, string, string)>();
         while (reader.Read())
@@ -134,7 +132,7 @@ public sealed class SixngIndexTree : IRpf9TocProvider
             if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 && reader.ValueTextEquals("archive"))
             {
                 reader.Read();
-                if (reader.TokenType == JsonTokenType.String && !string.Equals(reader.GetString(), archiveName, StringComparison.OrdinalIgnoreCase))
+                if (reader.TokenType == JsonTokenType.String && !SameArchive(reader.GetString(), archive))
                     return list; // index of another archive with the same stem
                 continue;
             }

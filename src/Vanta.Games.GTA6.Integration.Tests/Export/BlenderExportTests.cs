@@ -343,8 +343,8 @@ public class BlenderExportTests
     public void Lucia_PedExportRunsInProcess()
     {
         TestEnv.RequireGame();
-        string idx = Vanta.Games.GTA6.Integration.Toc.SixngIndexTree.FindIndexDir(TestEnv.DumpsDir);
-        Xunit.Skip.If(idx == null, "índice do SixNG não encontrado (SIXNG_INDEX)");
+        string idx = Vanta.Games.GTA6.Integration.Index.IndexStore.FindDir(TestEnv.DumpsDir, "packs.json");
+        Xunit.Skip.If(idx == null, "archive index not built (Build index or SIXNG_INDEX)");
         var loader = NativePedLoader.TryCreate(TestEnv.GameDir, idx, TestEnv.OpenArchive("packs.rpf"), out var why);
         Xunit.Skip.If(loader == null, why);
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -361,18 +361,18 @@ public class BlenderExportTests
 
     /// <summary>Árvore do Explorer pelo índice do SixNG: a porta aparece pelo nome e exporta pela entrada.</summary>
     [SkippableFact]
-    public void SixngIndexTree_NamesEntriesAndExports()
+    public void ArchiveIndexTree_NamesEntriesAndExports()
     {
         TestEnv.RequireGame();
-        string idx = Vanta.Games.GTA6.Integration.Toc.SixngIndexTree.FindIndexDir(TestEnv.DumpsDir);
-        Xunit.Skip.If(idx == null, "índice do SixNG não encontrado (SIXNG_INDEX)");
+        string idx = Vanta.Games.GTA6.Integration.Index.IndexStore.FindDir(TestEnv.DumpsDir, "packs.json");
+        Xunit.Skip.If(idx == null, "archive index not built (Build index or SIXNG_INDEX)");
         var full = Path.Combine(TestEnv.GameDir, "levels.rpf");
         var arc = new Rpf9File(full, "levels.rpf") { IsConsoleTiled = true };
         var prev = Rpf9File.TocProvider;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            Rpf9File.TocProvider = new Vanta.Games.GTA6.Integration.Toc.SixngIndexTree(idx, null);
+            Rpf9File.TocProvider = new Vanta.Games.GTA6.Integration.Index.ArchiveIndexTree(new[] { idx }, null);
             arc.ReadStructure();
         }
         finally { Rpf9File.TocProvider = prev; }

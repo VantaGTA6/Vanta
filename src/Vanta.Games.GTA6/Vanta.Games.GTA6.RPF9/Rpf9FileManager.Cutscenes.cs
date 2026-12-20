@@ -6,7 +6,7 @@ using System.Text;
 using Vanta.Core.Engine;
 using Vanta.Games.GTA6.Integration;
 using Vanta.Games.GTA6.Integration.Anim;
-using Vanta.Games.GTA6.Integration.Toc;
+using Vanta.Games.GTA6.Integration.Index;
 
 namespace Vanta.Games.GTA6.RPF9;
 
@@ -51,7 +51,7 @@ public partial class Rpf9FileManager : ICutsceneProvider
             {
                 cutsceneCatalogSearched = true;
                 string dumps = Integrations.DumpsDir;
-                cutsceneCatalogPath = Cutscenes.FindCatalogFile(SixngIndexTree.FindIndexDir(dumps), dumps);
+                cutsceneCatalogPath = Cutscenes.FindCatalogFile(IndexStore.SearchDirs(dumps).Append(dumps).ToArray());
             }
             if (string.IsNullOrEmpty(cutsceneCatalogPath) || !File.Exists(cutsceneCatalogPath))
             {

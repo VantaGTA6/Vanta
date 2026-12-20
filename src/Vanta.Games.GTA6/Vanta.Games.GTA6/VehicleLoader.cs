@@ -33,7 +33,7 @@ public sealed class VehicleLoader
         Archive = archive; Index = index;
     }
 
-    /// <summary>The loader, or null with the reason (no game folder, no SixNG index).</summary>
+    /// <summary>The loader, or null with the reason (no game folder, no archive index).</summary>
     public static VehicleLoader? TryCreate(string? gameDir, string? indexDir, Rpf9File? levels, out string reason,
         Func<ulong, Texture>? textures = null, Func<ulong, byte[]>? png = null, IReadOnlyDictionary<ulong, Rpf9FileEntry>? byHash = null)
     {
@@ -46,7 +46,7 @@ public sealed class VehicleLoader
         string json = string.IsNullOrEmpty(indexDir) ? "" : Path.Combine(indexDir, "levels.json");
         if (!File.Exists(json))
         {
-            reason = "The SixNG index (work\\index\\levels.json) was not found. Set SIXNG_INDEX, or GTA6.SixngDumps next to tools\\SixNG.";
+            reason = "The levels.rpf index is not built yet. Open the setup (start Vanta with --setup) and click Build index.";
             return null;
         }
         levels ??= new Rpf9File(Path.Combine(gameDir, "levels.rpf"), "levels.rpf") { IsConsoleTiled = true };
