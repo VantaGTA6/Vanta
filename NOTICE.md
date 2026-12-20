@@ -15,6 +15,7 @@ with the per-file detail.
 | 03 Materials | `Integration/Materials` | `drawable.rs::shaders_at`, `shaderfx.rs` | reads `shader_effects.json`; the `shaders.rpf` reader is not ported |
 | 04 Ped | `Integration/Ped` | `hairgen.rs`, `groom.rs`, `headdelta.rs`, `resource.rs`, `meta7a.rs`, `pso.rs`, `texusers.rs`, `wardrobe.rs`, `pedtint.rs`, `gfx10.rs`, `pedlook.rs`, `outfit.rs`, `matlib.rs`, `names.rs`; native ped assembly (commit `cee1b17a`): `export.rs` (`ped_skin`), `drawable.rs` (`scan_skeletons`), `pedskel.rs`, `hairlink.rs`, `gltf.rs` (`strands_glb`) | full table in `Integration/Ped/NOTICE.md` |
 | 05 Animation | `Integration/Anim` | `anim.rs`, `resource.rs` | `anim.rs` contains MIT code from rage9-re (below). `ClipPlayer.cs` is new Vanta code |
+| 05 Cutscenes | `Integration/Anim/Cutscenes.cs` | `cutscene.rs` (catalog format, `parse_dict_name`, section ids), `anim.rs` (`join`, camera track kinds) | reads the catalog SixNG writes; the archive scan is not ported |
 | 06 Map | `Integration/Map` | formats of `export.rs`, `batches.rs`, `lodlinks.rs`, `interiorents.rs`, `sectorgrid.rs` | reads dumps only; `MapStreamer.cs` is new Vanta code |
 | 06 Map lights | `Integration/Map/MapLights.cs` | format of `sixng lights` (`sixng-cli/src/main.rs` `Cmd::Lights`, fields from `lights.rs`) | reads `lights/<archive>/world.jsonl` only; provisional (intensity and cone units unverified) |
 | 08 Physics | `Integration/Physics` | `fragphys.rs`, `cloth.rs`, `texture::f16` | fragment and cloth readers. Detail in `Integration/Physics/NOTICE.md` |
@@ -24,6 +25,12 @@ with the per-file detail.
 | Vehicles | `Integration/Vehicles` | `bounds.rs` (`wheel_discs`), `vehexport.rs` (wheel fitting, part bones) (commit `cee1b17a`) | wheel collision discs, rim/tyre fitting on the discs; the configuration tables (`vehicles.rs`) are not ported |
 
 `tools/vanta_gta6_blender` adapts the hair-curve builder of SixNG `scripts/blender_hair_curves.py`.
+
+## OpenSix
+
+Ideas and small pieces adapted from **OpenSix** (https://github.com/mybugga/OpenSix): the model bone mask of a drawable
+(`grmModel` +0x14 bone count, +0x28 bit mask when the count equals the skeleton's; `Gta6DrawableDecoder.ReadModelBoneMask`)
+and the cutscene actor kinds read from animation names (`Gta6Cutscene.Actor`; `Integration/Anim/Cutscenes.cs`).
 
 ## VIctory (GPL-3.0-or-later)
 

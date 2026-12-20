@@ -1,0 +1,40 @@
+using System.Collections.Generic;
+
+namespace Vanta.Core.Engine;
+
+/// <summary>A cutscene of the story pack, as listed by <see cref="ICutsceneProvider"/>.</summary>
+public sealed record CutsceneSummary(string Name, int Clips, int Sections);
+
+/// <summary>One clip of a cutscene: who it animates (camera, man, woman, creature, vehicle, prop) and how much of it decodes.</summary>
+/// <param name="Index">Clip index in the scene (the id passed back to the provider).</param>
+/// <param name="Model">Model named by the clip (props: the prop model; people: the cast handle, such as lucia).</param>
+public sealed record CutsceneActorSummary(int Index, string Clip, string Kind, string Model, bool Face, float Duration, int Bones, bool Complete);
+
+/// <summary>A loaded cutscene (base dictionary with its sections joined).</summary>
+public sealed record CutsceneDetails(string Name, string Source, IReadOnlyList<CutsceneActorSummary> Actors, string Note);
+
+/// <summary>Game plugin support for story cutscenes: list, load, play an actor's clip on an explicit target, export.</summary>
+public interface ICutsceneProvider
+{
+	/// <summary>Where the cutscene list comes from, or why there is none.</summary>
+	string CutsceneCatalogStatus { get; }
+
+	/// <summary>The catalog file in use; set it to read another one (a SixNG <c>*.cutscenes.json</c>).</summary>
+	string CutsceneCatalogPath { get; set; }
+
+	IReadOnlyList<CutsceneSummary> ListCutscenes();
+
+	CutsceneDetails ReadCutscene(string name);
+
+	/// <summary>Plays one actor clip of the scene on <paramref name="target"/> (as <see cref="INativeClipProvider.CreateNativePreview"/>).</summary>
+	NativeClipPreview CreateCutscenePreview(string scene, int actor, PiecePack targetPack, Piece target);
+
+	/// <summary>Target model with the actor clip as an animated GLB; returns a short report.</summary>
+	string ExportCutsceneGlb(string scene, int actor, PiecePack targetPack, Piece target, string folder);
+
+	/// <summary>A camera clip as an animated glTF camera; returns the file path and a short report.</summary>
+	string ExportCutsceneCamera(string scene, int actor, string folder);
+
+	/// <summary>Archive entry of a model by name (to open a cutscene prop), or null.</summary>
+	GameArchiveFileInfo FindModelEntry(string modelName);
+}

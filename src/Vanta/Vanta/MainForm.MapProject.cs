@@ -54,6 +54,8 @@ public partial class MainForm
 		AddMapCommand("Remover prévias de terreno", RemoveAuthoredTerrainAsync);
 		mapPhysicsPreview = AddMapCommand("Simular física da seleção", ToggleMapPhysicsPreviewAsync);
 		mapPhysicsPreview.Visible = false;
+		AddMapCommand("Tocar/pausar animação do objeto", ToggleMapPropAnimationAsync);
+		AddMapCommand("Parar animações de objetos", StopMapPropAnimationsAsync);
 		mapProjectButton.DropDownItems.Add(new ToolStripSeparator());
 		AddMapCommand("Adicionar objeto…", AddMapObjectAsync);
 		mapCopy = AddMapCommand("Copiar seleção", state => EditMapObjectsAsync(state,
@@ -312,6 +314,20 @@ public partial class MainForm
 			return true;
 		});
 		UpdateStatus(started ? "Prévia de física em execução." : "Prévia de física encerrada.");
+	}
+
+	private async Task ToggleMapPropAnimationAsync(MapEditorState state)
+	{
+		string status = await UseMapSessionAsync(state, (session, editor) =>
+			session is IMapPropAnimationSession props ? props.TogglePropAnimation(editor)
+				: throw new InvalidOperationException("Este mapa não tem animações de objetos."));
+		UpdateStatus(status);
+	}
+
+	private async Task StopMapPropAnimationsAsync(MapEditorState state)
+	{
+		await UseMapSessionAsync(state, (session, _) => { (session as IMapPropAnimationSession)?.StopPropAnimations(); return true; });
+		UpdateStatus("Animações de objetos encerradas.");
 	}
 
 	private async Task EditMapObjectsAsync(MapEditorState state, Func<IMapEditSession, EditorScene, bool> action,

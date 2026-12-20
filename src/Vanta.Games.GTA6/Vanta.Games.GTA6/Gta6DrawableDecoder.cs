@@ -35,10 +35,18 @@ public sealed class Gta6DecodedGeometry
     public ushort[] Indices { get; init; } = Array.Empty<ushort>();
     public bool HasSkinning { get; init; }
     public uint[] BonePalette { get; set; }
-    public ushort[] Joints0 { get; init; }   // 4 per vertex
-    public byte[] Weights0 { get; init; }    // 4 per vertex
+    public ushort[] Joints0 { get; set; }   // 4 per vertex
+    public byte[] Weights0 { get; set; }    // 4 per vertex
     public ushort[] Joints1 { get; init; }   // influences 5-8, 4 per vertex (peds)
     public byte[] Weights1 { get; init; }
+    /// <summary>
+    /// Bones the geometry's model record uses, as a bit mask over the drawable's own skeleton (bit i = bone i), or null.
+    /// Read only when the model's bone count (+0x14) equals the skeleton's: then +0x28 is this mask and blend indices
+    /// are skeleton bone indices (props, vehicles); otherwise +0x28 is a bone-id palette (OpenSix Gta6Drawable.ReadModel).
+    /// </summary>
+    public uint[] ModelBoneMask { get; set; }
+    /// <summary>The bone a joint-less geometry was bound to from its model's one-bone mask (-1 = not bound that way).</summary>
+    public int RigidMaskBone { get; set; } = -1;
     internal Integration.Physics.CurtainBinding[] CurtainBindings { get; init; }
 }
 
@@ -819,6 +827,30 @@ public static class Gta6DrawableDecoder
         return ReadAscendingPalette(d1, m0, 0x14, 0x28) ?? ReadAscendingPalette(d1, m0, 0x0C, 0x20);
     }
 
+    /// <summary>
+    /// Bone mask of a model record whose bone count (+0x14 u16) is the drawable skeleton's: ceil(n / 32) u32 words at the
+    /// +0x28 pointer, bit i = skeleton bone i (OpenSix Gta6Drawable.ReadModel). Null otherwise or when a bit lies past
+    /// the skeleton.
+    /// </summary>
+    internal static uint[] ReadModelBoneMask(ReadOnlySpan<byte> d1, int m0, int skeletonBones)
+    {
+        if (skeletonBones <= 0 || m0 < 0 || m0 + 0x30 > d1.Length)
+            return null;
+        if (BinaryPrimitives.ReadUInt16LittleEndian(d1.Slice(m0 + 0x14, 2)) != skeletonBones)
+            return null;
+        int p = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(m0 + 0x28, 8)));
+        int words = (skeletonBones + 31) / 32;
+        if (p < 0 || p + words * 4 > d1.Length)
+            return null;
+        var mask = new uint[words];
+        for (int i = 0; i < words; i++)
+            mask[i] = BinaryPrimitives.ReadUInt32LittleEndian(d1.Slice(p + i * 4, 4));
+        int tail = skeletonBones % 32;
+        if (tail != 0 && (mask[^1] >> tail) != 0)
+            return null;
+        return mask;
+    }
+
     private static uint[] ReadAscendingPalette(ReadOnlySpan<byte> d1, int m0, int cntOff, int ptrOff)
     {
         if (m0 < 0 || m0 + ptrOff + 8 > d1.Length)
@@ -966,6 +998,7 @@ public static class Gta6DrawableDecoder
                 int gCnt = BinaryPrimitives.ReadUInt16LittleEndian(d1.Slice(mp + 16, 2));
                 int shMapOff = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(mp + 0x20, 8)));
                 if (ga < 0 || gCnt <= 0 || gCnt > 256) continue;
+                uint[] boneMask = ReadModelBoneMask(d1, mp, skeleton?.Bones.Count ?? 0);
                 uint[] pal = ExtractBonePalette(d1, mp);
 
                 for (int gi = 0; gi < gCnt && ga + (gi + 1) * 8 <= d1.Length; gi++)
@@ -992,6 +1025,8 @@ public static class Gta6DrawableDecoder
                         g.NativeModelGeometryCount = gCnt;
                         g.NativeModelMask = mp + 0x35 <= d1.Length ? d1[mp + 0x34] : null;
                         g.BonePalette = pal;
+                        g.ModelBoneMask = boneMask;
+                        BindRigidToMaskBone(g);
                         result.Geometries.Add(g);
                     }
                 }
@@ -999,6 +1034,40 @@ public static class Gta6DrawableDecoder
         }
 
         return result.Geometries.Count > 0 ? result : null;
+    }
+
+    /// <summary>The single bone a model's bone mask names, or -1 (none, several, or no mask).</summary>
+    public static int SingleMaskBone(uint[] mask)
+    {
+        if (mask == null) return -1;
+        int bone = -1;
+        for (int w = 0; w < mask.Length; w++)
+        {
+            uint m = mask[w];
+            if (m == 0) continue;
+            if (bone >= 0 || (m & (m - 1)) != 0) return -1;
+            bone = w * 32 + System.Numerics.BitOperations.TrailingZeroCount(m);
+        }
+        return bone;
+    }
+
+    /// <summary>
+    /// Drawable -> bone link of a geometry without blend indices: when its model's bone mask names exactly one bone, every
+    /// vertex is bound to that bone with full weight (a rigid part), so players and the GLB writer move it with the bone.
+    /// <see cref="Gta6DecodedGeometry.HasSkinning"/> stays as decoded (material choices do not change).
+    /// </summary>
+    internal static void BindRigidToMaskBone(Gta6DecodedGeometry g)
+    {
+        if (g.Joints0 != null || g.ModelBoneMask == null) return;
+        int bone = SingleMaskBone(g.ModelBoneMask);
+        int vc = g.Positions.Length;
+        if (bone < 0 || bone > ushort.MaxValue || vc == 0) return;
+        var j = new ushort[vc * 4];
+        var w = new byte[vc * 4];
+        for (int v = 0; v < vc; v++) { j[v * 4] = (ushort)bone; w[v * 4] = 255; }
+        g.Joints0 = j;
+        g.Weights0 = w;
+        g.RigidMaskBone = bone;
     }
 
     /// <summary>

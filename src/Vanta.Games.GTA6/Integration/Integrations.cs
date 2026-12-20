@@ -23,9 +23,15 @@ public static class Integrations
 {
     public static JsonTocProvider Toc { get; private set; }
 
+    /// <summary>Dumps and game folders of the last registration (null when not set).</summary>
+    public static string DumpsDir { get; private set; }
+    public static string GameDir { get; private set; }
+
     public static void RegisterAll(Rpf9FileManager manager, string dumpsDir, string gameDir, bool populateTree = false)
     {
         if (string.IsNullOrEmpty(dumpsDir) || !Directory.Exists(dumpsDir)) dumpsDir = null;
+        DumpsDir = dumpsDir;
+        GameDir = gameDir;
         new NamesIntegration { DumpsDir = dumpsDir }.Register(manager);
         // PopulateTree=false: o carving atual continua montando a arvore (nada muda); true troca por entradas do TOC.
         Toc = dumpsDir == null ? null : new JsonTocProvider(dumpsDir) { PopulateTree = populateTree };
