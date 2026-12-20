@@ -18,6 +18,6 @@ public class MainMenuAboutPanel : MainMenuPanel
 		uITextScrollbox.TextColour = new ColourF(1f, 0.35f, 0.85f, 1f);
 		uITextScrollbox.AddText("Vanta - Modding Toolkit for GTA VI\r\nby zking0d");
 		uITextScrollbox.TextColour = Colour.White;
-		uITextScrollbox.AddText("Vanta is a modding toolkit for GTA VI, released under the GPL-3.0 licence.\r\nGTA VI formats come from SixNG by holdmysocks (GPL-3.0) and the VIctory project (GPL-3.0).");
+		uITextScrollbox.AddText("Vanta is a modding toolkit for GTA VI, released under the GPL-3.0 licence.\r\nVanta reads your own copy of the game; it ships no game files.");
 	}
 }

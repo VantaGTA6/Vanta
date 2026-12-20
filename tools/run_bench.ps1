@@ -58,8 +58,6 @@ $psi = New-Object System.Diagnostics.ProcessStartInfo (Join-Path $bin "Vanta.exe
 $psi.WorkingDirectory = $bin
 $psi.UseShellExecute = $false
 $psi.Arguments = ($argv -join " ")
-$dumps = Join-Path $repo "export\sixng_dumps"
-if (-not $env:SIXNG_DUMPS -and (Test-Path -LiteralPath $dumps)) { $psi.EnvironmentVariables["SIXNG_DUMPS"] = $dumps }
 
 Write-Host "Vanta.exe $($psi.Arguments)"
 $p = [System.Diagnostics.Process]::Start($psi)

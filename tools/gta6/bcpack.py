@@ -1,6 +1,5 @@
 """Xbox Series DirectStorage BCPack software decompressor (BC1, BC3, BC4, BC5, BC6H, BC7).
 
-Ported from Marvisak/VIctory `crates/victory-formats/src/bcpack.rs` (GPL-3.0-or-later).
 Uses the constant rANS model, rank, BC7 control, and dictionary tables in `data/bcpack-tables.bin`.
 """
 

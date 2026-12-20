@@ -4,7 +4,7 @@
   an executable, a machine-specific path or a secret.
 
 .DESCRIPTION
-  Vanta must never distribute game files or data generated from them (see NOTICE.md), nor local paths,
+  Vanta must never distribute game files or data generated from them (see README.md), nor local paths,
   keys or tokens. This script checks every file tracked by git (or only the files changed against -Base)
   and exits 1 with one line per finding.
 
@@ -60,9 +60,9 @@ $notGameExt = '^\.(yml|yaml)$'
 $artefactExt = '^\.(pdb|dmp|mdmp|trx|log|ini|glb|gltf|blend\d?|fbx|zip|7z|rar|cab|msi|nupkg|exe|dll|sys|scr|so|dylib|cxf)$'
 $pathRules = @(
     @{ Rule = "game-data";  Rx = '^export/' ;                              Why = "export/ holds dumps and exports (git-ignored)" },
-    @{ Rule = "game-data";  Rx = '(^|/)tools/SixNG/' ;                    Why = "local SixNG checkout" },
-    @{ Rule = "game-data";  Rx = 'sixng_dumps' ;                          Why = "SixNG dumps" },
-    @{ Rule = "game-data";  Rx = '(^|/)(names|toc_[a-z0-9_]+|shader_effects[a-z_]*|shader_bindings)\.json$'; Why = "SixNG dump file" },
+    @{ Rule = "game-data";  Rx = '(^|/)tools/SixNG/' ;                    Why = "local third-party tool checkout" },
+    @{ Rule = "game-data";  Rx = 'sixng_dumps' ;                          Why = "imported dumps" },
+    @{ Rule = "game-data";  Rx = '(^|/)(names|toc_[a-z0-9_]+|shader_effects[a-z_]*|shader_bindings)\.json$'; Why = "game-derived dump file" },
     @{ Rule = "game-data";  Rx = '\.strings\.txt$' ;                      Why = "hash-name strings generated from the game" },
     @{ Rule = "game-data";  Rx = 'Integration\.Tests/.+/Data/' ;          Why = "test reference fixtures are generated from game files" },
     @{ Rule = "local-file"; Rx = 'TestEnv\.local\.json$' ;                Why = "local test settings" },

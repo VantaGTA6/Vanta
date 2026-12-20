@@ -59,7 +59,6 @@ if($Profile -eq 'Preview'){
     if($StandardPrimaryPbr){$flags+=@('VANTA_PREVIEW_STANDARD_PRIMARY_PBR')}
     foreach($flag in $flags){$psi.Environment[$flag]='1'}
 }
-$psi.Environment['SIXNG_DUMPS']=Join-Path $repo 'export\sixng_dumps'
 $null=$psi.Environment.Remove('VANTA_MATERIAL_RC_TRACE')
 if($Trace -or $Benchmark){
     $psi.Environment['VANTA_MATERIAL_RC_TRACE']=Join-Path $dst 'material-trace.log'
