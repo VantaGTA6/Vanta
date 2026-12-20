@@ -15,9 +15,7 @@ public class VerifiedPropTintTests
     public void EcolaBottlePreservesMaterialAlbedosAndAuthoredPaletteIndices()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        Skip.IfNot(File.Exists(Path.Combine(TestEnv.DumpsDir, "shader_effects.json")), "Bindings missing.");
-        new MaterialsIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var (system, graphics) = TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(0xfe26e2010L);
         var drawable = Gta6DrawableDecoder.DecodeDrawable(system, graphics, "prop_am_soda_ecola_bottle_01c");
         var albedos = new Dictionary<ulong, Texture>
@@ -59,9 +57,7 @@ public class VerifiedPropTintTests
     public void EcolaBottle_BindsDeclaredLinearBc7BumpOnTheBody()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        Skip.IfNot(File.Exists(Path.Combine(TestEnv.DumpsDir, "shader_effects.json")), "Bindings missing.");
-        new MaterialsIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var (system, graphics) = TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(0xfe26e2010L);
         const ulong normalHash = 0x20EAC7121280F80CUL;
         const ulong albedoHash = 0x7A77BFFFD57301D8UL;
@@ -107,9 +103,7 @@ public class VerifiedPropTintTests
         ulong paletteHash, bool verifiedDefault)
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        Skip.IfNot(File.Exists(Path.Combine(TestEnv.DumpsDir, "shader_effects.json")), "Bindings missing.");
-        new MaterialsIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var arc = TestEnv.OpenArchive("levels.rpf");
         var (v, p) = arc.LoadResourceSegments(offset);
         var drawable = Gta6DrawableDecoder.DecodeDrawable(v, p, name);
@@ -150,8 +144,7 @@ public class VerifiedPropTintTests
     [InlineData("prop_am_punching_bag_yardsale_01a",0x10486dc010L,0,0xA10CFF910231B7F1UL,0xFF373737u)]
     public void OriginalPalette_ReachesShaderWithVertexIndex(string name,long offset,int index,ulong paletteHash,uint expectedRgba)
     {
-        Skip.IfNot(File.Exists(Path.Combine(TestEnv.DumpsDir,"shader_effects.json")), "Bindings missing.");
-        new MaterialsIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var arc=TestEnv.OpenArchive("levels.rpf");
         var (v,p)=arc.LoadResourceSegments(offset);
         var d=Gta6DrawableDecoder.DecodeDrawable(v,p,name);

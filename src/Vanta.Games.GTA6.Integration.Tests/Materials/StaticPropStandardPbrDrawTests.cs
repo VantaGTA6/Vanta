@@ -28,8 +28,7 @@ public class StaticPropStandardPbrDrawTests
     [InlineData("prop_am_shelf_plastic_02b",0x107b105010L,"ttdb_props_3_3",0xC3CFF4B42708454BUL,"ttdb_props_1_3",0xC5C2D5DC8C5CF81DUL,"ttdb_props_1_3",0x85545ECF10B028B5UL)]
     public void RealStandard_ComparePropertyOrders(string name,long offset,string albedoStore,ulong albedoHash,string normalStore,ulong normalHash,string propsStore,ulong propsHash)
     {
-        TestEnv.RequireGame();TestEnv.RequireDumps();
-        new MaterialsIntegration { DumpsDir=TestEnv.DumpsDir }.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         var (s,g)=TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(offset);
         var d=Gta6DrawableDecoder.DecodeDrawable(s,g,name);
         var index=new Dictionary<ulong,Rpf9FileEntry>();
@@ -56,8 +55,7 @@ public class StaticPropStandardPbrDrawTests
     [InlineData(true)]
     public void RealDirt_ComparePrimaryMapWithoutPromotingBatch(bool batch)
     {
-        TestEnv.RequireGame();TestEnv.RequireDumps();
-        new MaterialsIntegration { DumpsDir=TestEnv.DumpsDir }.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         string name=batch?"prop_am_gate_res_02a_frame":"prop_am_electricbox_18a";
         long offset=batch?0x1061a69010L:0x105acc2010L;
         var resources=batch?new[]{

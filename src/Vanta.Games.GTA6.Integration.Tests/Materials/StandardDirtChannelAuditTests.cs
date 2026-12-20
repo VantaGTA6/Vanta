@@ -28,8 +28,7 @@ public class StandardDirtChannelAuditTests
     public void RealBc7Normals_AreRecoveredOnlyInOptInDirtTechnique()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        new MaterialsIntegration { DumpsDir=TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var (s,g)=TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(0xfc2c0e010L);
         var d=Gta6DrawableDecoder.DecodeDrawable(s,g,"prop_am_roof_vent_15a");
         var index=new Dictionary<ulong,Rpf9FileEntry>();

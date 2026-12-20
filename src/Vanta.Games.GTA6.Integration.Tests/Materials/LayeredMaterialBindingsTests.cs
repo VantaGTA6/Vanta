@@ -34,8 +34,7 @@ public class LayeredMaterialBindingsTests
     [SkippableFact]
     public void Pegassi_ResolvesFourLayersAndAuxiliaryTextures()
     {
-        var path = Path.Combine(TestEnv.DumpsDir, "shader_effects.json");
-        Skip.IfNot(File.Exists(path), "Shader bindings absent.");
+        var path = ShaderEffectsFile.Find();
         var archive = TestEnv.OpenArchive("levels.rpf");
         var (v, p) = archive.LoadResourceSegments(0xd37492010L);
         var drawable = Gta6DrawableDecoder.DecodeDrawable(v, p, "s02_w01_016_hd");
@@ -55,8 +54,7 @@ public class LayeredMaterialBindingsTests
     [SkippableFact]
     public void JasonHouse_HasTwoLayerInputsAndVertexChannels()
     {
-        var path = Path.Combine(TestEnv.DumpsDir, "shader_effects.json");
-        Skip.IfNot(File.Exists(path), "Shader bindings absent.");
+        var path = ShaderEffectsFile.Find();
         var archive = TestEnv.OpenArchive("levels.rpf");
         var (v, p) = archive.LoadResourceSegments(0x70015f010L);
         var drawable = Gta6DrawableDecoder.DecodeDrawable(v, p, "ky_35_playerhousec_01_a");

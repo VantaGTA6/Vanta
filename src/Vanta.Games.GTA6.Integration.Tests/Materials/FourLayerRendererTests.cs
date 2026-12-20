@@ -25,9 +25,7 @@ public class FourLayerRendererTests
     public void Tile_PreservesRawStreamsAndBindsAllLayers_OrFallsBack(string name,long offset)
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        Skip.IfNot(File.Exists(Path.Combine(TestEnv.DumpsDir,"shader_effects.json")), "Bindings missing.");
-        new MaterialsIntegration { DumpsDir=TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var arc=TestEnv.OpenArchive("levels.rpf");
         var (v,p)=arc.LoadResourceSegments(offset);
         var d=Gta6DrawableDecoder.DecodeDrawable(v,p,name);

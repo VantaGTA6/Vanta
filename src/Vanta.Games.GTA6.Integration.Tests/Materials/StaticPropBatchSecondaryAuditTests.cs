@@ -14,8 +14,7 @@ public class StaticPropBatchSecondaryAuditTests
     [SkippableFact]
     public void NonflatSecondary_ResolveAcrossAllTextureStoresAndEmbedded()
     {
-        TestEnv.RequireGame();TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         var samples=new[]{
             ("prop_am_fence_chainlink_01c_nc",70271361040L,0x98413178265AACF1UL),
             ("prop_am_fence_wire_01a",70290669584L,0x98413178265AACF1UL),

@@ -63,7 +63,7 @@ public class DecalPunchThroughTests
                 "textures":[{"slot":0,"param":"12345678","var":"12345678","paramName":"diffusetex","array":false,"dim":1}, {"slot":1,"param":"87654321","var":"87654321","paramName":"bumptex","array":false,"dim":1}],
                 "programs":{},"samplers":1,"constantBuffers":0,"constantMembers":0}]}
                 """);
-            new MaterialsIntegration { DumpsDir = tmp.FullName }.Register(null);
+            new MaterialsIntegration { FilePath = json }.Register(null);
             uint effect = NameHash.Joaat("fixture_terrain_decal");
             var d = new Gta6DecodedDrawable { Name = "authored-paper-mark" };
             d.Geometries.Add(new Gta6DecodedGeometry

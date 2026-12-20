@@ -32,8 +32,7 @@ public class TextureInspectionValidationTests
     public void Bowling_RealTextureReferencesValidate()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        new MaterialsIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var (s,g) = TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(0x104a6d6010L);
         var drawable = Gta6DrawableDecoder.DecodeDrawable(s,g,"prop_am_bowling_ball_01a");
         var wanted = drawable.ShaderSamplers[0].Values.ToHashSet();

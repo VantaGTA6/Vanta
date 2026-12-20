@@ -51,8 +51,7 @@ public class StandardDirtParameterTests
     [SkippableFact]
     public void SecondaryUv_InspectNonIdentityCandidates()
     {
-        TestEnv.RequireGame();TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         foreach(var (name,offset) in new[]{
             ("prop_am_bowling_ball_01a",0x104a6d6010L),
             ("prop_am_container_flatrack_lowered",0x1077708010L),
@@ -74,8 +73,7 @@ public class StandardDirtParameterTests
     [SkippableFact]
     public void SecondaryUv_RealFamiliesAndLodsPreserveOtherStreams()
     {
-        TestEnv.RequireGame();TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         foreach(var (name,offset,primaryStore,primary,secondaryStore,secondary,batch) in new[]{
             ("prop_am_electricbox_18a",0x105acc2010L,"ttdb_maps_1_7",0xC33F5CA647462889UL,"ttdb_maps_7_7",0xDB2635325AEB9947UL,false),
             ("prop_am_gate_res_02a_frame",0x1061a69010L,"ttdb_props_0_3",0xBF4399816A1FAF88UL,"ttdb_maps_3_7",0x528C40CA9226D2BBUL,true),
@@ -142,8 +140,7 @@ public class StandardDirtParameterTests
     public void RealMaterials_AuthoredScalarsAndControlledNormalBinding()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        new MaterialsIntegration { DumpsDir=TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var samples=new (string Name,long Offset,string PrimaryStore,ulong Primary,string SecondaryStore,ulong Secondary)[]
         {
             ("prop_am_bowling_ball_01a",0x104a6d6010L,null,0xB9F80AF0614A9AC6UL,"ttdb_props_1_3",0x5A9724764444D0D1UL),

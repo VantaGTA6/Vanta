@@ -61,8 +61,7 @@ public class AlphaCutoutPreviewTests
     [SkippableFact]
     public void RealCutout_RecoversAuthoredMaskOnEveryLod()
     {
-        TestEnv.RequireGame();TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         var manager=new Rpf9FileManager(new GTA6Game());
         foreach(var file in System.IO.Directory.EnumerateFiles(TestEnv.GameDir,"*.ttpf",System.IO.SearchOption.AllDirectories))
             manager.AllArchives.Add(TestEnv.OpenArchive(System.IO.Path.GetRelativePath(TestEnv.GameDir,file)));

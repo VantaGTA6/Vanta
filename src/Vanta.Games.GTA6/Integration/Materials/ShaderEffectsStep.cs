@@ -1,8 +1,6 @@
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using Vanta.Games.GTA6.Integration.Index;
@@ -15,9 +13,9 @@ namespace Vanta.Games.GTA6.Integration.Materials;
 /// databases in shaders.rpf: per effect its material textures by slot with parameter and variable hashes, and the
 /// counts of samplers, material constant buffers and their members and programs per stage.
 /// <para>
-/// Parameter and variable names are resolved against the NUL-delimited identifiers of shaders.rpf itself
-/// (technique, sampler, texture and variable names); a hash with no such name keeps a null name, which
-/// <see cref="EffectBindingsDb.Load"/> can still resolve through the name dictionary.
+/// shaders.rpf holds the parameter and variable hashes but not their names: names come from the built-in list
+/// (<see cref="KnownNames"/>); a hash it does not know is written without a name, and
+/// <see cref="EffectBindingsDb.Load"/> then resolves it through the name dictionary when one is loaded.
 /// </para>
 /// </summary>
 public sealed class ShaderEffectsStep : IIndexStep
@@ -36,10 +34,9 @@ public sealed class ShaderEffectsStep : IIndexStep
         ctx.Cancel.ThrowIfCancellationRequested();
         ctx.Report(Name + ": shader databases", 1, 3);
         var sh = ShaderDatabases.Read(bytes, ctx.Cancel);
-        ctx.Report(Name + ": names", 2, 3);
-        var names = Identifiers(bytes);
         bytes = null;
-        var json = Write(sh, names);
+        ctx.Report(Name + ": writing", 2, 3);
+        var json = Write(sh, KnownNames());
         var output = ctx.OutputPath(FileName);
         var tmp = output + ".tmp";
         File.WriteAllBytes(tmp, json);
@@ -48,43 +45,11 @@ public sealed class ShaderEffectsStep : IIndexStep
     }
 
     /// <summary>
-    /// Identifiers that stand between two NUL bytes (4 to 96 letters, digits or '_', starting with a letter or '_',
-    /// at least 3 lower-case letters), by joaat of the lower-case name. When several spellings share a hash the
-    /// all-lower-case one wins, then the ordinal first.
+    /// Built-in texture and variable names (joaat of the lower-case name). The shader archive stores only the hashes
+    /// of material parameters, not their names.
     /// </summary>
-    public static Dictionary<uint, string> Identifiers(byte[] b)
-    {
-        var found = new HashSet<string>(StringComparer.Ordinal);
-        int last = -1;
-        for (int i = 0; i < b.Length; i++)
-        {
-            if (b[i] != 0) continue;
-            if (last >= 0)
-            {
-                int len = i - last - 1;
-                if (len >= 4 && len <= 96 && IsWord(b, last + 1, len)) found.Add(Encoding.ASCII.GetString(b, last + 1, len));
-            }
-            last = i;
-        }
-        var map = new Dictionary<uint, string>();
-        foreach (var n in found.OrderBy(n => n.Any(char.IsAsciiLetterUpper)).ThenBy(n => n, StringComparer.Ordinal))
-            map.TryAdd(NameHash.Joaat(n), n);
-        return map;
-    }
-
-    static bool IsWord(byte[] b, int at, int len)
-    {
-        byte c0 = b[at];
-        if (!(char.IsAsciiLetter((char)c0) || c0 == '_')) return false;
-        int lower = 0;
-        for (int i = at; i < at + len; i++)
-        {
-            char c = (char)b[i];
-            if (!(char.IsAsciiLetterOrDigit(c) || c == '_')) return false;
-            if (char.IsAsciiLetterLower(c)) lower++;
-        }
-        return lower >= 3;
-    }
+    public static Dictionary<uint, string> KnownNames() =>
+        Ped.DerivedExactNames.Lower.GroupBy(NameHash.Joaat).ToDictionary(g => g.Key, g => g.First());
 
     /// <summary>The JSON document, effects in file order.</summary>
     public static byte[] Write(ShaderDatabases sh, IReadOnlyDictionary<uint, string> names)
@@ -113,9 +78,9 @@ public sealed class ShaderEffectsStep : IIndexStep
                         w.WriteStartObject();
                         w.WriteNumber("slot", r.TextureSlot);
                         w.WriteString("param", r.Alias.ToString("x8"));
-                        w.WriteString("paramName", Lookup(r.Alias));
+                        if (Lookup(r.Alias) is { } pn) w.WriteString("paramName", pn);
                         w.WriteString("var", r.Name.ToString("x8"));
-                        w.WriteString("varName", Lookup(r.Name));
+                        if (Lookup(r.Name) is { } vn) w.WriteString("varName", vn);
                         w.WriteBoolean("array", r.IsArray);
                         w.WriteNumber("dim", r.Dim);
                         w.WriteEndObject();
