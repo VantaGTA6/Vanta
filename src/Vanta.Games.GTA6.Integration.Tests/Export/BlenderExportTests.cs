@@ -335,39 +335,28 @@ public class BlenderExportTests
     }
 
     /// <summary>
-    /// Etapa 2: Lucia pelo caminho do Vanta (Gta6BlenderExport.ExportPed -> sixng outfit --hair) contra o export
-    /// de referência em export\lucia_sixng. Precisa de SIXNG_EXE (ou a cópia em tools\SixNG). Leva ~1 min.
+    /// Etapa 2: ped inteiro pelo caminho nativo do Vanta (Gta6BlenderExport.ExportPed -> NativePedLoader, sem sixng.exe):
+    /// Lucia, primeiro outfit. Precisa do jogo e do índice do SixNG (work\index); sem eles vira Skip.
+    /// A comparação com a referência do SixNG por partes está em Ped\NativePedGoldenTests.
     /// </summary>
     [SkippableFact]
-    public void Lucia_PedExportMatchesReference()
+    public void Lucia_PedExportRunsInProcess()
     {
         TestEnv.RequireGame();
-        string exe = Gta6BlenderExport.FindSixng() ?? "";
-        Xunit.Skip.IfNot(File.Exists(exe), "sixng.exe não encontrado (defina SIXNG_EXE)");
-        TestEnv.RequireDumps();
-        string refDir = Path.Combine(Path.GetDirectoryName(TestEnv.DumpsDir), "lucia_sixng");
-        Xunit.Skip.IfNot(File.Exists(Path.Combine(refDir, "lucia.glb")), $"referência ausente: {refDir}");
-
+        string idx = Vanta.Games.GTA6.Integration.Toc.SixngIndexTree.FindIndexDir(TestEnv.DumpsDir);
+        Xunit.Skip.If(idx == null, "índice do SixNG não encontrado (SIXNG_INDEX)");
+        var loader = NativePedLoader.TryCreate(TestEnv.GameDir, idx, TestEnv.OpenArchive("packs.rpf"), out var why);
+        Xunit.Skip.If(loader == null, why);
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var r = Gta6BlenderExport.ExportPed("player_story000_00", null, OutDir("ped"), TestEnv.GameDir, exe);
-        _out.WriteLine($"sixng outfit: {sw.Elapsed.TotalSeconds:F0} s; " + string.Join(" | ", r.Files));
+        var r = Gta6BlenderExport.ExportPed(loader!, "player_story000_00", 0, OutDir("ped"));
+        _out.WriteLine($"{sw.Elapsed.TotalSeconds:F1} s; " + string.Join(" | ", r.Files));
         foreach (var w in r.Warnings) _out.WriteLine("warning: " + w);
-        Assert.Equal(2, r.Files.Count);
-
-        var ours = new GlbFile(r.Files[0]);
-        var refg = new GlbFile(Path.Combine(refDir, "lucia.glb"));
-        int Joints(GlbFile g) => g.Json.GetProperty("skins")[0].GetProperty("joints").GetArrayLength();
-        int Verts(GlbFile g) => g.Primitives().Sum(p => g.Json.GetProperty("accessors")[p.Attrs.GetProperty("POSITION").GetInt32()].GetProperty("count").GetInt32());
-        _out.WriteLine($"corpo: Vanta {Joints(ours)} juntas, {ours.Count("meshes")} malhas, {Verts(ours)} vértices; referência {Joints(refg)}, {refg.Count("meshes")}, {Verts(refg)}");
-        Assert.Equal(Joints(refg), Joints(ours));
-        Assert.Equal(refg.Count("meshes"), ours.Count("meshes"));
-        Assert.Equal(Verts(refg), Verts(ours));
-
-        var hairOurs = new GlbFile(r.Files[1]);
-        var hairRef = new GlbFile(Path.Combine(refDir, "lucia.hair.glb"));
-        _out.WriteLine($"cabelo: Vanta {hairOurs.Count("meshes")} malhas, {Verts(hairOurs)} pontos; referência {hairRef.Count("meshes")}, {Verts(hairRef)}");
-        Assert.Equal(hairRef.Count("meshes"), hairOurs.Count("meshes"));
-        Assert.Equal(Verts(hairRef), Verts(hairOurs));
+        Assert.True(r.Files.Count >= 1);
+        var body = new GlbFile(r.Files[0]);
+        int joints = body.Json.GetProperty("skins")[0].GetProperty("joints").GetArrayLength();
+        _out.WriteLine($"corpo: {joints} juntas, {body.Count("meshes")} malhas");
+        Assert.True(joints > 596, "esqueleto mestre + ossos auxiliares");
+        if (r.Files.Count > 1) _out.WriteLine($"cabelo: {new GlbFile(r.Files[1]).Count("meshes")} peças");
     }
 
     /// <summary>Árvore do Explorer pelo índice do SixNG: a porta aparece pelo nome e exporta pela entrada.</summary>

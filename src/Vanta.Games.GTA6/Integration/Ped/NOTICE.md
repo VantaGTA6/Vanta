@@ -19,10 +19,21 @@ Direitos autorais do codigo original: os autores do SixNG. As funcoes portadas m
 | `PedLook.cs` | `pedlook.rs` (look_row, choose, slot_of, item_word, dressed_first, AssetDrawables) e `outfit.rs` (slot, slot_word, outfit_prefix) |
 | `MatLib.cs` | `matlib.rs` (Record, Library, colour/layers/surface/tile, stops, rgba) |
 
+Montagem nativa de ped (lida no commit `cee1b17a` do SixNG master):
+
+| Arquivo C# | Origem |
+|---|---|
+| `PedAssembly.cs` | `outfit.rs` (merge_skeletons, rank_entries_lods) e `export.rs` (ped_skin: ossos proprios presos ao osso mestre) |
+| `PedOwnBones.cs` | `drawable.rs` (scan_skeletons / find_skeletons: arrays de ossos proprios da parte) |
+| `PedSources.cs` | `pedskel.rs` (source_for: corpo mestre por fit) e `hairlink.rs` (escolha do link por GUID/fit/placeholder) |
+| `HairGlb.cs` | `gltf.rs` (strands_glb: linhas por peca, atributos `_WIDTH`/`_CLUMP`/`_VARIANT`) |
+| `PedCatalog.cs` | `outfit.rs` (outfit_prefix: prefixos de bibliotecas compartilhadas); agrupamento e busca sao do Vanta |
+
 ## Nao portado
-`Colliders` e `Shell` do groom (regras de exibicao), a escrita de glTF/GLB (`hairexport.rs`, `gltf.rs`), `hairlink.rs` (liga ativo de cabelo a grooms),
-`hairtone.rs` (cor dos fios), `Models::build` de `pedlook.rs` (monta `ped_models.json`), `look_by_alias`/`look_by_head_shape`, `matlib::Index` (armas),
-`headdelta::run` (casa delta com cabeca), `pedset.rs`, `partskin.rs`, `outfit.rs` (montagem do GLB com esqueleto).
+`Colliders` e `Shell` do groom (regras de exibicao), `hairexport.rs`, `hairtone.rs` (cor dos fios: o `.hair.glb` usa uma cor substituta),
+o refinamento de rivais de `hairlink.rs`, `Models::build` de `pedlook.rs` (monta `ped_models.json`), `look_by_alias`/`look_by_head_shape`,
+`matlib::Index` (armas), `headdelta::run` (casa delta com cabeca), `pedset.rs`, `partskin.rs` (pele por parte), mascaras de regiao
+(hides, precisam do stream `_REGION`), forma/escala do corpo.
 
 ## Dados
 Os testes e `PedIntegration` leem indices que o SixNG gera da instalacao do usuario (`work\index\*.json`, `texture_users.jsonl.gz`) e

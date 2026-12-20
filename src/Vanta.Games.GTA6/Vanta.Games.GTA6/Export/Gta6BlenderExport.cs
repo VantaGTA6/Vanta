@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -13,8 +12,8 @@ namespace Vanta.Games.GTA6.Export;
 /// "Export to Blender" for GTA VI.
 /// Object: native (decoder -> Gta6GltfConverter): one .glb with the drawable's own skeleton as armature,
 /// PNG textures in &lt;name&gt;_tex and material roles in the material extras.
-/// Ped: the whole character (body, head, outfit, hair) is assembled by SixNG (`outfit --hair`), which this
-/// runs; the native ped assembly is not ported yet.
+/// Ped: the whole character (body, head, outfit, helper bones, strand hair) is assembled in-process by
+/// <see cref="NativePedLoader"/> (ported from SixNG outfit/pedskel/export/hairlink/gltf; no external tool).
 /// The Blender add-on in tools/vanta_gta6_blender imports both.
 /// </summary>
 public static class Gta6BlenderExport
@@ -78,7 +77,7 @@ public static class Gta6BlenderExport
         return r;
     }
 
-    // ---------------------------------------------------------------- ped (SixNG)
+    // ---------------------------------------------------------------- ped
 
     static readonly Regex PedModelRx = new(@"(?:^|_)((?:player|cs|sc|ig|a|s|u|mp|csb|hc)_[a-z]+\d{3}_\d{2})(?:_|$)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -90,86 +89,25 @@ public static class Gta6BlenderExport
         return m.Success ? m.Groups[1].Value.ToLowerInvariant() : null;
     }
 
-    /// <summary>Where sixng.exe is: SIXNG_EXE, else &lt;SIXNG_DIR&gt;\target\release\sixng.exe.</summary>
-    public static string FindSixng()
-    {
-        if (Environment.GetEnvironmentVariable("SIXNG_EXE") is { Length: > 0 } exe && File.Exists(exe))
-            return exe;
-        if (Environment.GetEnvironmentVariable("SIXNG_DIR") is { Length: > 0 } dir)
-        {
-            var p = Path.Combine(dir, "target", "release", "sixng.exe");
-            if (File.Exists(p)) return p;
-        }
-        // repository layout: <repo>\export\sixng_dumps and <repo>\tools\SixNG
-        if (GTA6Game.DumpsFolder is { Length: > 0 } dumps)
-        {
-            var p = Path.GetFullPath(Path.Combine(dumps, "..", "..", "tools", "SixNG", "target", "release", "sixng.exe"));
-            if (File.Exists(p)) return p;
-        }
-        return null;
-    }
-
     /// <summary>
-    /// The SixNG folder (holds `work\index`): the exe's repository root, i.e. the first parent of the exe
-    /// that has a `work` folder. SixNG resolves its default work dir against the current directory.
+    /// Assemble a whole character in-process (<see cref="NativePedLoader"/>: master skeleton + outfit parts + helper bones)
+    /// and write &lt;outDir&gt;/&lt;model&gt;/&lt;model&gt;.glb (rigged, textured) and &lt;model&gt;.hair.glb (strand hair, when its
+    /// grooms are linked). <paramref name="outfit"/> = index into the game's outfit list of the model.
     /// </summary>
-    static string SixngRoot(string exe)
+    public static Result ExportPed(NativePedLoader loader, string model, int outfit, string outDir, int lod = 0)
     {
-        for (var d = new DirectoryInfo(Path.GetDirectoryName(exe)); d != null; d = d.Parent)
-            if (Directory.Exists(Path.Combine(d.FullName, "work")))
-                return d.FullName;
-        return Path.GetDirectoryName(exe);
-    }
-
-    /// <summary>
-    /// Assemble a whole character with SixNG: &lt;outDir&gt;/&lt;model&gt;/&lt;model&gt;.glb (rigged body, head, outfit,
-    /// textures) and &lt;model&gt;.hair.glb (strand hair; the add-on turns it into hair curves).
-    /// <paramref name="look"/> null = the model's own default parts (as export\lucia_sixng was made);
-    /// N = outfit N of the game's outfit list (`sixng ped-look`).
-    /// </summary>
-    public static Result ExportPed(string model, int? look, string outDir, string gameDir, string sixngExe = null, int timeoutMs = 15 * 60 * 1000)
-    {
-        sixngExe ??= FindSixng();
-        if (sixngExe == null)
-            throw new FileNotFoundException("sixng.exe not found: set SIXNG_EXE (or SIXNG_DIR) to the SixNG build.");
-        if (string.IsNullOrEmpty(gameDir) || !Directory.Exists(gameDir))
-            throw new DirectoryNotFoundException($"Game folder not found: '{gameDir}'.");
-
-        string dir = Path.Combine(outDir, SafeName(model));
-        Directory.CreateDirectory(dir);
-        string glb = Path.Combine(dir, SafeName(model) + ".glb");
-        var psi = new ProcessStartInfo(sixngExe)
-        {
-            WorkingDirectory = SixngRoot(sixngExe),
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-        var args = new List<string> { "--quiet", "--game", gameDir, "outfit", model, "--hair", "-o", glb };
-        if (look.HasValue)
-            args.InsertRange(5, new[] { "--look", look.Value.ToString() });
-        foreach (var a in args)
-            psi.ArgumentList.Add(a);
-
-        using var p = Process.Start(psi) ?? throw new InvalidOperationException("Could not start sixng.exe.");
-        var stdout = p.StandardOutput.ReadToEndAsync();
-        var stderr = p.StandardError.ReadToEndAsync();
-        if (!p.WaitForExit(timeoutMs))
-        {
-            try { p.Kill(true); } catch { }
-            throw new TimeoutException($"sixng outfit {model} did not finish in {timeoutMs / 1000} s.");
-        }
-        string err = stderr.Result.Trim(), outp = stdout.Result.Trim();
-        if (p.ExitCode != 0 || !File.Exists(glb))
-            throw new InvalidOperationException($"sixng outfit {model} failed (exit {p.ExitCode}): {(err.Length > 0 ? err : outp)}");
-
+        var look = loader.LoadLook(model);
+        if (look.Outfits.Count == 0) throw new InvalidDataException($"{model}: no outfit.");
+        var o = look.Outfits[Math.Clamp(outfit, 0, look.Outfits.Count - 1)];
+        var components = loader.Components(o, lod, strict: false);
+        var assembled = loader.Assemble(look.Model, look.Fit, components);
+        var report = loader.Export(assembled, look, components, outDir);
         var r = new Result();
-        r.Files.Add(glb);
-        string hair = Path.ChangeExtension(glb, null) + ".hair.glb";
-        if (File.Exists(hair)) r.Files.Add(hair);
-        else r.Warnings.Add("no hair file written (character without strand hair?)");
-        File.WriteAllText(Path.Combine(dir, "sixng_outfit.log"), $"{psi.FileName} {string.Join(' ', psi.ArgumentList)}\n{outp}\n{err}\n");
+        foreach (var line in report.Split('\n').Select(l => l.Trim()))
+        {
+            if (line.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) && File.Exists(line)) r.Files.Add(line);
+            else if (line.StartsWith("warning: ", StringComparison.Ordinal)) r.Warnings.Add(line[9..]);
+        }
         return r;
     }
 

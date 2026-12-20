@@ -13,7 +13,7 @@ with the per-file detail.
 | 01 TOC | `Integration/Toc` | `rpf9toc.rs`, `sixng-cli/src/main.rs` (`Cmd::Toc`) | reads the JSON of `sixng toc`; the cipher is not ported |
 | 02 Names | `Integration/Names` | `meta7a.rs` (`joaat`, `asset_id`), `names.rs` | joaat, Murmur3 x64-128, `names.json` format |
 | 03 Materials | `Integration/Materials` | `drawable.rs::shaders_at`, `shaderfx.rs` | reads `shader_effects.json`; the `shaders.rpf` reader is not ported |
-| 04 Ped | `Integration/Ped` | `hairgen.rs`, `groom.rs`, `headdelta.rs`, `resource.rs`, `meta7a.rs`, `pso.rs`, `texusers.rs`, `wardrobe.rs`, `pedtint.rs`, `gfx10.rs`, `pedlook.rs`, `outfit.rs`, `matlib.rs`, `names.rs` | full table in `Integration/Ped/NOTICE.md` |
+| 04 Ped | `Integration/Ped` | `hairgen.rs`, `groom.rs`, `headdelta.rs`, `resource.rs`, `meta7a.rs`, `pso.rs`, `texusers.rs`, `wardrobe.rs`, `pedtint.rs`, `gfx10.rs`, `pedlook.rs`, `outfit.rs`, `matlib.rs`, `names.rs`; native ped assembly (commit `cee1b17a`): `export.rs` (`ped_skin`), `drawable.rs` (`scan_skeletons`), `pedskel.rs`, `hairlink.rs`, `gltf.rs` (`strands_glb`) | full table in `Integration/Ped/NOTICE.md` |
 | 05 Animation | `Integration/Anim` | `anim.rs`, `resource.rs` | `anim.rs` contains MIT code from rage9-re (below). `ClipPlayer.cs` is new Vanta code |
 | 06 Map | `Integration/Map` | formats of `export.rs`, `batches.rs`, `lodlinks.rs`, `interiorents.rs`, `sectorgrid.rs` | reads dumps only; `MapStreamer.cs` is new Vanta code |
 | 08 Physics | `Integration/Physics` | `fragphys.rs`, `cloth.rs`, `texture::f16` | fragment and cloth readers. Detail in `Integration/Physics/NOTICE.md` |
