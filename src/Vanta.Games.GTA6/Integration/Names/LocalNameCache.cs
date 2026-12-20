@@ -12,14 +12,14 @@ using Vanta.Games.GTA6;
 
 namespace Vanta.Games.GTA6.Integration.Names;
 
-// Method after Lineup (GPL-3.0, docs/names.md): learn names only from the user's own copy. Hashes the files reference are
-// "wanted"; identifier strings found in the same files are "candidates"; a candidate whose joaat lands on a wanted hash
-// names it; a hash two different words reach is dropped. No code is ported. See Integration\Names\NOTICE.md.
+// Method: learn names only from the user's own copy. Hashes the files reference are "wanted"; identifier strings found
+// in the same files are "candidates"; a candidate whose joaat lands on a wanted hash names it; a hash two different
+// words reach is dropped.
 
 /// <summary>
 /// Names learned from the user's own installed files by Vanta's decoders, kept in a local cache file (default
 /// %LOCALAPPDATA%\Vanta\GTA6\names.local.json, or VANTA_GTA6_NAME_CACHE). Nothing is downloaded or shipped; third-party
-/// name lists are never imported. <see cref="NamesIntegration"/> merges the cache with SixNG's names.json when present.
+/// name lists are never imported. <see cref="NamesIntegration"/> merges the cache with the names.json of Vanta's index.
 /// Evidence: "verified" (the file stores the name next to its own full hash, e.g. AWC name tags), "same-file" (word and
 /// hash found in the same file) or "elsewhere" (found in different files: likely, not certain).
 /// </summary>

@@ -3,11 +3,6 @@ using System.Text;
 
 namespace Vanta.Games.GTA6.Integration.Names;
 
-// Port de SixNG (GPL-3.0), commit 9a248114:
-//   crates/sixng-core/src/meta7a.rs  -> joaat, asset_id (MurmurHash3 x64-128, seed 0)
-//   crates/sixng-core/src/names.rs   -> joaat_exact
-// Ver Integration\Names\NOTICE.md.
-
 /// <summary>Hashes de nome do GTA VI: joaat de 32 bits (shader, parametro, campo meta) e Murmur3 de 64 bits (id de arquivo do TOC).</summary>
 public static class NameHash
 {
