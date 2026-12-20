@@ -41,6 +41,8 @@ public partial class Rpf9FileManager : FileManager
 		InitFileType(".ytyp", "Archetype Definitions", FileTypeIcon.Library, FileTypeAction.ViewXml, xmlConvertible: true);
 		InitFileType(".ymap", "Map Data", FileTypeIcon.Process, FileTypeAction.ViewXml, xmlConvertible: true);
 		InitFileType(".awc", "Audio Wave Container (ADAT)", FileTypeIcon.Audio, FileTypeAction.ViewAudio);
+		InitFileType(".zscript", "Compiled Script", FileTypeIcon.Script, FileTypeAction.ViewScript);
+		InitFileType(".rbf", "Metadata (RBF0 binary XML)", FileTypeIcon.XmlFile, FileTypeAction.ViewXml, xmlConvertible: true);
 	}
 
 	public override void InitCreateInfos()
@@ -555,6 +557,11 @@ public partial class Rpf9FileManager : FileManager
 				infoObject = doc;
 				return Gta6PsoDecoder.ToXml(doc);
 			}
+		}
+		// RBF0 binary XML (GTA VI's 64-bit variant included), read-only
+		if (Integration.Meta.RbfFile.IsRbf(data))
+		{
+			return Integration.Meta.RbfFile.ToXml(data);
 		}
 		DataBagPack pack = LoadDataBagPack(file, data);
 		if (pack?.Bag != null)

@@ -80,6 +80,20 @@ a managed C# port of the Opus reference library. Vanta uses only the managed dec
 > WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 > OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+## OpenSix (GPL-3.0)
+
+The script viewer's reader, disassembler and decompiler, and the RBF0 reader, are ported from **OpenSix**
+(https://github.com/mybugga/OpenSix, commit `609db7b6`, GPL-3.0). Per-file detail in
+`src/Vanta.Games.GTA6/Integration/Script/NOTICE.md` and `src/Vanta.Games.GTA6/Integration/Meta/NOTICE.md`.
+
+- `Integration/Script`: `src/OpenSix.Core/Formats/Gta6/Gta6Script*.cs` (script header and tables, the 530-opcode
+  table and operand encoding, listing, decompiler with lifting and structuring, syntax tree, name tables). Not ported:
+  OpenSix's reader that scans the game executable for the built-in method registrations
+  (`Gta6ScriptBuiltIns.FindInExecutable`) and its executable-derived cache. Native and built-in method names come only
+  from tables or catalogs the user points Vanta at; none is shipped.
+- `Integration/Meta/RbfFile.cs`: `src/OpenSix.Core/Formats/Meta/RbfFile.cs` (read side only; the XML-to-RBF writer
+  `RbfFile.Xml.cs` is not ported).
+
 ## Lineup (GPL-3.0)
 
 The local name cache (`src/Vanta.Games.GTA6/Integration/Names/LocalNameCache.cs`) follows the method described in
