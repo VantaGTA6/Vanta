@@ -202,6 +202,15 @@ public abstract class FileManager
 
 	public abstract AudioPack LoadAudioPack(GameArchiveFileInfo file, byte[] data = null);
 
+	/// <summary>Localized string tables in <paramref name="file"/>, or null when it holds none.</summary>
+	public virtual IReadOnlyList<StringTable> LoadStringTables(GameArchiveFileInfo file, byte[] data = null) => null;
+
+	/// <summary>Every localized string table the game plugin can find in the installed game, or null when it cannot list them.</summary>
+	public virtual IReadOnlyList<StringTable> LoadGameStringTables(Action<string, float> progress = null) => null;
+
+	/// <summary>Names learned from the user's own files, or null when the game plugin keeps none.</summary>
+	public virtual LearnedNameStore NameStore => null;
+
 	public virtual bool CanInspectMaterials(GameArchiveFileInfo file) => false;
 
 	public virtual MaterialInspectionRow[] InspectMaterials(GameArchiveFileInfo file) => Array.Empty<MaterialInspectionRow>();

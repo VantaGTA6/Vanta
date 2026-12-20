@@ -14,6 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Vanta.Core\Vanta.Core.csproj" />
+    <PackageReference Include="Concentus" Version="2.2.3" />
     <EmbeddedResource Include="Resources\bcpack-tables.bin" />
   </ItemGroup>
 </Project>

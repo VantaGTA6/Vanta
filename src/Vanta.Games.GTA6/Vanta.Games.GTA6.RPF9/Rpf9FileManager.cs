@@ -40,6 +40,7 @@ public partial class Rpf9FileManager : FileManager
 		InitFileType(".ybn", "Static Collisions", FileTypeIcon.Collisions, FileTypeAction.ViewModels, xmlConvertible: true);
 		InitFileType(".ytyp", "Archetype Definitions", FileTypeIcon.Library, FileTypeAction.ViewXml, xmlConvertible: true);
 		InitFileType(".ymap", "Map Data", FileTypeIcon.Process, FileTypeAction.ViewXml, xmlConvertible: true);
+		InitFileType(".awc", "Audio Wave Container (ADAT)", FileTypeIcon.Audio, FileTypeAction.ViewAudio);
 	}
 
 	public override void InitCreateInfos()
@@ -538,11 +539,6 @@ public partial class Rpf9FileManager : FileManager
 		foreach (var piece in pieces.Values)
 			piece.SetFilePack(pack);
 		return pack;
-	}
-
-	public override AudioPack LoadAudioPack(GameArchiveFileInfo file, byte[] data = null)
-	{
-		return null;
 	}
 
 	public override string ConvertToXml(GameArchiveFileInfo file, byte[] data, out string newfilename, out object infoObject, string folder = "")

@@ -142,6 +142,10 @@ public class ExploreForm : Form
 
 	private ToolStripMenuItem ToolsAudioExplorerMenu;
 
+	private ToolStripMenuItem ToolsTextTablesMenu;
+
+	private ToolStripMenuItem ToolsLearnedNamesMenu;
+
 	private ToolStripMenuItem ToolsHashGeneratorMenu;
 
 	private ToolStripMenuItem ToolsHashLookupMenu;
@@ -1875,10 +1879,15 @@ public class ExploreForm : Form
 	{
 		try
 		{
-			if (GetFileManager(item).LoadAudioPack(e, data) == null)
+			AudioPack audioPack = GetFileManager(item).LoadAudioPack(e, data);
+			if (audioPack == null)
 			{
 				ViewHex(item, name, path, data, e);
+				return;
 			}
+			AudioForm audioForm = new AudioForm();
+			audioForm.Show(this);
+			audioForm.LoadPack(audioPack, name);
 		}
 		catch (Exception ex)
 		{
@@ -4503,7 +4512,71 @@ public class ExploreForm : Form
 
 	private void ToolsAudioExplorerMenu_Click(object sender, EventArgs e)
 	{
-		MessageBoxEx.Show(this, "Vanta Audio Explorer TODO!");
+		FileManager fileManager = GetCurrentFileManager();
+		new AudioForm(fileManager == null ? null : (string path) =>
+		{
+			byte[] data = File.ReadAllBytes(path);
+			return fileManager.LoadAudioPack(fileManager.CreateFileEntry(Path.GetFileName(path), path, ref data), data);
+		}).Show(this);
+	}
+
+	/// <summary>The files selected in the list, with their bytes (archive entries extracted, loose files read).</summary>
+	private IEnumerable<(MainListItem Item, GameArchiveFileInfo File, byte[] Data)> SelectedFileData()
+	{
+		foreach (int index in MainListView.SelectedIndices)
+		{
+			if (index < 0 || index >= CurrentFiles.Count)
+			{
+				continue;
+			}
+			MainListItem item = CurrentFiles[index];
+			if (item.File?.Archive != null)
+			{
+				yield return (item, item.File, item.File.Archive.ExtractFile(item.File));
+			}
+			else if (item.Folder == null && !string.IsNullOrEmpty(item.FullPath) && File.Exists(item.FullPath))
+			{
+				byte[] data = File.ReadAllBytes(item.FullPath);
+				yield return (item, GetFileManager(item).CreateFileEntry(item.Name, item.FullPath, ref data), data);
+			}
+		}
+	}
+
+	private void ToolsTextTablesMenu_Click(object sender, EventArgs e)
+	{
+		try
+		{
+			TextTablesForm form = new TextTablesForm();
+			var selected = MainListView.SelectedIndices.Count == 1 ? SelectedFileData().FirstOrDefault() : default;
+			IReadOnlyList<StringTable> tables = selected.Item != null ? GetFileManager(selected.Item).LoadStringTables(selected.File, selected.Data) : null;
+			form.Show(this);
+			if (tables != null)
+			{
+				form.LoadTables(tables, selected.Item.Name);
+				return;
+			}
+			FileManager fileManager = GetCurrentFileManager();
+			if (fileManager != null)
+			{
+				form.LoadTablesAsync(progress => fileManager.LoadGameStringTables(progress), "Game");
+			}
+		}
+		catch (Exception ex)
+		{
+			MessageBoxEx.Show(this, ex.ToString());
+		}
+	}
+
+	private void ToolsLearnedNamesMenu_Click(object sender, EventArgs e)
+	{
+		FileManager fileManager = GetCurrentFileManager();
+		LearnedNameStore store = fileManager?.NameStore;
+		if (store == null)
+		{
+			MessageBoxEx.Show(this, "This game plugin does not learn names.");
+			return;
+		}
+		new LearnedNamesForm(store, () => SelectedFileData().Sum(f => f.Data == null ? 0 : store.Learn(f.File, f.Data))).Show(this);
 	}
 
 	private void OptionsStartInEditModeMenu_Click(object sender, EventArgs e)
@@ -4889,6 +4962,8 @@ public class ExploreForm : Form
 		this.ToolsHashLookupMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
 		this.ToolsAudioExplorerMenu = new System.Windows.Forms.ToolStripMenuItem();
+		this.ToolsTextTablesMenu = new System.Windows.Forms.ToolStripMenuItem();
+		this.ToolsLearnedNamesMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.OptionsMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.OptionsStartInEditModeMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.OptionsStartInFolderMenu = new System.Windows.Forms.ToolStripMenuItem();
@@ -5152,7 +5227,7 @@ public class ExploreForm : Form
 		this.ViewThemeDarkMenu.Size = new System.Drawing.Size(123, 22);
 		this.ViewThemeDarkMenu.Text = "Dark";
 		this.ViewThemeDarkMenu.Click += new System.EventHandler(this.ViewThemeDarkMenu_Click);
-		this.ToolsMenu.DropDownItems.AddRange(this.ToolsBinSearchMenu, this.ToolsHashGeneratorMenu, this.ToolsHashLookupMenu, this.toolStripSeparator1, this.ToolsAudioExplorerMenu);
+		this.ToolsMenu.DropDownItems.AddRange(this.ToolsBinSearchMenu, this.ToolsHashGeneratorMenu, this.ToolsHashLookupMenu, this.toolStripSeparator1, this.ToolsAudioExplorerMenu, this.ToolsTextTablesMenu, this.ToolsLearnedNamesMenu);
 		this.ToolsMenu.Name = "ToolsMenu";
 		this.ToolsMenu.Size = new System.Drawing.Size(46, 20);
 		this.ToolsMenu.Text = "Tools";
@@ -5174,6 +5249,14 @@ public class ExploreForm : Form
 		this.ToolsAudioExplorerMenu.Size = new System.Drawing.Size(165, 22);
 		this.ToolsAudioExplorerMenu.Text = "Audio Explorer...";
 		this.ToolsAudioExplorerMenu.Click += new System.EventHandler(this.ToolsAudioExplorerMenu_Click);
+		this.ToolsTextTablesMenu.Name = "ToolsTextTablesMenu";
+		this.ToolsTextTablesMenu.Size = new System.Drawing.Size(165, 22);
+		this.ToolsTextTablesMenu.Text = "Text Tables...";
+		this.ToolsTextTablesMenu.Click += new System.EventHandler(this.ToolsTextTablesMenu_Click);
+		this.ToolsLearnedNamesMenu.Name = "ToolsLearnedNamesMenu";
+		this.ToolsLearnedNamesMenu.Size = new System.Drawing.Size(165, 22);
+		this.ToolsLearnedNamesMenu.Text = "Learned Names...";
+		this.ToolsLearnedNamesMenu.Click += new System.EventHandler(this.ToolsLearnedNamesMenu_Click);
 		this.OptionsMenu.DropDownItems.AddRange(this.OptionsStartInEditModeMenu, this.OptionsStartInFolderMenu);
 		this.OptionsMenu.Name = "OptionsMenu";
 		this.OptionsMenu.Size = new System.Drawing.Size(61, 20);
