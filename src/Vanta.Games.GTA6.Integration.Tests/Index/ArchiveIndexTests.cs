@@ -63,6 +63,22 @@ public class ArchiveIndexTests
         Assert.Equal("r7a", e[1].Ext);
     }
 
+    /// <summary>
+    /// Builds the real index (IndexStore.Folder) like the setup's Build index does. Opt-in, it takes long:
+    /// VANTA_BUILD_INDEX=1 for everything, or a comma-separated list of archive ids.
+    /// </summary>
+    [SkippableFact]
+    public void BuildIndex_OptIn()
+    {
+        TestEnv.RequireGame();
+        var want = TestEnv.Setting("VANTA_BUILD_INDEX");
+        Skip.If(want.Length == 0, "Set VANTA_BUILD_INDEX=1 (or a list of archives) to build the index.");
+        var only = want == "1" ? null : want.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        IndexBuilder.Build(TestEnv.GameDir, null, l => _out.WriteLine(l), CancellationToken.None, null, only);
+        var s = IndexBuilder.GetStatus(TestEnv.GameDir);
+        _out.WriteLine($"archives {s.ArchivesCurrent}/{s.ArchivesTotal}, tables {s.StepsCurrent}/{s.StepsTotal}; missing: {string.Join(", ", s.Missing)}");
+    }
+
     /// <summary>Large archive against a reference index (VANTA_REF_INDEX + VANTA_INDEX_ARCHIVE): offsets, names, types.</summary>
     [SkippableFact]
     public void LargeArchive_MatchesReference()

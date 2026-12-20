@@ -111,6 +111,9 @@ public abstract class Game
 		return null;
 	}
 
+	/// <summary>Data built once from the game files (shown and built by the setup window), or null.</summary>
+	public virtual GameIndexer Indexer => null;
+
 	public virtual string[] GetProjectFileLoadOrder()
 	{
 		return null;
