@@ -21,6 +21,7 @@ with the per-file detail.
 | 08 AI | `Integration/Ai` | `navmesh.rs`, `paths.rs` | navmesh and street graph readers. Detail in `Integration/Ai/NOTICE.md` |
 | 08 World | `Integration/Text`, `Timecycle`, `Water` | `text.rs`, `timecycle.rs`, `water.rs` | water: grid, settings and `water_` keys only. Detail in `Integration/World/NOTICE.md` |
 | Audio | `Integration/Audio` | `audio.rs` (commit `fe174a96`) | ADAT/AWC banks, music stems, Ogg Opus, PCM WAV, XMA2 remux. Detail in `Integration/Audio/NOTICE.md` |
+| Vehicles | `Integration/Vehicles` | `bounds.rs` (`wheel_discs`), `vehexport.rs` (wheel fitting, part bones) (commit `cee1b17a`) | wheel collision discs, rim/tyre fitting on the discs; the configuration tables (`vehicles.rs`) are not ported |
 
 `tools/vanta_gta6_blender` adapts the hair-curve builder of SixNG `scripts/blender_hair_curves.py`.
 
@@ -39,6 +40,27 @@ From **VIctory** (https://github.com/Marvisak/VIctory):
 (https://github.com/jaylikesbunda/rpf9-audio, commit `33c08397`, `docs/FORMAT.md`, `src/rpf9_audio/awc.py`).
 
 > MIT License. Copyright (c) 2026 rpf9-audio contributors.
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+> documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+> rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+> persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+> Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+> WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+> COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+> OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Vice Lens (MIT)
+
+`src/Vanta.Games.GTA6/Integration/Vehicles/VehicleCatalog.cs` ports the vehicle, tuning-part, rim and tyre naming rules,
+and `VehicleAssembly.cs` the part-kind bone table, of **Vice Lens** (https://github.com/Librett0/vice-lens, commit
+`8b8c8a84`, `crates/vice-lens/src/lens/vehicles.rs`, `crates/vice-lens/lens/lens.js`).
+
+> MIT License. Copyright (c) 2026 the Vice Lens contributors.
 >
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 > documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
