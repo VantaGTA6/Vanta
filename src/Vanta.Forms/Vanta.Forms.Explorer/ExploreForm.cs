@@ -327,6 +327,21 @@ public class ExploreForm : Form
 	private FileIcons FileIcons16;
 
 	private PreviewForm localPropPreview;
+	private AnimationViewerForm animationViewer;
+
+	/// <summary>Open (or bring up) the Animation Viewer; with an entry, show that clip dictionary.</summary>
+	public AnimationViewerForm OpenAnimationViewer(FileManager manager = null, GameArchiveFileInfo dictionary = null)
+	{
+		if (animationViewer == null || animationViewer.IsDisposed)
+		{
+			animationViewer = new AnimationViewerForm(() => FileManagers ?? new List<FileManager>());
+			animationViewer.Show(this);
+		}
+		else animationViewer.ReloadDictionaries();
+		if (manager != null && dictionary != null) animationViewer.ShowDictionary(manager, dictionary);
+		animationViewer.Activate();
+		return animationViewer;
+	}
 	public bool EditMode { get; private set; }
 
 	public ExploreForm()
@@ -346,6 +361,9 @@ public class ExploreForm : Form
 		var particleMenu = new ToolStripMenuItem("Particle Viewer...") { Name = "LocalParticleViewerMenu" };
 		particleMenu.Click += (_, _) => ChooseLocalParticle();
 		ToolsMenu.DropDownItems.Add(particleMenu);
+		var animationMenu = new ToolStripMenuItem("Animation Viewer...") { Name = "AnimationViewerMenu" };
+		animationMenu.Click += (_, _) => OpenAnimationViewer();
+		ToolsMenu.DropDownItems.Add(animationMenu);
 		var propMenu = new ToolStripMenuItem("Open local prop...") { Name = "LocalPropOpenMenu" };
 		propMenu.Click += (_, _) => ChooseLocalProp();
 		FileMenu.DropDownItems.Insert(2, propMenu);
@@ -1682,6 +1700,11 @@ public class ExploreForm : Form
 			if (form != null)
 			{
 				form.Focus();
+				return;
+			}
+			if (item.File != null && GetFileManager(item) is INativeClipProvider clips && clips.IsClipDictionary(item.File))
+			{
+				OpenAnimationViewer(GetFileManager(item), item.File);
 				return;
 			}
 			byte[] data = null;

@@ -412,6 +412,9 @@ public partial class Rpf9FileManager : FileManager
 
 	public override PiecePack LoadPiecePack(GameArchiveFileInfo file, byte[] data = null, bool loadDependencies = false)
 	{
+		// Clip dictionaries hold no geometry: the Animation Viewer opens them (see Rpf9FileManager.NativeClips).
+		if (IsClipDictionary(file))
+			return null;
 		string pieceName = Path.GetFileNameWithoutExtension(file?.Name ?? "gta6_drawable");
 		Gta6DecodedDrawable decoded = null;
 		Gta6EmbeddedTexture vehiclePreviewPalette = null;

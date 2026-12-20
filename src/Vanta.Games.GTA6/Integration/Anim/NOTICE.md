@@ -9,3 +9,11 @@ O modulo Vanta.Games.GTA6 e tratado como GPL (decisao do projeto), entao a porta
 - `ClipPlayer.cs`: codigo novo do Vanta (aplica as tracks ao `Gta6DecodedSkeleton`); nao existe no SixNG.
 
 O cabecalho de `anim.rs` diz que contem codigo MIT portado (ver `THIRD_PARTY_NOTICES.md` do SixNG); essa atribuicao continua valendo para este port.
+
+## Player (codigo novo do Vanta, sem porta)
+
+- `ClipPlaybackClock.cs`, `NativeClipPlayback.cs`, `BoneOverlay.cs`, `NativeSkinPreview.cs` e as mudancas em
+  `ClipPlayerAnimator.cs` sao codigo novo. As convencoes seguidas (id do osso = joaat do nome em minusculas, valores
+  das tracks absolutos que substituem o repouso, quaternions xyzw, Z-up -> Y-up do glTF) foram conferidas na leitura
+  do SixNG `anim.rs`/`gltf.rs` e da documentacao do Leonida Forge (`docs/animation.md`), ambos GPL-3.0; nenhum trecho
+  de codigo foi copiado.

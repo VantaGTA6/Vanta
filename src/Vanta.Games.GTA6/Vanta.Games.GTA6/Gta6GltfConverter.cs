@@ -32,7 +32,21 @@ public static class Gta6GltfConverter
         public int Joints { get; init; }
         public int SkinnedMeshes { get; init; }
         public int Images { get; init; }
+        /// <summary>Animation channels written (0 without <see cref="GlbExportOptions.Animation"/>).</summary>
+        public int AnimationChannels { get; init; }
         public List<string> Warnings { get; init; } = new();
+    }
+
+    /// <summary>
+    /// A sampled skeletal animation: for each key time the model-space transform of every skeleton bone
+    /// (RAGE Z-up, System.Numerics row vectors, same bone order as the drawable's skeleton).
+    /// </summary>
+    public sealed class GlbAnimation
+    {
+        public string Name { get; init; } = "clip";
+        public float[] Times { get; init; } = Array.Empty<float>();
+        public Matrix4x4[][] World { get; init; } = Array.Empty<Matrix4x4[]>();
+        public Dictionary<string, object> Extras { get; init; }
     }
 
     /// <summary>Options of <see cref="ExportGlb(Gta6DecodedDrawable, string, GlbExportOptions)"/>.</summary>
@@ -55,6 +69,12 @@ public static class Gta6GltfConverter
         public Dictionary<string, object> SceneExtras { get; init; }
         /// <summary>Texture entries by hash, for the format-based role heuristic when the effect is not in the dump.</summary>
         public IReadOnlyDictionary<ulong, Vanta.Games.GTA6.RPF9.Rpf9FileEntry> TexturesByHash { get; init; }
+        /// <summary>
+        /// Optional clip on the drawable's skeleton. Joints are then written as TRS nodes (glTF forbids animating a
+        /// node with a matrix), the skeleton is kept even when no mesh is skinned, and one LINEAR glTF animation is
+        /// added with a channel per joint property that moves or differs from the rest pose.
+        /// </summary>
+        public GlbAnimation Animation { get; init; }
     }
 
     public static GlbExportStats ExportGlb(Gta6DecodedDrawable drawable, string outPath, bool yUp = true, bool allLods = false)
@@ -121,8 +141,15 @@ public static class Gta6GltfConverter
         // ---- Skeleton -> joint nodes 0..n-1 and the skin
         var skel = opt.Skin ? drawable.Skeleton : null;
         int nJoints = skel?.Bones.Count ?? 0;
-        if (nJoints > 0 && !selectedGeoms.Any(g => g.Joints0 != null))
+        var anim = opt.Animation is { Times.Length: > 0 } a0 && a0.World.Length == a0.Times.Length
+            && a0.World.All(w => w != null && w.Length == nJoints) ? a0 : null;
+        if (opt.Animation != null && anim == null && nJoints > 0)
+            warnings.Add("animation skipped: its keys do not match the skeleton");
+        if (nJoints > 0 && anim == null && !selectedGeoms.Any(g => g.Joints0 != null))
             nJoints = 0; // nothing is skinned: keep the file a plain mesh
+        var restT = new Vector3[nJoints];
+        var restR = new Quaternion[nJoints];
+        var restS = new Vector3[nJoints];
         var jointRoots = new List<int>();
         int skinIndex = -1, ibmAccessor = -1;
         Dictionary<uint, int> boneByNameHash = null;
@@ -150,11 +177,15 @@ public static class Gta6GltfConverter
                     local = binds[i] * parentInv; // row vectors: bone -> parent
                 else
                     jointRoots.Add(i);
-                var nd = new Dictionary<string, object>
+                var nd = new Dictionary<string, object> { ["name"] = b.Name };
+                if (anim != null)
                 {
-                    ["name"] = b.Name,
-                    ["matrix"] = MatrixToArray(local),
-                };
+                    DecomposeTrs(local, out restS[i], out restR[i], out restT[i]);
+                    nd["translation"] = new[] { restT[i].X, restT[i].Y, restT[i].Z };
+                    nd["rotation"] = new[] { restR[i].X, restR[i].Y, restR[i].Z, restR[i].W };
+                    nd["scale"] = new[] { restS[i].X, restS[i].Y, restS[i].Z };
+                }
+                else nd["matrix"] = MatrixToArray(local);
                 var children = new List<int>();
                 for (int c = 0; c < nJoints; c++)
                     if (c != i && skel.Bones[c].ParentIndex == i) children.Add(c);
@@ -381,9 +412,6 @@ public static class Gta6GltfConverter
         nodes.Add(new Dictionary<string, object> { ["name"] = drawable.Name, ["children"] = rootChildren });
         int root = nodes.Count - 1;
 
-        while ((bin.Length & 3) != 0) bin.WriteByte(0);
-        byte[] binBytes = bin.ToArray();
-
         var sceneExtras = new Dictionary<string, object>
         {
             ["generator"] = "Vanta.Games.GTA6 blender export",
@@ -403,7 +431,6 @@ public static class Gta6GltfConverter
             ["materials"] = materials,
             ["accessors"] = accessors,
             ["bufferViews"] = bufferViews,
-            ["buffers"] = new[] { new Dictionary<string, object> { ["byteLength"] = binBytes.Length } },
         };
         if (nJoints > 0)
         {
@@ -416,6 +443,12 @@ public static class Gta6GltfConverter
             if (jointRoots.Count == 1) sk["skeleton"] = jointRoots[0];
             doc["skins"] = new[] { sk };
         }
+        int animChannels = 0;
+        if (anim != null && nJoints > 0)
+            animChannels = WriteAnimation(doc, anim, skel, nJoints, yUp, restT, restR, restS, AppendView, AddAccessor);
+        while ((bin.Length & 3) != 0) bin.WriteByte(0);
+        byte[] binBytes = bin.ToArray();
+        doc["buffers"] = new[] { new Dictionary<string, object> { ["byteLength"] = binBytes.Length } };
         if (images.Count > 0)
         {
             doc["images"] = images;
@@ -454,6 +487,7 @@ public static class Gta6GltfConverter
             Joints = nJoints,
             SkinnedMeshes = skinnedMeshes,
             Images = images.Count,
+            AnimationChannels = animChannels,
             Warnings = warnings,
         };
     }
@@ -463,7 +497,7 @@ public static class Gta6GltfConverter
     /// (90 % or more, as SixNG export.rs) the vertex joint indexes the palette; otherwise it is the
     /// skeleton bone index itself. Unknown entries map to -1 (weight dropped).
     /// </summary>
-    static int[] JointMap(Gta6DecodedGeometry g, int nJoints, Dictionary<uint, int> boneByNameHash, List<string> warnings)
+    internal static int[] JointMap(Gta6DecodedGeometry g, int nJoints, Dictionary<uint, int> boneByNameHash, List<string> warnings)
     {
         var pal = g.BonePalette;
         if (pal != null && pal.Length > 1 && boneByNameHash != null)
@@ -637,6 +671,89 @@ public static class Gta6GltfConverter
     };
 
     /// <summary>RAGE Z-up -> glTF Y-up for a row-vector transform: C^T * M * C, C = (x, y, z) -> (x, z, -y).</summary>
+    static void DecomposeTrs(Matrix4x4 m, out Vector3 s, out Quaternion r, out Vector3 t)
+    {
+        if (!Matrix4x4.Decompose(m, out s, out r, out t))
+        {
+            t = m.Translation;
+            s = Vector3.One;
+            r = Quaternion.Identity;
+        }
+        r = Quaternion.Normalize(r);
+    }
+
+    /// <summary>
+    /// glTF animation of the joints (nodes 0..n-1): local TRS per key, computed like the rest nodes
+    /// (Y-up model transform, times the inverse of the parent's). A property is written only when it moves
+    /// or differs from the rest node. Quaternions keep one hemisphere so LINEAR interpolation takes the short way.
+    /// </summary>
+    static int WriteAnimation(Dictionary<string, object> doc, GlbAnimation anim, Gta6DecodedSkeleton skel, int nJoints, bool yUp,
+        Vector3[] restT, Quaternion[] restR, Vector3[] restS,
+        Func<byte[], int?, int> appendView, Func<int, int, int, string, float[], float[], bool, int> addAccessor)
+    {
+        int keys = anim.Times.Length;
+        var T = new Vector3[nJoints, keys];
+        var R = new Quaternion[nJoints, keys];
+        var S = new Vector3[nJoints, keys];
+        var wy = new Matrix4x4[nJoints];
+        for (int k = 0; k < keys; k++)
+        {
+            for (int i = 0; i < nJoints; i++) wy[i] = yUp ? ToYUp(anim.World[k][i]) : anim.World[k][i];
+            for (int i = 0; i < nJoints; i++)
+            {
+                int p = skel.Bones[i].ParentIndex;
+                var local = wy[i];
+                if (p >= 0 && p < nJoints && p != i && Matrix4x4.Invert(wy[p], out var pinv)) local = wy[i] * pinv;
+                DecomposeTrs(local, out S[i, k], out R[i, k], out T[i, k]);
+                var prev = k > 0 ? R[i, k - 1] : restR[i];
+                if (Quaternion.Dot(prev, R[i, k]) < 0) R[i, k] = -R[i, k];
+            }
+        }
+        var times = new byte[keys * 4];
+        for (int k = 0; k < keys; k++) BinaryPrimitives.WriteSingleLittleEndian(times.AsSpan(k * 4), anim.Times[k]);
+        int input = addAccessor(appendView(times, null), 5126, keys, "SCALAR", new[] { anim.Times.Min() }, new[] { anim.Times.Max() }, false);
+        var samplers = new List<Dictionary<string, object>>();
+        var channels = new List<Dictionary<string, object>>();
+        const float Eps = 1e-5f;
+        void Channel(int node, string path, int comps, Func<int, int, float> value, Func<int, float> rest, Func<int, bool> differs = null)
+        {
+            bool moves = false;
+            for (int k = 0; k < keys && !moves; k++)
+                if (differs != null) moves = differs(k);
+                else
+                    for (int c = 0; c < comps && !moves; c++)
+                        moves = MathF.Abs(value(k, c) - rest(c)) > Eps;
+            if (!moves) return;
+            var data = new byte[keys * comps * 4];
+            for (int k = 0; k < keys; k++)
+                for (int c = 0; c < comps; c++)
+                    BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan((k * comps + c) * 4), value(k, c));
+            int output = addAccessor(appendView(data, null), 5126, keys, comps == 4 ? "VEC4" : "VEC3", null, null, false);
+            samplers.Add(new Dictionary<string, object> { ["input"] = input, ["output"] = output, ["interpolation"] = "LINEAR" });
+            channels.Add(new Dictionary<string, object>
+            {
+                ["sampler"] = samplers.Count - 1,
+                ["target"] = new Dictionary<string, object> { ["node"] = node, ["path"] = path },
+            });
+        }
+        static float V3(Vector3 v, int c) => c == 0 ? v.X : c == 1 ? v.Y : v.Z;
+        static float Q4(Quaternion q, int c) => c == 0 ? q.X : c == 1 ? q.Y : c == 2 ? q.Z : q.W;
+        for (int i = 0; i < nJoints; i++)
+        {
+            int j = i;
+            Channel(j, "translation", 3, (k, c) => V3(T[j, k], c), c => V3(restT[j], c));
+            // a rotation equal to the rest up to sign is not a change
+            Channel(j, "rotation", 4, (k, c) => Q4(R[j, k], c), c => Q4(restR[j], c),
+                k => MathF.Abs(Quaternion.Dot(R[j, k], restR[j])) < 1f - Eps);
+            Channel(j, "scale", 3, (k, c) => V3(S[j, k], c), c => V3(restS[j], c));
+        }
+        if (channels.Count == 0) return 0;
+        var a = new Dictionary<string, object> { ["name"] = anim.Name, ["samplers"] = samplers, ["channels"] = channels };
+        if (anim.Extras != null) a["extras"] = anim.Extras;
+        doc["animations"] = new[] { a };
+        return channels.Count;
+    }
+
     static Matrix4x4 ToYUp(Matrix4x4 m)
     {
         var c = new Matrix4x4(
