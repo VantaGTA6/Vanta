@@ -90,9 +90,9 @@ public class PedLookTests
         TestEnv.RequireGame();
         PedRef.Require("ped_look.json");
         new NamesIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null!);
-        var work = Path.GetFullPath(Path.Combine(TestEnv.DumpsDir, "..", "..", "tools", "SixNG", "work", "index"));
-        foreach (var f in new[] { "texture_users.jsonl.gz", "packs.json", "ped_models.json", "material_presets.json", "data.json" })
-            Skip.IfNot(File.Exists(Path.Combine(work, f)), $"Indice do SixNG ausente: {f}");
+        // Vanta's own index first (tables built by the index steps), else the imported one
+        var work = Vanta.Games.GTA6.Integration.Index.IndexStore.FindDir(TestEnv.DumpsDir, "texture_users.jsonl.gz", "packs.json", "ped_models.json", "data.json");
+        Skip.If(work is null, "ped tables not in any index folder");
         var ped = new PedIntegration { GameDir = TestEnv.GameDir, DumpsDir = TestEnv.DumpsDir, IndexDir = work };
         ped.Register(null!);
         variations = new List<Variation>();
