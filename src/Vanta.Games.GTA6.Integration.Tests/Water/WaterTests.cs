@@ -174,9 +174,8 @@ public class WaterTests
     static List<(string, byte[])>? _entries;
     static WaterData Data()
     {
-        var (a, t) = Common();
         if (_data != null) return _data;
-        _entries = TimecycleIntegration.ReadXmlEntries(a, t).Select(x => (x.Id, x.Data)).ToList();
+        _entries = TimecycleTests.CommonXml().Select(x => (x.Id, x.Data)).ToList();
         var w = WaterData.FromDocs(WaterData.XmlDocs(_entries));
         w.Keys = WaterData.TimecycleKeys(TimecycleDecoder.Decode(_entries));
         return _data = w;

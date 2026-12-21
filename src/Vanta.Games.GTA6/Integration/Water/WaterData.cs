@@ -6,12 +6,9 @@ using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
 using Vanta.Games.GTA6.Integration.Timecycle;
-using Vanta.Games.GTA6.Integration.Toc;
 using Vanta.Games.GTA6.RPF9;
 
 namespace Vanta.Games.GTA6.Integration.Water;
-
-// Port de SixNG (GPL-3.0), commit 9a248114: crates/sixng-core/src/water.rs (xml_docs, grids, timecycle_keys, settings_json, SETTINGS_ROOTS). Ver Integration\World\NOTICE.md.
 
 /// <summary>Um tile de uma camada de agua: dicionario de texturas (id "textures.rpf@..."), posicao na ordem guardada e celula (null se nao colocado).</summary>
 public sealed record WaterTile(int StoredIndex, string Entry, int? Cell);
@@ -21,7 +18,7 @@ public sealed class WaterData
 {
     public static readonly string[] SettingsRoots = { "OceanSimPresets", "OceanWaveCalmingCurves", "PatchConstants", "ShoreWavePlacementData", "EnvironmentalWaterDisturbManager" };
 
-    /// <summary>Origem do documento ("common.rpf@206000#1" no SixNG; no TOC os documentos colados viram entradas proprias) e a grade.</summary>
+    /// <summary>Source of the document ("common.rpf@206000", "#n" when one entry holds several documents) and the grid.</summary>
     public List<(string Source, WaterGrid Grid)> Grids { get; } = new();
     /// <summary>Raiz, origem e JSON de cada documento de ajustes.</summary>
     public List<(string Root, string Source, JsonNode? Json)> Settings { get; } = new();
@@ -109,11 +106,11 @@ public sealed class WaterData
     /// <summary>
     /// Posicionamento por celulas sem decodificar pixels: o archive guarda os tiles em ordem de nome, que poe as celulas na ordem de string decimal
     /// (<see cref="WaterGrid.StringOrder"/>). Uma camada cujos tiles cobrem uma faixa continua de celulas (a nevoa: 800..2111) tem o tile i na i-esima celula da faixa.
-    /// shortcut: so vale para faixas continuas; os mapas de altura e de costa tem celulas esparsas e o SixNG as acha comparando pixels com a textura de reserva (nao portado).
+    /// shortcut: only for contiguous runs; the height and shore maps have sparse cells, placed by comparing pixels with the fallback texture (not done here).
     /// </summary>
     public static int[] StringOrderRun(WaterGrid g, int firstCell, int lastCell) => WaterGrid.StringOrder(g.Cells).Where(c => c >= firstCell && c <= lastCell).ToArray();
 
-    /// <summary>A ordem guardada dos tiles colocados e estritamente crescente na ordem de string decimal das suas celulas (propriedade em que o alinhamento do SixNG se apoia).</summary>
+    /// <summary>The stored order of the placed tiles is strictly increasing in the decimal-string order of their cells (what the tile alignment relies on).</summary>
     public static bool IsMonotoneInStringOrder(WaterGrid g, IEnumerable<WaterTile> tiles)
     {
         var rank = new Dictionary<int, int>();
@@ -129,7 +126,7 @@ public sealed class WaterData
         return true;
     }
 
-    /// <summary>Le os `tile_records` de um `cells.json` / `*_tiles.json` do `sixng water -o` (referencia do SixNG).</summary>
+    /// <summary>Reads the `tile_records` of a reference `cells.json` / `*_tiles.json` tile placement file.</summary>
     public static List<WaterTile> ReadTiles(string jsonPath)
     {
         var root = JsonNode.Parse(File.ReadAllText(jsonPath, Encoding.UTF8))!;
@@ -141,8 +138,9 @@ public sealed class WaterData
 }
 
 /// <summary>
-/// Agua (common.rpf): grades, ajustes e chaves de timecycle. Leitor, sem decodificar pixels: o BC6H (nevoa), o R16 (altura) e o B8G8R8A8 (costa) estao em paginas SW_4KB_S
-/// do gfx10 e ficam com o SixNG. Sem jogo ou TOC, <see cref="Data"/> fica null.
+/// Water (common.rpf): grids, settings and timecycle keys. A reader only: the pixels (BC6H fog, R16 heights, B8G8R8A8
+/// shore) are not decoded here. Read on demand by <see cref="Load"/>, from the archive index of common.rpf or, without
+/// one, an imported table of contents. Without the game or either source, <see cref="Data"/> stays null.
 /// </summary>
 public sealed class WaterIntegration : IGta6Integration
 {
@@ -153,26 +151,13 @@ public sealed class WaterIntegration : IGta6Integration
 
     public static WaterData? Data { get; private set; }
 
-    string? _archive;
-    TocArchive? _toc;
+    public void Register(Rpf9FileManager manager) => Data = null;
 
-    public void Register(Rpf9FileManager manager)
-    {
-        Data = null;
-        _archive = null;
-        _toc = null;
-        if (string.IsNullOrEmpty(DumpsDir) || string.IsNullOrEmpty(GameDir)) return;
-        var path = Path.Combine(GameDir, "common.rpf");
-        if (!File.Exists(path)) return;
-        _toc = new JsonTocProvider(DumpsDir).Get("common.rpf");
-        if (_toc != null) _archive = path;
-    }
-
-    /// <summary>Le grades, ajustes e chaves de agua (alguns segundos). Null se o Register nao achou jogo/TOC.</summary>
+    /// <summary>Reads grids, settings and water keys (a few seconds). Null without the game or a source for common.rpf.</summary>
     public WaterData? Load()
     {
-        if (_archive == null || _toc == null) return null;
-        var entries = TimecycleIntegration.ReadXmlEntries(_archive, _toc);
+        var entries = TimecycleIntegration.ReadCommonXml(GameDir, DumpsDir);
+        if (entries == null) return null;
         var w = WaterData.FromDocs(WaterData.XmlDocs(entries));
         w.Keys = WaterData.TimecycleKeys(TimecycleDecoder.Decode(entries));
         return Data = w;
