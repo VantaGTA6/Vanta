@@ -85,7 +85,7 @@ public partial class Rpf9FileManager : ITextureLibrary
 		IEnumerable<Rpf9FileEntry> entries = source.Handle switch
 		{
 			Rpf9File archive => TextureEntries(archive),
-			IEnumerable<Rpf9FileEntry?> list => list.Where(e => e != null)!,
+			IEnumerable<Rpf9FileEntry?> list => list.OfType<Rpf9FileEntry>(),
 			_ => Enumerable.Empty<Rpf9FileEntry>(),
 		};
 		return entries.Select(e => Item(e, source.Name)).ToList();

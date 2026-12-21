@@ -15,6 +15,21 @@ public partial class ExploreForm
 		var textureMenu = new ToolStripMenuItem("Textures...") { Name = "TextureToolsMenu" };
 		textureMenu.Click += (_, _) => OpenTextureTools();
 		ToolsMenu.DropDownItems.Add(textureMenu);
+		var interiorMenu = new ToolStripMenuItem("Interiors...") { Name = "InteriorViewerMenu" };
+		interiorMenu.Click += (_, _) => OpenInteriors();
+		ToolsMenu.DropDownItems.Add(interiorMenu);
+	}
+
+	/// <summary>Interior viewer on the selected map meta file (or empty, to type a location).</summary>
+	void OpenInteriors()
+	{
+		var manager = FileManagers?.FirstOrDefault(m => m is IInteriorProvider);
+		if (manager == null)
+		{
+			MessageBox.Show(this, "No loaded game can read interiors. Set the game folder first.", "Interiors", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			return;
+		}
+		new InteriorViewerForm((IInteriorProvider)manager, manager, SelectedListFile()).Show(this);
 	}
 
 	/// <summary>The file selected in the Explorer list, if exactly one.</summary>
