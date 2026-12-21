@@ -297,6 +297,19 @@ public class WaterTests
         _out.WriteLine($"{total} entradas de tile achadas no TOC");
     }
 
+    /// <summary>The whole-world MHIU height map of common.rpf is found from the archive index (no dumps folder).</summary>
+    [SkippableFact]
+    public void WaterMask_MhiuFromArchiveIndex()
+    {
+        TestEnv.RequireGame();
+        var common = Path.Combine(TestEnv.GameDir, "common.rpf");
+        Skip.If(Vanta.Games.GTA6.Integration.Index.ArchiveIndexes.Get("common.rpf", common) == null, "No archive index of common.rpf");
+        var patches = Gta6WaterMaskBuilder.BuildMaskedPatches(null, true, TestEnv.GameDir, null, out var source);
+        _out.WriteLine($"{source}: {patches?.Length} patches");
+        Assert.Equal("common.rpf MHIU heightmap", source);
+        Assert.InRange(patches!.Length, 1, 15000);
+    }
+
     /// <summary>Fiacao: o gerenciador sai de GTA6Game.CreateFileManager e a feature se registra nele.</summary>
     [SkippableFact]
     public void Wiring_CreateFileManager_RegistersWater()
