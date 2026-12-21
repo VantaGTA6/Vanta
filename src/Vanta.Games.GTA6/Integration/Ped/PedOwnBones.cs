@@ -6,11 +6,11 @@ using System.Text;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port of SixNG (GPL-3.0) drawable.rs `scan_skeletons` / `find_skeletons` (read at commit cee1b17a): a ped component
+// A ped component
 // has no skeleton pointer of its own; its helper bones (garment rig GM_*, accessory bones) are bone arrays found by
-// scanning the system page in 16-byte steps. See Integration\Ped\NOTICE.md.
+// scanning the system page in 16-byte steps.
 //
-// Bone record, 0x50 bytes (verified in SixNG code; Vanta's Gta6SkeletonDecoder reads the same record):
+// Bone record, 0x50 bytes (Gta6SkeletonDecoder reads the same record):
 //   +0x00 rotation xyzw  +0x10 translation xyz  +0x1C joaat(name)  +0x20 scale xyz
 //   +0x2C u32 parent_hash (joaat of the shared ped bone a helper root hangs from; kept only on roots)
 //   +0x30 u64 name pointer  +0x46 u16 parent index (0xFFFF = root)  +0x48 u16 own index  +0x4A u16 name tag

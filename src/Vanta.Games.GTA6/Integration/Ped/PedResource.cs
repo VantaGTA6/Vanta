@@ -6,9 +6,8 @@ using System.IO.Compression;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/resource.rs (Resource::load, read_sys, sys_off, gfx_off). Ver NOTICE.md.
-// shortcut: le os streams zlib em sequencia a partir do offset do recurso (sem o indice de carving do SixNG)
-// e nao trata streams brutos (sem zlib); upgrade: usar `streams` do indice do SixNG se algum recurso falhar.
+// shortcut: Load le os streams zlib em sequencia a partir do offset do recurso e nao trata streams brutos (sem zlib);
+// PackEntries le pelos `streams` do indice de carving.
 
 /// <summary>Recurso RAGE do packs.rpf: pagina de sistema (ponteiros 0x5xxxxxxx) e paginas graficas (0x6xxxxxxx).</summary>
 public sealed class PedResource

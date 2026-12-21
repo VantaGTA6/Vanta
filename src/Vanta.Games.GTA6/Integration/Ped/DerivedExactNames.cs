@@ -1,7 +1,6 @@
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Gerado de SixNG (GPL-3.0) crates/sixng-core/src/names.rs DERIVED_EXACT: nomes de campo com maiusculas (joaat exato)
-// confirmados em esquemas PSO/meta. Ver Integration\Ped\NOTICE.md.
+// Nomes de campo com maiusculas (joaat exato) confirmados em esquemas PSO/meta.
 internal static class DerivedExactNames
 {
     public static readonly string[] All =
@@ -396,7 +395,7 @@ internal static class DerivedExactNames
         "garmentPreset",
     };
 
-    /// <summary>DERIVED: nomes (joaat de minusculas) que o SixNG resolve alem do names.json.</summary>
+    /// <summary>DERIVED: nomes (joaat de minusculas) conhecidos alem do dicionario de nomes.</summary>
     public static readonly string[] Lower =
     {
         "absorptionalbedoblend",

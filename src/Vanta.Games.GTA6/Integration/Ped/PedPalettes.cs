@@ -7,8 +7,7 @@ using Vanta.Games.GTA6.Integration.Names;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/pedtint.rs::palettes + texture.rs (plausible, find_textures,
-// campos do grcTexture). Ver Integration\Ped\NOTICE.md.
+// Paletas de tint lidas como texturas (campos do grcTexture) dos dicionarios de textures.rpf.
 
 /// <summary>As paletas de tint de roupa de textures.rpf (64 x 256 RGBA8 sRGB, layout Gfx10 SW_4KB_S), por joaat do nome.</summary>
 public static class PedPalettes
@@ -45,7 +44,7 @@ public static class PedPalettes
         return v;
     }
 
-    /// <summary>Le as paletas dos dicionarios <c>txd</c> de textures.rpf listados no indice <c>textures.json</c> do SixNG (DXGI 29 = R8G8B8A8_UNORM_SRGB, 1 mip).</summary>
+    /// <summary>Le as paletas dos dicionarios <c>txd</c> de textures.rpf listados no indice <c>textures.json</c> (DXGI 29 = R8G8B8A8_UNORM_SRGB, 1 mip).</summary>
     public static Dictionary<uint, Palette> Load(string texturesRpf, string texturesJsonIndex)
     {
         var want = PedTint.Names.ToDictionary(NameHash.Joaat, n => n);

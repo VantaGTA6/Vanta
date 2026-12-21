@@ -61,7 +61,8 @@ public sealed class PedIntegration : IGta6Integration
         if (!_models.TryGetValue(NameHash.Joaat(model.ToLowerInvariant()), out var row))
             throw new KeyNotFoundException($"{model} nao esta na lista de outfits (ped_models.json)");
         _names ??= PedLook.LoadPackNames(Idx("packs.json"));
-        _tu ??= TexUsers.Load(Idx("texture_users.jsonl.gz"));
+        // without the texture users an item is found only by its name tags and asset GUID (no texture match, no texture remap)
+        if (_tu is null && IndexFile("texture_users.jsonl.gz") is { } tu) _tu = TexUsers.Load(tu);
         _lib ??= MatLib.LoadFromData(Game("data.rpf"), Idx("data.json"));
         if (_assets is null && IndexFile("asset_drawables.json") is { } ad) _assets = AssetDrawables.Load(ad);
         var res = PedResource.Load(Game("packs.rpf"), (long)row.Resource);

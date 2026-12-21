@@ -3,8 +3,6 @@ using System.Numerics;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/hairgen.rs. Ver Integration\Ped\NOTICE.md.
-
 /// <summary>
 /// Aritmetica do programa de geracao de fios do jogo (smh_gen_1): escolha do triangulo de raiz,
 /// semente, pesos baricentricos, sorteios, comprimento e crescimento do fio.

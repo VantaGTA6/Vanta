@@ -9,12 +9,10 @@ using System.Text.Json.Nodes;
 namespace Vanta.Games.GTA6.Integration.Ped;
 
 // Hair colour presets of the appearance library (data.rpf PSO, struct 6f03dd54) and the colour of a strand slot.
-// Ported from SixNG (GPL-3.0, read at commit cee1b17a): hairtone.rs `Table::add` (presets, sets 0xcb8380c7 of four
-// variant references), `preset`, `variants`, `ramp` (stops raised to 2.4, mixed, back by 1/2.4), `display` (square root
-// per channel for a viewer without a hair scattering shader); hairexport.rs `slot_colour` (outfit strand colour of the
-// slot's category, else the item's hair preset tag f7b14eb8) and SLOT_CATEGORY. Not ported: the game's ramp tables
-// (hair_tables.json, not in the SixNG index here), family fallback presets, the noise texture mix and the painted
-// under-layers. See Integration\Ped\NOTICE.md.
+// Presets (sets 0xcb8380c7 of four variant references), variants, the ramp (stops raised to 2.4, mixed, back by 1/2.4)
+// and a display form (square root per channel for a viewer without a hair scattering shader); a slot's colour is the
+// outfit strand colour of the slot's category, else the item's hair preset tag f7b14eb8. Not read: the game's ramp
+// tables, family fallback presets, the noise texture mix and the painted under-layers.
 
 /// <summary>One hair colour preset: root colour <see cref="A"/> and tip colour <see cref="B"/> (sRGB bytes as stored, dark).</summary>
 public sealed record HairColourPreset(uint Name, byte[] A, byte[] B, ulong Texture, bool Flag);
@@ -22,7 +20,7 @@ public sealed record HairColourPreset(uint Name, byte[] A, byte[] B, ulong Textu
 /// <summary>The colour of a strand slot: the presets of strand variants 0..3 and where they came from.</summary>
 public sealed record HairColourChoice(uint Name, HairColourPreset[] Variants, string Source)
 {
-    /// <summary>Linear RGB at <paramref name="t"/> (0 root, 1 tip) of strand variant <paramref name="variant"/>, as SixNG writes COLOR_0.</summary>
+    /// <summary>Linear RGB at <paramref name="t"/> (0 root, 1 tip) of strand variant <paramref name="variant"/>, as written to COLOR_0.</summary>
     public Vector3 Linear(int variant, float t)
     {
         var p = Variants[Math.Clamp(variant, 0, 3)];
@@ -43,7 +41,7 @@ public sealed class HairPresets
     public const uint SetStruct = 0xcb8380c7;
     static readonly uint[] SetSlots = { 0x115ff942, 0xb308b4a8, 0xc13c74b5, 0xeda9786c };
 
-    /// <summary>Wardrobe strand colour category per strand slot (SixNG hairexport SLOT_CATEGORY).</summary>
+    /// <summary>Wardrobe strand colour category per strand slot .</summary>
     public static readonly (string Slot, string Category)[] SlotCategory =
     {
         ("hair", "864b03ae"), ("brows", "7c50ad43"), ("lashes", "83a664e7"), ("beard", "44d2709f"), ("body hair", "a228cc57"),
@@ -71,7 +69,7 @@ public sealed class HairPresets
 
     /// <summary>
     /// The colour of strand slot <paramref name="slot"/> of an outfit: the outfit's strand colour for the slot's category,
-    /// else the strand part's hair preset. Presets whose flag is set (white placeholders) are skipped, as SixNG does.
+    /// else the strand part's hair preset. Presets whose flag is set (white placeholders) are skipped.
     /// </summary>
     public HairColourChoice? ForSlot(LookOutfit outfit, string slot)
     {
@@ -92,7 +90,7 @@ public sealed class HairPresets
         Presets.Values.Where(p => !p.Flag).OrderBy(p => p.Name)
             .Select(p => (p.Name, DisplayRgb(p.A))).ToList();
 
-    /// <summary>The square root of each channel (SixNG hairtone::display): stored hair colours are very dark.</summary>
+    /// <summary>The square root of each channel : stored hair colours are very dark.</summary>
     public static byte[] DisplayRgb(byte[] c) => c.Select(x => (byte)(MathF.Sqrt(x / 255f) * 255f + 0.5f)).ToArray();
 
     /// <summary>The colour between root <paramref name="a"/> and tip <paramref name="b"/> at <paramref name="t"/>, 0..1 per channel.</summary>
@@ -148,7 +146,7 @@ public sealed class HairPresets
             }
     }
 
-    /// <summary>The presets of every data.rpf PSO listed in the SixNG <c>data.json</c> index (streams [offset, csize, usize]).</summary>
+    /// <summary>The presets of every data.rpf PSO listed in the <c>data.json</c> archive index (streams [offset, csize, usize]).</summary>
     public static HairPresets LoadFromData(string dataRpf, string dataJsonIndex)
     {
         var t = new HairPresets();

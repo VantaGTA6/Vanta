@@ -59,7 +59,7 @@ public static class IndexBuilder
     };
 
     /// <summary>The derived tables, in build order.</summary>
-    public static readonly List<IIndexStep> Steps = new()
+    public static readonly List<IIndexStep> Steps = new(Ped.PedTables.Steps)
     {
         new Names.NamesStep(),
         new Materials.ShaderEffectsStep(),

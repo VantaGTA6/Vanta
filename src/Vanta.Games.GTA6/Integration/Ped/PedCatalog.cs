@@ -51,7 +51,7 @@ public static class PedCatalog
     {
         if (m.Length < 4) return false;
         var t = m.Split('_');
-        if (t[0] is "char" or "fchar" or "s01") return false; // shared body/clothing libraries (SixNG outfit_prefix)
+        if (t[0] is "char" or "fchar" or "s01") return false; // shared body/clothing libraries
         // at least two tokens (`cs_ali_00`, `player_story000_00`); Build lists only prefixes with a head or an outfit row
         return t.Length >= 2 && t.All(x => x.Length > 0);
     }

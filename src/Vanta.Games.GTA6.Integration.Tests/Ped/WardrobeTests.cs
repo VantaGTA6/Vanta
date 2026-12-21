@@ -125,10 +125,10 @@ public class WardrobeTests
         var res = PedResource.Load(Path.Combine(TestEnv.GameDir, "packs.rpf"), 0x63b7010);
         var meta = Meta7a.Parse(res);
         Assert.NotNull(meta);
-        var work = Path.Combine(TestEnv.DumpsDir, "..", "..", "tools", "SixNG", "work", "index");
-        var tuPath = Path.Combine(work, "texture_users.jsonl.gz");
-        var packs = Path.Combine(work, "packs.json");
-        Skip.IfNot(File.Exists(tuPath) && File.Exists(packs), "Indices importados (texture_users, packs.json) ausentes");
+        var work = Vanta.Games.GTA6.Integration.Index.IndexStore.FindDir(TestEnv.DumpsDir, "texture_users.jsonl.gz", "packs.json");
+        Skip.If(work is null, "texture_users.jsonl.gz and packs.json not in any index folder");
+        var tuPath = Path.Combine(work!, "texture_users.jsonl.gz");
+        var packs = Path.Combine(work!, "packs.json");
         var tu = TexUsers.Load(tuPath);
         var pre = Wardrobe.Prefixes(PedRef.PackDrawableNames(packs));
         var doc = JsonDocument.Parse(File.ReadAllText(PedRef.Path_("ped_variations.json")).TrimStart('\uFEFF'));

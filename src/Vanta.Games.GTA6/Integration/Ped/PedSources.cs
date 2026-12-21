@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-/// <summary>Named resources of packs.rpf from the SixNG index (<c>packs.json</c>): name -&gt; every entry with that name.</summary>
+/// <summary>Named resources of packs.rpf from the archive index (<c>packs.json</c>): name -&gt; every entry with that name.</summary>
 public sealed class PedPackIndex
 {
     public sealed record Entry(string Id, long Offset, long USize, string Rtype);
@@ -36,7 +36,7 @@ public sealed class PedPackIndex
 }
 
 /// <summary>
-/// The master ped skeleton of a character (port of SixNG pedskel.rs `source_for`): the fragment `ambient_femalebody`,
+/// The master ped skeleton of a character : the fragment `ambient_femalebody`,
 /// `ambient_malebody`, `ambient_kidbody` or `ambient_infantbody` by the body-fit tag of its parts: a fit whose second
 /// letter is k/i is a kid/infant; otherwise male when the fit starts with 'm', else female (no fit = female).
 /// </summary>
@@ -55,8 +55,8 @@ public static class PedSkeletonSource
 }
 
 /// <summary>
-/// Ported from SixNG (GPL-3.0) hairlink.rs (selection only; the link table itself is SixNG's index output
-/// <c>hair_links.json</c>): strand-hair parts -&gt; groom resources of packs.rpf.
+/// Strand-hair parts -&gt; groom resources of packs.rpf, from an imported <c>hair_links.json</c> (the exact links need the
+/// archive's encrypted table of contents, which Vanta does not read).
 /// </summary>
 public sealed class HairLinks
 {

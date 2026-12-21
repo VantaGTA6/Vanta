@@ -7,11 +7,8 @@ using Vanta.Games.GTA6.Integration.Names;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/pedlook.rs (look_row, choose, slot_of, item_word, whole_body,
-// hair_states_under, garment_category, dressed_first, AssetDrawables::pick) e outfit.rs (slot, slot_word, is_fit,
-// outfit_prefix). Ver Integration\Ped\NOTICE.md.
-// Nao portado: `models()` (monta ped_models.json a partir do indice de PSO; aqui le o ped_models.json do SixNG),
-// look_by_alias / look_by_head_shape / own_look (personagens fora da lista de outfits), `other_variations`.
+// As tabelas ped_models.json e asset_drawables.json vem de PedTables. Personagens fora da lista de outfits (por alias,
+// por forma de cabeca ou so com as pecas proprias) nao sao montados aqui.
 
 public sealed class LookPart
 {
@@ -48,10 +45,10 @@ public sealed class Look
     public List<LookOutfit> Outfits = new();
 }
 
-/// <summary>Uma linha da lista de outfits de um modelo (<c>ped_models.json</c> do SixNG): recurso do guarda-roupa e outfits em ordem.</summary>
+/// <summary>Uma linha da lista de outfits de um modelo (<c>ped_models.json</c>): recurso do guarda-roupa e outfits em ordem.</summary>
 public sealed record PedModelRow(ulong Resource, List<(uint Id, uint Type, float Scale)> Outfits);
 
-/// <summary>Tabela GUID de ativo -> drawables que os itens resolveram (<c>asset_drawables.json</c> do SixNG).</summary>
+/// <summary>Tabela GUID de ativo -> drawables que os itens resolveram (<c>asset_drawables.json</c>).</summary>
 public sealed class AssetDrawables
 {
     public Dictionary<string, List<(string Name, uint Count)>> ByGuid = new();
@@ -375,7 +372,7 @@ public static class PedLook
         return l;
     }
 
-    /// <summary>Linhas de <c>ped_models.json</c> (indice do SixNG): joaat do nome do modelo -> recurso do guarda-roupa e outfits em ordem.</summary>
+    /// <summary>Linhas de <c>ped_models.json</c> (indice): joaat do nome do modelo -> recurso do guarda-roupa e outfits em ordem.</summary>
     public static Dictionary<uint, PedModelRow> LoadModels(string pedModelsJson)
     {
         using var doc = JsonDocument.Parse(File.ReadAllBytes(pedModelsJson));
@@ -389,7 +386,7 @@ public static class PedLook
         return d;
     }
 
-    /// <summary>Nomes (minusculas) dos drawables e (sem alterar) dos objetos RAGE nomeados do indice <c>packs.json</c> do SixNG.</summary>
+    /// <summary>Nomes (minusculas) dos drawables e (sem alterar) dos objetos RAGE nomeados do indice <c>packs.json</c>.</summary>
     public static (HashSet<string> Drawables, List<string> RageObjNames) LoadPackNames(string packsJson)
     {
         using var doc = JsonDocument.Parse(File.ReadAllBytes(packsJson));

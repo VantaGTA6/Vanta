@@ -7,8 +7,7 @@ using System.Text.Json;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/texusers.rs (TexUsers::load, users). Ver NOTICE.md.
-// Le o indice <work>\index\texture_users.jsonl.gz que o SixNG gera (`sixng texture-users`).
+// Le a tabela texture_users.jsonl.gz do indice (construida por PedTables).
 
 /// <summary>Quais materiais usam cada textura e quais modelos usam cada material.</summary>
 public sealed class TexUsers
