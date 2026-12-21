@@ -11,8 +11,8 @@ namespace Vanta.Games.GTA6.Integration.Vehicles;
 public readonly record struct WheelDisc(Vector3 Centre, float Radius, float HalfWidth);
 
 /// <summary>
-/// Wheel collision discs of a vehicle fragment. Ported from SixNG (GPL-3.0) sixng-core/src/bounds.rs <c>wheel_discs</c>:
-/// the fragment's physics is an embedded composite bound (type 6, not at the root); each wheel is a child of type 8, a disc
+/// Wheel collision discs of a vehicle fragment. The
+/// fragment's physics is an embedded composite bound (type 6, not at the root); each wheel is a child of type 8, a disc
 /// on the X axis: +0x14 radius, +0x2C margin = half the width, bbox max = (margin, radius, radius). The child's transform
 /// (translation at +48 of its 4x4) puts it on the wheel bone's pivot. A second, thinner disc per wheel is the brake disc.
 /// </summary>
@@ -53,7 +53,7 @@ public static class VehicleWheelDiscs
         return outList;
     }
 
-    /// <summary>The wheel's disc at a wheel bone's pivot: the largest disc on its axle line (SixNG vehexport tolerances).</summary>
+    /// <summary>The wheel's disc at a wheel bone's pivot: the largest disc on its axle line.</summary>
     public static WheelDisc? ForPivot(IReadOnlyList<WheelDisc> discs, Vector3 pivot) =>
         discs.Where(d => MathF.Abs(d.Centre.X - pivot.X) < 0.15f && MathF.Abs(d.Centre.Y - pivot.Y) < 0.03f && MathF.Abs(d.Centre.Z - pivot.Z) < 0.03f)
              .OrderByDescending(d => d.Radius).Cast<WheelDisc?>().FirstOrDefault();

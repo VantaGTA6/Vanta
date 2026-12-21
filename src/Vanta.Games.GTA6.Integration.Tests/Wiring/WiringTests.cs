@@ -96,7 +96,7 @@ public class WiringTests
     [InlineData("common", 418, 149)]   // common.rpf: 418 arquivos, 149 protegidos
     [InlineData("packs", 172, 11)]     // contagens da tabela raiz no dump (01_02_toc_names.md)
     [InlineData("data", 699, 276)]
-    public void TocTree_RootEntries_MatchSixng(string name, int files, int prot)
+    public void TocTree_RootEntries_MatchReference(string name, int files, int prot)
     {
         Boot();
         var (_, root) = Tree(name);
@@ -238,7 +238,7 @@ public class WiringTests
     }
 
     [SkippableFact]
-    public void Map_StreamerLoadsTheCellLikeTheSixngCount()
+    public void Map_StreamerLoadsTheCellLikeTheReferenceCount()
     {
         Boot();
         var streamer = new MapStreamer(MapIntegration.Dump);
@@ -287,7 +287,7 @@ public class WiringTests
     }
 
     [Fact]
-    public void ModelOffset_ParsesTheSixngId()
+    public void ModelOffset_ParsesTheReferenceId()
     {
         Assert.Equal(0x1ecb29010L, MapStreamer.ModelOffset("levels.rpf@1ecb29010"));
         Assert.Throws<FormatException>(() => MapStreamer.ModelOffset("levels.rpf"));

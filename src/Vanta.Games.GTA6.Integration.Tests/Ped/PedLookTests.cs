@@ -99,7 +99,7 @@ public class PedLookTests
         return ped.LoadLook("player_story000_00");
     }
     [SkippableFact]
-    public void Lucia_AllOutfits_MatchSixngPedLook()
+    public void Lucia_AllOutfits_MatchReferencePedLook()
     {
         var look = LuciaLook(out _);
         using var doc = PedRef.Json("ped_look.json");

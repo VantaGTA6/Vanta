@@ -39,7 +39,7 @@ public class PathsTests
     static void Near(double want, double got, double tol = 1e-3) => Assert.True(Math.Abs(want - got) <= tol, $"esperado {want}, obtido {got}");
 
     [SkippableFact]
-    public void Counts_MatchSixngAndPaperSpec()
+    public void Counts_MatchReferenceAndPaperSpec()
     {
         var r = Ref(); var g = Open();
         Assert.Equal(63808, g.Nodes.Count);                                  // no total
@@ -68,7 +68,7 @@ public class PathsTests
     }
 
     [SkippableFact]
-    public void Aggregates_MatchSixng()
+    public void Aggregates_MatchReference()
     {
         var r = Ref(); var g = Open();
         Assert.Equal(r.GetProperty("sum_length").GetInt64(), g.Links.Sum(l => (long)l.Length));
@@ -85,7 +85,7 @@ public class PathsTests
     }
 
     [SkippableFact]
-    public void SampledNodesAndLinks_MatchSixng()
+    public void SampledNodesAndLinks_MatchReference()
     {
         var r = Ref(); var g = Open();
         foreach (var e in r.GetProperty("node_sample").EnumerateArray())
@@ -119,7 +119,7 @@ public class PathsTests
     }
 
     [SkippableFact]
-    public void SampledJunctions_MatchSixng()
+    public void SampledJunctions_MatchReference()
     {
         var r = Ref(); var g = Open();
         foreach (var e in r.GetProperty("junction_sample").EnumerateArray())

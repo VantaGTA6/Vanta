@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace Vanta.Games.GTA6.Integration.Vehicles;
 
 /// <summary>
-/// Named model entries of one archive (from SixNG's index, e.g. work\index\levels.json): name -&gt; its drawable (dr) and
+/// Named model entries of one archive (from the archive index, e.g. levels.json): name -&gt; its drawable (dr) and
 /// fragment (ft) entries. Vehicles, their tuning parts, rims and tyres live in levels.rpf.
 /// </summary>
 public sealed class VehicleModelIndex
@@ -24,7 +24,7 @@ public sealed class VehicleModelIndex
         l.Add(e);
     }
 
-    /// <summary>Read the dr/ft entries of a SixNG archive index (streamed: levels.json is about 100 MB).</summary>
+    /// <summary>Read the dr/ft entries of an archive index (streamed: levels.json is about 100 MB).</summary>
     public static VehicleModelIndex Load(string indexJson)
     {
         var ix = new VehicleModelIndex { Archive = Path.GetFileNameWithoutExtension(indexJson) + ".rpf" };
@@ -70,14 +70,14 @@ public sealed class VehicleModelIndex
 }
 
 /// <summary>
-/// Vehicle catalog by name, ported from Vice Lens (MIT) lens/vehicles.rs: a vehicle is a body <c>&lt;name&gt;_hi</c>
+/// Vehicle catalog by name: a vehicle is a body <c>&lt;name&gt;_hi</c>
 /// (the detailed level; <c>_mid</c> and the bare name are farther levels) with tuning parts named after it
 /// (<c>&lt;name&gt;_bonnet_02</c>, <c>&lt;name&gt;_spoiler_mu_04</c> ...); wheels are apart: rims <c>rim_&lt;style&gt;_&lt;nnn&gt;</c>
 /// and tyres <c>tyre_&lt;kind&gt;_&lt;nnn&gt;</c>, both modelled around a unit hub and scaled to the vehicle when fitted.
 /// </summary>
 public static class VehicleCatalog
 {
-    /// <summary>Words that name tuning parts, after the vehicle's name (Vice Lens PARTS).</summary>
+    /// <summary>Words that name tuning parts, after the vehicle's name .</summary>
     public static readonly string[] PartWords =
     {
         "bonnet", "bumf", "bumr", "spoiler", "skirt", "exhaust", "exh", "roof", "grille", "wing", "splitter", "diffuser", "canard",
@@ -169,8 +169,7 @@ public static class VehicleCatalog
     }
 
     /// <summary>
-    /// Default wheel for a vehicle without its configuration table (not read yet): a street rim and a car tyre, as the
-    /// Vice Lens showroom starts; a two-wheeler (wheel bones on the centre line) takes motorbike styles.
+    /// Default wheel for a vehicle without its configuration table (not read yet): a street rim and a car tyre; a two-wheeler (wheel bones on the centre line) takes motorbike styles.
     /// </summary>
     public static (string? Rim, string? Tyre) DefaultWheel(IReadOnlyList<string> rims, IReadOnlyList<string> tyres, bool twoWheeler = false)
     {

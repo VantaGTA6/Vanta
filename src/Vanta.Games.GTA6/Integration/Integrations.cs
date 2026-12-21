@@ -16,7 +16,7 @@ using Vanta.Games.GTA6.RPF9;
 namespace Vanta.Games.GTA6.Integration;
 
 /// <summary>
-/// Ponto unico de registro das features SixNG. Ordem fixa por dependencia: Names, Toc, Materials (usa Names), Anim, Map, Ped.
+/// Ponto unico de registro das features do GTA VI. Ordem fixa por dependencia: Names, Toc, Materials (usa Names), Anim, Map, Ped.
 /// <paramref name="dumpsDir"/> vem da Setting GTA6.SixngDumps (ver <see cref="GTA6Game.DumpsFolder"/>); pasta ausente nao lanca:
 /// cada feature fica sem dados (Dictionary/Db/Dump = null) e o Vanta segue com o comportamento anterior.
 /// </summary>

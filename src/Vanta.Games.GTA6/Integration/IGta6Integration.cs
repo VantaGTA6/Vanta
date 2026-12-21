@@ -3,7 +3,7 @@ using Vanta.Games.GTA6.RPF9;
 namespace Vanta.Games.GTA6.Integration;
 
 /// <summary>
-/// Contrato de uma feature integrada (ex.: SixNG). Cada feature expõe uma classe pública que implementa
+/// Contrato de uma feature integrada (nomes, materiais, mapa, peds...). Cada feature expõe uma classe pública que implementa
 /// esta interface em Vanta.Games.GTA6.Integration.&lt;Feature&gt;. O integrador chama Register uma vez,
 /// depois que o Rpf9FileManager foi criado.
 /// </summary>

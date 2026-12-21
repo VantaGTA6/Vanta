@@ -39,7 +39,7 @@ public class NativePedCompleteTests
     };
 
     [Fact]
-    public void Hides_MasksAndTwins_AsSixng()
+    public void Hides_MasksAndTwins_AsReference()
     {
         var parts = Outfit();
         var twins = PedHides.CullTwins(parts, n => n.EndsWith("_cull_00"));

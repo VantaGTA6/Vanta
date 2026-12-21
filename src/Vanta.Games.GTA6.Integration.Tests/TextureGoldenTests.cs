@@ -17,7 +17,7 @@ public class TextureGoldenTests
         "E59B7F2F2DFABF1E47A863EECD98ECDCFB8F02A3DB16E6B2526ABC56D5014C67", "845FE78E4A3BDACC1FBAB5A88BF1AB614E24136E09286C16E4E03DDC747D293A")]
     [InlineData(31, "89406660B2B3B8B66E7615BB494FA9D6745F94071F3C57659BA428E89D79C5D0",
         "3023BC07B20343ECD2C2A07A0548C974901BE4BCC5DFA9778605671A6767E754", "53DD757FF69757BF97B811EFCD4943C80CF5172EFCAE75684F8B12FCE6CEE899")]
-    public void GraphicsArraySlice_MatchesSixNg(int slice, string mipChainHash, string topMipHash, string secondMipHash)
+    public void GraphicsArraySlice_MatchesReference(int slice, string mipChainHash, string topMipHash, string secondMipHash)
     {
         var archive = TestEnv.OpenArchive(TestEnv.FindTtpf("ttdb_graphics"));
         var entry = Assert.Single(archive.AllEntries.OfType<RPF9.Rpf9FileEntry>(),

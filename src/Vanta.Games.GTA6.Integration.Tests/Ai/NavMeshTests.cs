@@ -52,7 +52,7 @@ public class NavMeshTests
     }
 
     [SkippableFact]
-    public void Tiles_MatchSixngReference()
+    public void Tiles_MatchReference()
     {
         foreach (var r in Refs())
         {

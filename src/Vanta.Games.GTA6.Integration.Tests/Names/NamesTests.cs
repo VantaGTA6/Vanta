@@ -48,7 +48,7 @@ public class NamesTests
     }
 
     [Fact]
-    public void AssetId_SixNgVectors()
+    public void AssetId_ReferenceVectors()
     {
         // vetores conhecidos: modelo -> asset id do elemento do pack de veiculos
         Assert.Equal(0x2da250cdad02445cUL, NameHash.AssetId("declasse500_bumf_01"));
@@ -114,7 +114,7 @@ public class NamesTests
     // Nao circular: o hash do parametro vem dos registros de shader do JOGO (food_trailer_02a e ped_tshirt); o nome vem do
     // shader_effects.json (importado). O dicionario resolve esse hash para o mesmo nome, e joaat(nome) == hash do jogo.
     [SkippableFact]
-    public void ShaderParameters_GameHashes_ResolveToSixngNames()
+    public void ShaderParameters_GameHashes_ResolveToReferenceNames()
     {
         TestEnv.RequireGame();
         var d = Dict;

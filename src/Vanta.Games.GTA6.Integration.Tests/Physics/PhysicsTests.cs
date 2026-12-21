@@ -343,7 +343,7 @@ public class PhysicsTests
     }
 
     [SkippableFact]
-    public void Fragments_Samples_MatchSixngFieldByField()
+    public void Fragments_Samples_MatchReferenceFieldByField()
     {
         TestEnv.RequireGame();
         Skip.IfNot(File.Exists(Archive("levels.rpf")), "levels.rpf ausente");
@@ -381,7 +381,7 @@ public class PhysicsTests
     }
 
     [SkippableFact]
-    public void Fragments_CensusSample_MatchSixngSummary()
+    public void Fragments_CensusSample_MatchReferenceSummary()
     {
         TestEnv.RequireGame();
         Skip.IfNot(File.Exists(Archive("levels.rpf")), "levels.rpf ausente");
@@ -400,7 +400,7 @@ public class PhysicsTests
     static string? RefDir => TestEnv.Setting("PHYS_REF_DIR");
 
     [SkippableFact]
-    public void Fragments_Full_MatchSixngAggregates()
+    public void Fragments_Full_MatchReferenceAggregates()
     {
         Skip.IfNot(Environment.GetEnvironmentVariable("PHYS_FULL") == "1", "defina PHYS_FULL=1 (varre os 50.802 ft de levels.rpf, minutos)");
         TestEnv.RequireGame();
@@ -493,7 +493,7 @@ public class PhysicsTests
     }
 
     [SkippableFact]
-    public void Cloth_Samples_MatchSixngReader()
+    public void Cloth_Samples_MatchReferenceReader()
     {
         TestEnv.RequireGame();
         Skip.IfNot(File.Exists(Archive("packs.rpf")), "packs.rpf ausente");
@@ -510,7 +510,7 @@ public class PhysicsTests
     }
 
     [SkippableFact]
-    public void Cloth_Full_MatchSixngCensus()
+    public void Cloth_Full_MatchReferenceCensus()
     {
         Skip.IfNot(Environment.GetEnvironmentVariable("PHYS_FULL") == "1", "defina PHYS_FULL=1 (varre 18.628 recursos de packs.rpf)");
         TestEnv.RequireGame();

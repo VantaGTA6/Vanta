@@ -52,7 +52,7 @@ public class MatLibTests
     }
 
     [SkippableFact]
-    public void Library_LoadsThePresetsTheSixngIndexListed()
+    public void Library_LoadsThePresetsTheReferenceIndexListed()
     {
         var lib = Lib();
         using var doc = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Work, "material_presets.json")));
@@ -65,7 +65,7 @@ public class MatLibTests
     }
 
     [SkippableFact]
-    public void Colours_Surfaces_AndTiles_MatchSixngForEveryPreset()
+    public void Colours_Surfaces_AndTiles_MatchReferenceForEveryPreset()
     {
         var lib = Lib();
         using var doc = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Work, "material_presets.json")));
@@ -117,7 +117,7 @@ public class MatLibTests
     }
 
     [SkippableFact]
-    public void Lucia_PresetColours_MatchSixngPedLook()
+    public void Lucia_PresetColours_MatchReferencePedLook()
     {
         var lib = Lib();
         using var look = PedRef.Json("ped_look.json");

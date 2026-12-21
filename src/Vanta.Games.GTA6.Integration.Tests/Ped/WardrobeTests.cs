@@ -137,7 +137,7 @@ public class WardrobeTests
     }
 
     [SkippableFact]
-    public void Lucia_Variations_MatchSixngPedVariations()
+    public void Lucia_Variations_MatchReferencePedVariations()
     {
         var vs = LuciaVariations(out var reference);
         var refVars = reference.EnumerateArray().ToList();
@@ -201,7 +201,7 @@ public class WardrobeTests
     }
 
     [SkippableFact]
-    public void Lucia_Outfit_CountAndFirstOutfit_MatchSixngPedLook()
+    public void Lucia_Outfit_CountAndFirstOutfit_MatchReferencePedLook()
     {
         var vs = LuciaVariations(out var reference);
         using var look = PedRef.Json("ped_look.json");

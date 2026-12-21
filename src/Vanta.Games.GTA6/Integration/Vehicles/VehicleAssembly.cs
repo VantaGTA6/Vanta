@@ -32,19 +32,18 @@ public sealed class VehicleAssemblyResult
 }
 
 /// <summary>
-/// Assemble a vehicle into one drawable rigged to the body's skeleton (ported in spirit from SixNG (GPL-3.0)
-/// sixng-core/src/vehexport.rs and Vice Lens (MIT) lens/vehicles.rs):
+/// Assemble a vehicle into one drawable rigged to the body's skeleton:
 /// <list type="bullet">
 /// <item>the body's geometry stays as it is (model space, each vertex on its own bone);</item>
 /// <item>wheels: the rim and tyre models on every wheel bone, at the centre and radius of the wheel's collision disc,
 /// mirrored on the right (x &gt; 0); rim and tyre are scaled alike, to the tyre's radius, so the rim's share of the wheel is
-/// the models' own (SixNG); a wheel bone without its disc gets a radius estimated from the body's height (Vice Lens),
+/// the models' own; a wheel bone without its disc gets a radius estimated from the body's height (Vice Lens),
 /// reported; a body without any disc (aircraft, boats) gets no wheels;</item>
 /// <item>tuning parts: modelled around the bone they hang on (or the vehicle's own space). The bone is taken from the user,
 /// else chosen by fit: the frame whose placement best overlaps the body's own piece on that bone (bounding-box IoU).
-/// A good fit (IoU &gt;= <see cref="ReplaceFit"/>) replaces that piece: its body triangles are dropped (SixNG drops the
-/// triangles of the bones an element replaces; its element records are not read here). A poor fit falls back to the
-/// Vice Lens table of part kinds (bonnet -&gt; bonnet bone, bumf -&gt; bumper_f ...), else the vehicle's space;</item>
+/// A good fit (IoU &gt;= <see cref="ReplaceFit"/>) replaces that piece: its body triangles are dropped (the
+/// vehicle's element records, which name the bones a part replaces, are not read here). A poor fit falls back to the
+/// table of part kinds (bonnet -&gt; bonnet bone, bumf -&gt; bumper_f ...), else the vehicle's space;</item>
 /// <item>parts and wheels are skinned rigidly to their bone, so the GLB's doors, bonnet and wheels move with the rig.</item>
 /// </list>
 /// </summary>
@@ -53,7 +52,7 @@ public static class VehicleAssembler
     public const float ReplaceFit = 0.45f;
     const float MinFit = 0.15f;
 
-    /// <summary>Vice Lens TUNING: the bone a part kind is built around, when the fit does not tell (right parts take the right bone).</summary>
+    /// <summary>The bone a part kind is built around, when the fit does not tell (right parts take the right bone).</summary>
     static readonly Dictionary<string, (string[] Bones, string? Right)> KindBones = new(StringComparer.OrdinalIgnoreCase)
     {
         ["bonnet"] = (new[] { "bonnet" }, null),
@@ -67,7 +66,7 @@ public static class VehicleAssembler
         ["exh"] = (new[] { "exhaust" }, "exhaust_2"),
     };
 
-    /// <summary>Part kinds that take the place of a body panel (Vice Lens TUNING "replaces"); others are added on top.</summary>
+    /// <summary>Part kinds that take the place of a body panel ; others are added on top.</summary>
     public static bool Replacing(string kind) => kind is "bonnet" or "bumf" or "bumr" or "exhaust" or "exh";
 
     public readonly record struct Box(Vector3 Min, Vector3 Max)

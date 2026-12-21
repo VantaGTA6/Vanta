@@ -73,7 +73,7 @@ public class NativePedGoldenTests
     }
 
     [SkippableFact]
-    public void Lucia_UnionSkeletonAndHelperBinds_MatchSixng()
+    public void Lucia_UnionSkeletonAndHelperBinds_MatchReference()
     {
         PedRef.Require("outfit.log");
         var glb = PedRef.Path_("lucia.glb");
@@ -118,7 +118,7 @@ public class NativePedGoldenTests
     }
 
     [SkippableFact]
-    public void Lucia_ExportedGlb_HasSixngJointsAndTriangles()
+    public void Lucia_ExportedGlb_HasReferenceJointsAndTriangles()
     {
         PedRef.Require("outfit.log");
         var r = AssembleLucia();
@@ -146,7 +146,7 @@ public class NativePedGoldenTests
     }
 
     [SkippableFact]
-    public void Lucia_HairLinksAndHairGlb_MatchSixng()
+    public void Lucia_HairLinksAndHairGlb_MatchReference()
     {
         PedRef.Require("outfit.log");
         var refHair = PedRef.Path_("lucia.hair.glb");

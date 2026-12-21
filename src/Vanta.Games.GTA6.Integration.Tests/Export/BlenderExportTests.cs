@@ -87,7 +87,7 @@ public class BlenderExportTests
     }
 
     [SkippableFact]
-    public void Door_SkinMatchesSixng()
+    public void Door_SkinMatchesReference()
     {
         RequireRef(DoorRef);
         var r = ExportDoor(OutDir("door_skin"), textures: false);
@@ -186,7 +186,7 @@ public class BlenderExportTests
     }
 
     [SkippableFact]
-    public void Door_MaterialsAndTexturesMatchSixng()
+    public void Door_MaterialsAndTexturesMatchReference()
     {
         RequireRef(DoorRef);
         EnsureMaterialsDb();
@@ -248,7 +248,7 @@ public class BlenderExportTests
 
     /// <summary>Tint (paleta embutida -> COLOR_0) e alphaMode iguais a referencia.</summary>
     [SkippableFact]
-    public void Door_TintAndAlphaMatchSixng()
+    public void Door_TintAndAlphaMatchReference()
     {
         RequireRef(DoorRef);
         EnsureMaterialsDb();
@@ -297,9 +297,9 @@ public class BlenderExportTests
         Assert.Equal(total, equal);
 
         // alphaMode per material, matched by base colour hash
-        string Albedo(System.Text.Json.JsonElement m, bool sixng)
+        string Albedo(System.Text.Json.JsonElement m, bool reference)
         {
-            if (!sixng) return m.GetProperty("extras").GetProperty("albedo").GetString();
+            if (!reference) return m.GetProperty("extras").GetProperty("albedo").GetString();
             foreach (var t in m.GetProperty("extras").GetProperty("textures").EnumerateArray())
                 if (t.TryGetProperty("param_name", out var pn) && pn.ValueKind == System.Text.Json.JsonValueKind.String && pn.GetString() == "diffusetex")
                     return t.GetProperty("hash64").GetString();
@@ -318,7 +318,7 @@ public class BlenderExportTests
     }
 
     [SkippableFact]
-    public void Trailer_StaticGeometryMatchesSixng()
+    public void Trailer_StaticGeometryMatchesReference()
     {
         RequireRef(TrailerRef);
         var arc = TestEnv.OpenArchive("levels.rpf");

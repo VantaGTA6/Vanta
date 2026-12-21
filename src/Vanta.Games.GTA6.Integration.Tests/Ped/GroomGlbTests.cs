@@ -49,7 +49,7 @@ public class GroomGlbTests
     }
 
     [SkippableFact]
-    public void Lucia_GrownStrands_MatchTheSixngHairGlb()
+    public void Lucia_GrownStrands_MatchTheReferenceHairGlb()
     {
         PedRef.Require("outfit.log");
         var glbPath = PedRef.Path_("lucia.hair.glb");

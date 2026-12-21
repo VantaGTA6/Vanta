@@ -47,7 +47,7 @@ public class HeadDeltaTests
 
     /// <summary>Todos os deltas LOD0 e uma amostra dos outros LODs que a exportacao de referencia listou: mesmo recurso, vertices e hash da cabeca-base.</summary>
     [SkippableFact]
-    public void SixngIndex_Deltas_AreRecognisedAndDecode()
+    public void ReferenceIndex_Deltas_AreRecognisedAndDecode()
     {
         PedRef.Require("outfit.log");
         var index = Path.Combine(PedRef.Dir, "hd", "head_deltas", "packs", "index.jsonl");

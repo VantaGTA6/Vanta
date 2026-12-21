@@ -54,7 +54,7 @@ public class VehicleAssemblyTests
     }
 
     [Fact]
-    public void Index_reads_sixng_archive_json()
+    public void Index_reads_archive_index_json()
     {
         var path = Path.Combine(Path.GetTempPath(), $"vanta_levels_{Guid.NewGuid():N}.json");
         File.WriteAllText(path, """
