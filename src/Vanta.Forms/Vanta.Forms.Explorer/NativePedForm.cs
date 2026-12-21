@@ -519,7 +519,7 @@ public sealed class NativePedForm : Form
             Theme.Apply(this);
             FillDicts();
             _note.Text = _dicts.Count == 0
-                ? "No clip dictionaries are listed: they are named from the archive index (toc_anim.json in the dumps folder)."
+                ? "No clip dictionaries are listed: they come from the game index (build it in the setup window)."
                 : $"{_dicts.Count} clip dictionaries. Bone tracks bind by bone name; bones without a track keep the bind pose.";
         }
 

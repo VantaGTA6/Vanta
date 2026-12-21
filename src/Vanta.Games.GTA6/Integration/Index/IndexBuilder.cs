@@ -59,7 +59,10 @@ public static class IndexBuilder
     };
 
     /// <summary>The derived tables, in build order.</summary>
-    public static readonly List<IIndexStep> Steps = new();
+    public static readonly List<IIndexStep> Steps = new()
+    {
+        new Anim.ClipDictionaryStep("anim.rpf"), new Anim.ClipDictionaryStep("levels.rpf"),
+    };
 
     public sealed record Status(int ArchivesTotal, int ArchivesCurrent, int StepsTotal, int StepsCurrent, IReadOnlyList<string> Missing)
     {

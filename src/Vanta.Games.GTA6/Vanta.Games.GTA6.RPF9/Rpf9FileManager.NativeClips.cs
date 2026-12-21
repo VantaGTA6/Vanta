@@ -10,7 +10,7 @@ using Vanta.Games.GTA6.Integration.Anim;
 namespace Vanta.Games.GTA6.RPF9;
 
 /// <summary>
-/// Native clip dictionaries (.ycd9 entries, named from the TOC dump) for the Explorer's Animation Viewer.
+/// Native clip dictionaries (.ycd9 entries, named from the clip dictionary table of the archive index) for the Explorer's Animation Viewer.
 /// The target model is always the one the user has open; no clip-to-model lookup.
 /// </summary>
 public partial class Rpf9FileManager : INativeClipProvider
@@ -37,8 +37,9 @@ public partial class Rpf9FileManager : INativeClipProvider
     Dictionary<MapClipDictionary, Rpf9FileEntry> mapClipEntryByDict;
 
     /// <summary>
-    /// Clip dictionaries among the map resources (TOC resource type 67 outside anim.rpf: levels.rpf props, doors, roofs),
-    /// named from the cached catalog. Built on first use; empty without TOC dumps.
+    /// Clip dictionaries among the map resources (outside anim.rpf: levels.rpf props, doors, roofs), from the clip
+    /// dictionary table of each archive's index, or from an imported table of contents when there is none. Built on
+    /// first use; empty without either.
     /// </summary>
     public MapClipCatalog MapClips
     {
@@ -55,9 +56,15 @@ public partial class Rpf9FileManager : INativeClipProvider
                 foreach (var rpf in (AllArchives ?? new List<GameArchive>()).OfType<Rpf9File>())
                 {
                     if (rpf.IsRds5Container || rpf.Name.Equals("anim.rpf", StringComparison.OrdinalIgnoreCase)) continue;
-                    var archiveToc = toc?.Get(rpf.Name);
-                    if (archiveToc == null) continue;
-                    foreach (var d in MapClipCatalog.LoadArchive(rpf.FilePath, archiveToc, cacheDir))
+                    string gameDir = Vanta.Games.GTA6.Integration.Integrations.GameDir;
+                    string id = !string.IsNullOrEmpty(gameDir) && !string.IsNullOrEmpty(rpf.FilePath)
+                        && rpf.FilePath.StartsWith(gameDir, StringComparison.OrdinalIgnoreCase)
+                        ? Vanta.Games.GTA6.Integration.Index.IndexStore.ArchiveId(gameDir, rpf.FilePath) : rpf.Name;
+                    List<MapClipDictionary> found;
+                    if (ClipDictionaryIndex.Find(id) is { } indexed) found = MapClipCatalog.FromIndex(rpf.Name, indexed);
+                    else if (toc?.Get(rpf.Name) is { } archiveToc) found = MapClipCatalog.LoadArchive(rpf.FilePath, archiveToc, cacheDir);
+                    else continue;
+                    foreach (var d in found)
                     {
                         var fe = new Rpf9FileEntry
                         {
@@ -90,7 +97,7 @@ public partial class Rpf9FileManager : INativeClipProvider
             .Select(h => new NativeModelClip(mapClipEntryByDict[h.Dictionary], h.ClipIndex, h.ClipName, h.Dictionary.Name)).ToList();
     }
 
-    /// <summary>Decoded dictionary of a .ycd9 entry (resource offset = entry offset + 0x10, as the TOC naming).</summary>
+    /// <summary>Decoded dictionary of a .ycd9 entry (resource offset = entry offset + 0x10; size = bytes the resource spans).</summary>
     public ClipDictionary LoadClipDictionary(GameArchiveFileInfo file)
     {
         if (!IsClipDictionary(file)) throw new ArgumentException("Not a clip dictionary entry.");

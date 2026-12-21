@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Vanta.Games.GTA6.RPF9;
 
@@ -11,8 +12,9 @@ namespace Vanta.Games.GTA6.Integration.Index;
 /// with the name recovered from it, grouped in folders by resource type (dr, ft, dd, txd ...). Replaces the quick
 /// built-in carving, which only scans the first 64 MB of an archive and stops at 256 entries. The entry offset is the
 /// resource offset that <see cref="Rpf9File.LoadResourceSegments"/> takes, so models open and export as before.
-/// Vanta's own index folder is searched first, then any imported index folder. No index for an archive: falls back to
-/// <paramref name="fallback"/> and then to the built-in carving.
+/// Clip dictionaries listed in the archive's <c>&lt;stem&gt;.clipdicts.json</c> go to their own folder as .ycd9 entries,
+/// which the Explorer and the Animation Viewer open. Vanta's own index folder is searched first, then any imported index
+/// folder. No index for an archive: falls back to <paramref name="fallback"/> and then to the built-in carving.
 /// </summary>
 public sealed class ArchiveIndexTree : IRpf9TocProvider
 {
@@ -37,6 +39,8 @@ public sealed class ArchiveIndexTree : IRpf9TocProvider
         }
         return null;
     }
+
+    const string ClipFolder = "clip dictionaries (ycd)";
 
     static string FolderFor(string rtype, string kind) => rtype switch
     {
@@ -83,16 +87,50 @@ public sealed class ArchiveIndexTree : IRpf9TocProvider
         if (entries.Count == 0)
             return _fallback?.TryReadToc(archive, br, root) ?? false;
 
+        // Clip dictionaries are named by their own table (see ClipDictionaryIndex), next to the archive index.
+        var clips = new Dictionary<long, Anim.IndexedClipDictionary>();
+        string clipName = Path.GetFileNameWithoutExtension(path) + ".clipdicts.json";
+        string clipTable = new[] { Path.GetDirectoryName(path)! }.Concat(_dirs).Select(d => Path.Combine(d, clipName)).FirstOrDefault(File.Exists);
+        if (clipTable != null)
+        {
+            try
+            {
+                foreach (var d in Anim.ClipDictionaryIndex.Load(clipTable)) clips[d.Offset] = d;
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException) { }
+        }
+
         var folders = new Dictionary<string, Rpf9DirectoryEntry>(StringComparer.Ordinal);
         foreach (var e in entries)
         {
-            string folder = FolderFor(e.RType, e.Kind);
+            clips.TryGetValue(e.Off, out var clipDict);
+            string folder = clipDict != null ? ClipFolder : FolderFor(e.RType, e.Kind);
             if (!folders.TryGetValue(folder, out var dir))
             {
                 dir = new Rpf9DirectoryEntry { Archive = archive, Parent = root, Name = folder, Path = root.Path + "\\" + folder };
                 folders[folder] = dir;
                 root.Directories.Add(dir);
                 archive.AllEntries.Add(dir);
+            }
+            if (clipDict != null)
+            {
+                // The clip loader takes the resource at entry offset + 0x10 (the table-of-contents convention of .ycd9).
+                string cname = clipDict.Name + ".ycd9";
+                var ce = new Rpf9FileEntry
+                {
+                    Archive = archive,
+                    Parent = dir,
+                    Name = cname,
+                    Path = dir.Path + "\\" + cname,
+                    Offset = (ulong)(e.Off - 0x10),
+                    Size = clipDict.Span,
+                    UncompressedSize = (uint)Math.Min(e.USize, uint.MaxValue),
+                    IsCompressed = true,
+                    IsResource = true,
+                };
+                dir.Files.Add(ce);
+                archive.AllEntries.Add(ce);
+                continue;
             }
             string baseName = string.IsNullOrEmpty(e.Name) ? $"{e.RType ?? e.Kind}_0x{e.Off:X}" : e.Name;
             string name = baseName + ExtFor(e.RType, e.Kind, e.Ext);

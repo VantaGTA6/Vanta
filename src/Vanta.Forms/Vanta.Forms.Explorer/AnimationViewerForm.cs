@@ -122,8 +122,8 @@ public class AnimationViewerForm : Form
 			}
 		FilterDictionaries();
 		if (allDicts.Count == 0)
-			report.Text = "No clip dictionaries are listed. They are named from the archive index (toc_anim.json in the dumps folder); "
-				+ "without it the anim archive shows no .ycd9 entries.";
+			report.Text = "No clip dictionaries are listed. They come from the game index (the clip dictionary table of anim.rpf); "
+				+ "build the game index in the setup window to list the .ycd9 entries.";
 	}
 
 	/// <summary>Select and open one dictionary entry (from the Explorer list).</summary>
