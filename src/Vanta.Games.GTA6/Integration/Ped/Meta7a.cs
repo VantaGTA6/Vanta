@@ -6,10 +6,6 @@ using Vanta.Games.GTA6.Integration.Names;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/meta7a.rs (Meta::parse, objects, ptr, value, object, field_name,
-// asset_id via NameHash.AssetId). Ver Integration\Ped\NOTICE.md.
-// Nao portado: placements/entidades de mapa, schema/dump, mapas PSO 0x75 alem do basico.
-
 /// <summary>Recurso de metadados auto-descritivo (PRD0, tipo 0x7a): esquema proprio + blocos de instancias.</summary>
 public sealed class Meta7a
 {
@@ -18,6 +14,8 @@ public sealed class Meta7a
 
     readonly PedResource _r;
     bool _pso;
+    /// <summary>The bytes the schema and blocks refer to (system page, with the graphics pages appended when present).</summary>
+    public PedResource Resource => _r;
     public Dictionary<uint, StructDef> Structs { get; } = new();
     /// <summary>(hash da struct, tamanho em bytes, offset em sys; -1 = bloco fora das paginas lidas)</summary>
     public List<(uint Hash, uint Size, int Off)> Blocks { get; } = new();
@@ -108,7 +106,11 @@ public sealed class Meta7a
         return off < size && o != -1 ? (h, o + (int)off) : null;
     }
 
-    (uint, int)? Ptr(ulong v)
+    /// <summary>
+    /// A pointer field: a pool reference (1-based block index in bits 0..11, byte offset from bit 20) first, else a
+    /// real system / graphics pointer. Returns (struct hash of the block, 0 for a real pointer; offset).
+    /// </summary>
+    public (uint, int)? Ptr(ulong v)
     {
         if (PoolRef(v) is { } p) return p;
         if (!_pso && MetaOff(v) is int o) return (0, o);

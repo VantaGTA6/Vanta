@@ -9,9 +9,9 @@ using Vanta.Games.GTA6.Integration.Toc;
 namespace Vanta.Games.GTA6.Integration.Map;
 
 /// <summary>
-/// Leitor dos dumps de mapa do SixNG (pasta "map" dentro de SIXNG_DUMPS): placements/&lt;archive&gt;/index.jsonl e
+/// Reader of the map data folder ("map", built by Vanta in its index folder or imported): placements/&lt;archive&gt;/index.jsonl and
 /// &lt;offset&gt;.json, batches.jsonl, interiors.jsonl, lod_parents.jsonl, archetype_lod.jsonl e sector_grid/sector_grid.json.
-/// So le JSON; nao decodifica os recursos 0x7a do jogo (isso e o SixNG). Formatos: sixng README ("placements/...").
+/// Only reads JSON and binary tables; the game's 0x7a resources are decoded by Build.MapDataStep. Missing tables read as empty.
 /// Tudo em RAGE Z-up, destro, metros. Aceita UTF-8 e UTF-16 LE (dumps redirecionados no PowerShell).
 /// </summary>
 public sealed class MapDump
@@ -38,6 +38,7 @@ public sealed class MapDump
 
     static IEnumerable<JsonDocument> Lines(string path)
     {
+        if (!File.Exists(path)) yield break;
         using var sr = new StreamReader(path, detectEncodingFromByteOrderMarks: true);
         string line;
         while ((line = sr.ReadLine()) != null)
@@ -475,7 +476,7 @@ public sealed class MapDump
 
 /// <summary>
 /// Grade de setores do mundo (PSO 9c834886 de levels.rpf, via sector_grid.json): celula = floor(mundo / CellM).
-/// O tamanho da celula nao esta gravado no jogo; o SixNG o mediu (60 m para a grade do mundo).
+/// O tamanho da celula nao esta gravado no jogo; foi medido (60 m para a grade do mundo).
 /// </summary>
 public sealed class SectorGrid
 {

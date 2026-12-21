@@ -7,21 +7,20 @@ using System.Text.Json;
 
 namespace Vanta.Games.GTA6.Integration.Map;
 
-// Format read: `<dumps>/lights/<archive>/world.jsonl`, written by `sixng lights` (SixNG, GPL-3.0,
-// crates/sixng-cli/src/main.rs `Cmd::Lights`; decoding in crates/sixng-core/src/lights.rs).
-// Only the JSON is read; nothing here decodes game files.
+// Format read: `lights/<archive>/world.jsonl` next to the map folder, written by Build.MapDataStep (or imported).
+// Only the JSON is read here.
 //
-// PROVISIONAL. SixNG's own notes: position, colour and direction are working; intensity, range,
-// type, cone angles and time flags come from GTA V CLightAttr names and are "partial". The unit
+// PROVISIONAL. Position, colour and direction are reliable; intensity, range, type, cone angles and time flags
+// are read from fields named after the GTA V CLightAttr members and are partial. The unit
 // of intensity and whether the cone angles are half-angles are not verified here, so the viewer
 // exposes an intensity multiplier and keeps map lights off by default.
 
-/// <summary>One placed light from SixNG's world.jsonl (world space, Z up, metres).</summary>
+/// <summary>One placed light from world.jsonl (world space, Z up, metres).</summary>
 public sealed class MapLight
 {
     public Vector3 Position, Direction, Tangent, Extents;
     public Vector3 Colour; // linear 0..1 from the RRGGBB hex (sRGB is not assumed)
-    public int Type; // 1 point, 2 spot, 4 capsule (SixNG)
+    public int Type; // 1 point, 2 spot, 4 capsule
     public float Intensity, Range, FalloffExponent, ConeInnerDeg, ConeOuterDeg;
     public uint TimeFlags; // per-hour on mask (24 bits); 0 = no mask
     public bool NightOnly;
