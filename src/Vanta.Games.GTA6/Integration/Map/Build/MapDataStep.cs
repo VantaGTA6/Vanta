@@ -210,6 +210,7 @@ public sealed class MapDataStep : IIndexStep
             w.WriteEndObject();
             w.Flush();
             fs.WriteByte((byte)'\n');
+            w.Reset();
         }
         return res;
     }
@@ -372,6 +373,7 @@ public sealed class MapDataStep : IIndexStep
                 w.WriteEndObject();
                 w.Flush();
                 fs.WriteByte((byte)'\n');
+                w.Reset();
             }
         }
         return list.Count;
@@ -431,6 +433,7 @@ public sealed class MapDataStep : IIndexStep
             w.WriteEndObject();
             w.Flush();
             meta.WriteByte((byte)'\n');
+            w.Reset();
         }
         foreach (var f in files)
         {
@@ -504,6 +507,7 @@ public sealed class MapDataStep : IIndexStep
                 w.WriteEndObject();
                 w.Flush();
                 fs.WriteByte((byte)'\n');
+                w.Reset();
                 n++;
             }
         }
@@ -562,6 +566,7 @@ public sealed class MapDataStep : IIndexStep
                 w.WriteEndObject();
                 w.Flush();
                 fs.WriteByte((byte)'\n');
+                w.Reset();
                 placed++;
             }
         }
