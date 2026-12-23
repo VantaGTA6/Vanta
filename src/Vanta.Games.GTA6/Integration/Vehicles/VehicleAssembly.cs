@@ -37,7 +37,7 @@ public sealed class VehicleAssemblyResult
 /// <item>the body's geometry stays as it is (model space, each vertex on its own bone);</item>
 /// <item>wheels: the rim and tyre models on every wheel bone, at the centre and radius of the wheel's collision disc,
 /// mirrored on the right (x &gt; 0); rim and tyre are scaled alike, to the tyre's radius, so the rim's share of the wheel is
-/// the models' own; a wheel bone without its disc gets a radius estimated from the body's height (Vice Lens),
+/// the models' own; a wheel bone without its disc gets a radius estimated from the body's height,
 /// reported; a body without any disc (aircraft, boats) gets no wheels;</item>
 /// <item>tuning parts: modelled around the bone they hang on (or the vehicle's own space). The bone is taken from the user,
 /// else chosen by fit: the frame whose placement best overlaps the body's own piece on that bone (bounding-box IoU).
@@ -227,7 +227,7 @@ public static class VehicleAssembler
         return (-1, "vehicle space", best, -1);
     }
 
-    sealed class ShaderMerger
+    internal sealed class ShaderMerger
     {
         public readonly Gta6DecodedDrawable Into;
         int _base;
@@ -257,7 +257,7 @@ public static class VehicleAssembler
     }
 
     /// <summary>LOD 0 of a drawable (the lowest LOD index it has).</summary>
-    static List<Gta6DecodedGeometry> Top(Gta6DecodedDrawable d)
+    internal static List<Gta6DecodedGeometry> Top(Gta6DecodedDrawable d)
     {
         if (d.Geometries.Count == 0) return new();
         int lod = d.Geometries.Min(g => g.LodIndex);

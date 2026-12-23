@@ -102,24 +102,28 @@ public abstract class FileManager
 		{
 			return FileTypes[""];
 		}
-		if (FileTypes.TryGetValue(text, out var value))
+		// Search and preview ask from background threads, and an unknown extension adds an entry.
+		lock (FileTypes)
 		{
-			if (value.SubTypes != null)
+			if (FileTypes.TryGetValue(text, out var value))
 			{
-				string text2 = fn.ToLowerInvariant();
-				foreach (FileTypeInfo subType in value.SubTypes)
+				if (value.SubTypes != null)
 				{
-					if (text2.EndsWith(subType.Extension))
+					string text2 = fn.ToLowerInvariant();
+					foreach (FileTypeInfo subType in value.SubTypes)
 					{
-						return subType;
+						if (text2.EndsWith(subType.Extension))
+						{
+							return subType;
+						}
 					}
 				}
+				return value;
 			}
+			value = new FileTypeInfo(text, text.Substring(1).ToUpperInvariant() + " File", FileTypeIcon.File, FileTypeAction.ViewHex, xmlConvertible: false, xmlNeedsFolder: false, canAnalyze: false);
+			FileTypes[value.Extension] = value;
 			return value;
 		}
-		value = new FileTypeInfo(text, text.Substring(1).ToUpperInvariant() + " File", FileTypeIcon.File, FileTypeAction.ViewHex, xmlConvertible: false, xmlNeedsFolder: false, canAnalyze: false);
-		FileTypes[value.Extension] = value;
-		return value;
 	}
 
 	public abstract void InitCreateInfos();

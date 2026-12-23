@@ -4,8 +4,6 @@ using Vanta.Games.GTA6.Integration.Names;
 
 namespace Vanta.Games.GTA6.Integration.Anim;
 
-// Portado de SixNG 9a248114, crates/sixng-core/src/anim.rs (GPL-3.0). Ver NOTICE.md.
-
 /// <summary>Tipo de valor de uma track (0 = quaternion, 2 = vector3, o resto = float).</summary>
 public enum TrackValueType { Quaternion, Vector3, Float }
 

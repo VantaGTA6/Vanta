@@ -75,6 +75,10 @@ public class MainListItem
 			FileSize = File.Size;
 			FileSizeText = TextUtil.GetBytesReadable(FileSize);
 			Attributes = File.Attributes;
+			if (string.IsNullOrEmpty(Attributes) && (fman as ITextureLibrary)?.DescribeTexture(File) is { } texture)
+			{
+				Attributes = $"{texture.Width} x {texture.Height}  {texture.Format}";
+			}
 		}
 		else if (folder != null)
 		{

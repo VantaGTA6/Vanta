@@ -7,8 +7,6 @@ using System.Text.Json.Nodes;
 
 namespace Vanta.Games.GTA6.Integration.Timecycle;
 
-// Port de SixNG (GPL-3.0), commit 9a248114: crates/sixng-core/src/timecycle.rs (Node, parse_xml, parse_xml_all, numbers, to_json). Ver Integration\World\NOTICE.md.
-
 /// <summary>Elemento XML lido.</summary>
 public sealed class XmlNode
 {

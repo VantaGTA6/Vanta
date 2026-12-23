@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Vanta.Core;
 using Vanta.Core.Engine;
+using Vanta.Forms.Themes;
 
 namespace Vanta.Forms;
 
@@ -89,10 +90,6 @@ public static class SetupWizard
 
 	private sealed class SetupWizardForm : Form
 	{
-		private static readonly Color OkColor = Color.FromArgb(0, 128, 0);
-		private static readonly Color BadColor = Color.FromArgb(192, 0, 0);
-		private static readonly Color InfoColor = SystemColors.GrayText;
-
 		private readonly List<(Game Game, TextBox Box, Label Status)> _gameRows = new();
 		private readonly List<IndexRow> _indexRows = new();
 		private TextBox _dumpsBox;
@@ -207,6 +204,7 @@ public static class SetupWizard
 				UpdateIndex(r);
 			}
 			FormClosing += OnClosing;
+			Theme.Apply(this);
 		}
 
 		private Control IndexSection(Game game, TextBox folderBox)
@@ -243,7 +241,8 @@ public static class SetupWizard
 			inner.Controls.Add(buttons);
 			row.Bar = new ProgressBar { Width = 600, Height = 14, Visible = false, Minimum = 0, Maximum = 1000, Margin = new Padding(3, 4, 3, 2) };
 			inner.Controls.Add(row.Bar);
-			row.Activity = new Label { AutoSize = true, MaximumSize = new Size(620, 0), ForeColor = InfoColor, Margin = new Padding(3, 0, 3, 3) };
+			row.Activity = new Label { AutoSize = true, MaximumSize = new Size(620, 0), Margin = new Padding(3, 0, 3, 3) };
+			Theme.SetRole(row.Activity, ThemeRole.Muted);
 			inner.Controls.Add(row.Activity);
 			row.Log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Width = 600, Height = 80, Visible = false, Margin = new Padding(3, 2, 3, 3) };
 			inner.Controls.Add(row.Log);
@@ -261,7 +260,7 @@ public static class SetupWizard
 			if (!ok)
 			{
 				row.State.Text = "Pick the game folder first.";
-				row.State.ForeColor = InfoColor;
+				Theme.SetRole(row.State, ThemeRole.Muted);
 				return;
 			}
 			GameIndexState state;
@@ -275,7 +274,7 @@ public static class SetupWizard
 			}
 			row.State.Text = (state.Complete ? "OK: " : string.Empty) + state.Summary + (state.Complete ? string.Empty :
 				"\nWithout it the archives still open, but names, peds, vehicles, cutscenes, text tables and the map are limited.");
-			row.State.ForeColor = state.Complete ? OkColor : InfoColor;
+			Theme.SetRole(row.State, state.Complete ? ThemeRole.Ok : ThemeRole.Muted);
 			row.BuildButton.Text = state.Complete ? "Check again" : "Build index";
 		}
 
@@ -419,12 +418,12 @@ public static class SetupWizard
 				text += "\nThe environment variable " + variable + " is set and takes precedence: " + env;
 			}
 			label.Text = text;
-			label.ForeColor = status switch
+			Theme.SetRole(label, status switch
 			{
-				SetupPaths.Status.Ok => OkColor,
-				SetupPaths.Status.Invalid => BadColor,
-				_ => InfoColor,
-			};
+				SetupPaths.Status.Ok => ThemeRole.Ok,
+				SetupPaths.Status.Invalid => ThemeRole.Bad,
+				_ => ThemeRole.Muted,
+			});
 		}
 
 		private void UpdateGame(Game game, TextBox box, Label status)

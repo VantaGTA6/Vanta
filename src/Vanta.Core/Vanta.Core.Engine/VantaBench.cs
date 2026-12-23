@@ -20,7 +20,11 @@ namespace Vanta.Core.Engine;
 /// </summary>
 public static class VantaBench
 {
-	public sealed record View(string Name, float[] Position, float[] Rotation);
+	public sealed record View(string Name, float[] Position, float[] Rotation)
+	{
+		/// <summary>Optional time of day in hours; views without one keep the editor's current time.</summary>
+		public float? Time { get; init; }
+	}
 
 	public sealed class Options
 	{
@@ -259,7 +263,7 @@ public static class VantaBench
 
 	private static async Task<object> MeasureView(View view, Options options, Func<VantaDiagnostics.Frame, byte[]> encodePng, bool first)
 	{
-		await SendJson(new VantaDiagnostics.Request { Command = "set_camera", Position = view.Position, Rotation = view.Rotation });
+		await SendJson(new VantaDiagnostics.Request { Command = "set_camera", Position = view.Position, Rotation = view.Rotation, TimeOfDay = view.Time ?? 14f });
 
 		// 2. Settle: no streaming pass pending, no model candidates left, no GPU upload queued, three polls in a row.
 		var settle = Stopwatch.StartNew();
@@ -339,6 +343,7 @@ public static class VantaBench
 			view.Name,
 			view.Position,
 			view.Rotation,
+			Time = view.Time ?? 14f,
 			Settled = settled,
 			SettleMs = settleMs,
 			SettlePolls = polls,
@@ -350,6 +355,8 @@ public static class VantaBench
 				MapFiles = Get(lod, "MapFiles"),
 				PropInstances = Get(lod, "PropInstancesSubmitted"),
 				GrassInstances = Get(lod, "GrassInstancesSubmitted"),
+				ImpostorInstances = Get(lod, "ImpostorInstancesSubmitted"),
+				ImpostorsCached = Get(lod, "ImpostorsCached"),
 				PassMs = lod.TryGetProperty("PassMs", out var pass) ? pass.GetDouble() : (double?)null,
 			} : null,
 			Width = lastFrame?.Width,

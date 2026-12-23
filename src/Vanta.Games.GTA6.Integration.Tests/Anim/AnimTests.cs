@@ -253,18 +253,18 @@ public class AnimTests
         TestEnv.RequireDumps();
         var tocPath = Path.Combine(TestEnv.DumpsDir, "toc_anim.json");
         Skip.IfNot(File.Exists(tocPath), "toc_anim.json ausente");
-        var sixng = new Dictionary<long, string>();
+        var reference = new Dictionary<long, string>();
         using (var gz = new GZipStream(File.OpenRead(Path.Combine(DataDir(), "dict_names.tsv.gz")), CompressionMode.Decompress))
         using (var sr = new StreamReader(gz))
-            for (string? l; (l = sr.ReadLine()) != null;) { var p = l.Split('\t'); sixng[OffsetOf(p[0])] = p[1]; }
+            for (string? l; (l = sr.ReadLine()) != null;) { var p = l.Split('\t'); reference[OffsetOf(p[0])] = p[1]; }
         var toc = JsonTocProvider.Load(tocPath);
         int resources = toc.Tables.Sum(t => t.Entries.Count(e => e.ResourceType.HasValue));
         var got = ClipDictionaryLoader.List(AnimRpf, toc, skip: 20000, take: 3000);
-        _out.WriteLine($"tabelas={toc.Tables.Count} recursos_no_toc={resources} ref={sixng.Count} dicionarios_na_fatia={got.Count}");
+        _out.WriteLine($"tabelas={toc.Tables.Count} recursos_no_toc={resources} ref={reference.Count} dicionarios_na_fatia={got.Count}");
         Assert.True(got.Count > 100);
         foreach (var g in got)
         {
-            Assert.True(sixng.TryGetValue(g.Offset, out var name), $"{g.Id()} ({g.Name}) nao esta na lista de referencia");
+            Assert.True(reference.TryGetValue(g.Offset, out var name), $"{g.Id()} ({g.Name}) nao esta na lista de referencia");
             Assert.Equal(name, g.Name);
         }
         // sentido inverso: todo dicionario da referencia cujo offset cai na fatia do TOC aparece na lista
@@ -381,16 +381,16 @@ public class AnimTests
         TestEnv.RequireDumps();
         var toc = JsonTocProvider.Load(Path.Combine(TestEnv.DumpsDir, "toc_anim.json"));
         var got = ClipDictionaryLoader.List(AnimRpf, toc);
-        var sixng = new Dictionary<long, string>();
+        var reference = new Dictionary<long, string>();
         using (var gz = new GZipStream(File.OpenRead(Path.Combine(DataDir(), "dict_names.tsv.gz")), CompressionMode.Decompress))
         using (var sr = new StreamReader(gz))
-            for (string? l; (l = sr.ReadLine()) != null;) { var p = l.Split('\t'); sixng[OffsetOf(p[0])] = p[1]; }
+            for (string? l; (l = sr.ReadLine()) != null;) { var p = l.Split('\t'); reference[OffsetOf(p[0])] = p[1]; }
         var mine = got.ToDictionary(g => g.Offset, g => g.Name);
-        int onlyMine = mine.Keys.Count(k => !sixng.ContainsKey(k)), onlySixng = sixng.Keys.Count(k => !mine.ContainsKey(k));
-        int diffName = mine.Count(kv => sixng.TryGetValue(kv.Key, out var n) && n != kv.Value);
-        _out.WriteLine($"TOC: {got.Count} dicionarios; ref: {sixng.Count}; so no TOC: {onlyMine}; so no ref: {onlySixng}; nomes diferentes: {diffName}");
-        foreach (var k in sixng.Keys.Where(k => !mine.ContainsKey(k)).Take(15)) { var b = ClipDictionaryLoader.ReadResourceBytes(AnimRpf, k); _out.WriteLine($"ausente: anim.rpf@{k:x} {sixng[k]} bytes_lidos={b.Length} ptr08={(b.Length > 16 ? BitConverter.ToUInt64(b, 8):0):x} ptr48={(b.Length > 0x50 ? BitConverter.ToUInt64(b, 0x48):0):x}"); }
+        int onlyMine = mine.Keys.Count(k => !reference.ContainsKey(k)), onlyRef = reference.Keys.Count(k => !mine.ContainsKey(k));
+        int diffName = mine.Count(kv => reference.TryGetValue(kv.Key, out var n) && n != kv.Value);
+        _out.WriteLine($"TOC: {got.Count} dicionarios; ref: {reference.Count}; so no TOC: {onlyMine}; so no ref: {onlyRef}; nomes diferentes: {diffName}");
+        foreach (var k in reference.Keys.Where(k => !mine.ContainsKey(k)).Take(15)) { var b = ClipDictionaryLoader.ReadResourceBytes(AnimRpf, k); _out.WriteLine($"ausente: anim.rpf@{k:x} {reference[k]} bytes_lidos={b.Length} ptr08={(b.Length > 16 ? BitConverter.ToUInt64(b, 8):0):x} ptr48={(b.Length > 0x50 ? BitConverter.ToUInt64(b, 0x48):0):x}"); }
         Assert.Equal(0, diffName);
-        Assert.Equal(sixng.Count, got.Count);
+        Assert.Equal(reference.Count, got.Count);
     }
 }

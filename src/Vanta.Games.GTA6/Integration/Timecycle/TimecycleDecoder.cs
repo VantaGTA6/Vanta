@@ -9,8 +9,6 @@ using System.Text.RegularExpressions;
 
 namespace Vanta.Games.GTA6.Integration.Timecycle;
 
-// Port de SixNG (GPL-3.0), commit 9a248114: crates/sixng-core/src/timecycle.rs (key_tokens, fit, name_files, decode, select). Ver Integration\World\NOTICE.md.
-
 /// <summary>Um documento reconhecido: origem, tipo, nome de arquivo atribuido, ajuste (fit) e numero de registros.</summary>
 public sealed record TimecycleFile(string Source, string Kind, string? File, double? Fit, int? Count, string? CycleName);
 
@@ -108,7 +106,7 @@ public static class TimecycleDecoder
         return (off, n);
     }
 
-    /// <summary>Texto que a classificacao do SixNG chama de XML: (BOM opcional) `&lt;?xml` ou `&lt;` seguido de letra.</summary>
+    /// <summary>Texto tratado como XML: (BOM opcional) `&lt;?xml` ou `&lt;` seguido de letra.</summary>
     public static bool LooksLikeXml(byte[] b)
     {
         int s = b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF ? 3 : 0;

@@ -11,7 +11,7 @@ using Vanta.Games.GTA6.Integration.Index;
 namespace Vanta.Games.GTA6.RPF9;
 
 /// <summary>
-/// Story cutscenes for the Explorer's Cutscene Viewer: the SixNG cutscene catalog, scenes loaded with their section
+/// Story cutscenes for the Explorer's Cutscene Viewer: the cutscene catalog, scenes loaded with their section
 /// dictionaries joined, actor clips played on an explicit target, camera clips exported as glTF cameras.
 /// </summary>
 public partial class Rpf9FileManager : ICutsceneProvider
@@ -56,7 +56,7 @@ public partial class Rpf9FileManager : ICutsceneProvider
             if (string.IsNullOrEmpty(cutsceneCatalogPath) || !File.Exists(cutsceneCatalogPath))
             {
                 cutscenes = new();
-                cutsceneStatus = "No cutscene catalog: point to a SixNG pack_story000_story000.cutscenes.json (SIXNG_CUTSCENES, the SixNG index folder or Open catalog...).";
+                cutsceneStatus = "No cutscene catalog yet: open the setup (start Vanta with --setup) and click Build index, or use Open catalog...";
                 return;
             }
             try
