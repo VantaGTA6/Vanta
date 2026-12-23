@@ -188,7 +188,7 @@ public class AnimationPlayerTests
 
     // ---- skinned preview of a native drawable ----
 
-    static Gta6DecodedDrawable SkinnedTriangleDrawable()
+    static Gta6DecodedDrawable SkinnedTriangleDrawable(bool eight = false)
     {
         var d = new Gta6DecodedDrawable { Name = "test_drawable", Skeleton = TwoBones() };
         d.Geometries.Add(new Gta6DecodedGeometry
@@ -199,7 +199,8 @@ public class AnimationPlayerTests
             Uv0 = new Vector2[3], Colors0 = new[] { 0xffffffffu, 0xffffffffu, 0xffffffffu },
             Indices = new ushort[] { 0, 1, 2 }, HasSkinning = true,
             Joints0 = new ushort[] { 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0 },
-            Weights0 = new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 128, 127, 0, 0 },
+            Weights0 = eight ? new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 100, 80, 0, 0 } : new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 128, 127, 0, 0 },
+            Joints1 = eight ? new ushort[12] : null, Weights1 = eight ? new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 75, 0, 0, 0 } : null,
         });
         return d;
     }
@@ -229,6 +230,20 @@ public class AnimationPlayerTests
         var (dict, clip) = TurnClip();
         var info = NativeClipPlayback.CreatePreview(dict, clip, piece, d.Skeleton);
         Assert.NotNull(info.CreateAnimator(new Entity(piece)));
+    }
+
+    [Fact]
+    public void SkinPreview_CountsAllEightInfluences()
+    {
+        Assert.Equal(Vanta.Core.Utilities.JenkHash.GenHash("MeshSkinMode"), NativeSkinPreview.MeshSkinMode);
+        // vertex 2: 100 + 80 in the first set, 75 in the second
+        var d = SkinnedTriangleDrawable(eight: true);
+        var piece = Gta6DrawableDecoder.BuildPiece(d);
+        Assert.Equal(1, NativeSkinPreview.Apply(d, piece).SkinnedMeshes);
+        var mesh = piece.AllModels.SelectMany(m => m.Meshes).Single();
+        Assert.Equal(75f / 255f, BitConverter.ToSingle(mesh.VertexData, 2 * 96 + 32), 4);
+        // without this the shader adds up only the first four and the vertex shrinks towards the origin
+        Assert.Equal(2u, mesh.ShaderInputs.GetUInt32(NativeSkinPreview.MeshSkinMode));
     }
 
     [Fact]

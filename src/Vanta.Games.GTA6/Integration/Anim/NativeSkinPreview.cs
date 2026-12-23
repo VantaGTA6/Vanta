@@ -50,6 +50,20 @@ public static class NativeSkinPreview
         return (mesh.Textures?.Length ?? 0) > 5 && !custom;
     }
 
+    /// <summary>
+    /// Tell the shaders that all eight influences of a PWWII mesh count (MeshSkinMode 2). Their default adds up only the
+    /// first four, and a vertex with more loses the rest of its weight: it is pulled towards the model's origin, even at rest.
+    /// </summary>
+    public static void UseEightInfluences(Mesh mesh)
+    {
+        if (mesh.Shader is null) mesh.SetDefaultShader();
+        mesh.ShaderInputs ??= mesh.Shader!.CreateShaderInputs();
+        mesh.ShaderInputs.SetUInt32(MeshSkinMode, 2u);
+    }
+
+    /// <summary>Name hash of the shader variable, as the core shaders spell it.</summary>
+    public const uint MeshSkinMode = 3563889113u;
+
     public static Result Apply(Gta6DecodedDrawable drawable, Piece piece)
     {
         ArgumentNullException.ThrowIfNull(drawable);
@@ -128,7 +142,7 @@ public static class NativeSkinPreview
                 int b = bones[v * 8 + k];
                 if (!slot.ContainsKey(b))
                 {
-                    if (palette.Count >= 256) return "more than 256 bones in one mesh";
+                    if (palette.Count >= 255) return "more than 255 bones in one mesh"; // the shader reads index 255 as cloth
                     slot[b] = (byte)palette.Count;
                     palette.Add(b);
                 }
@@ -174,6 +188,7 @@ public static class NativeSkinPreview
         mesh.BoneIndex = -1;
         mesh.RigMode = MeshRigMode.MeshRig;
         mesh.Rig = new SkeletonRig(skeleton, true, palette.ToArray());
+        if (two) UseEightInfluences(mesh);
         mesh.UpdateVertexLayoutDependencies();
         mesh.UpdateBounds();
         if (unweighted > 0 && warnings.Count < 32) warnings.Add($"{mesh.Name}: {unweighted} vertices without a known bone follow bone 0");

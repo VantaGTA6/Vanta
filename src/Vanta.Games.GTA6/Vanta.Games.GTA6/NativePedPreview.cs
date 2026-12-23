@@ -240,6 +240,7 @@ public static class NativePedPreview
         mesh.BoneIndex = -1;
         mesh.RigMode = MeshRigMode.MeshRig;
         mesh.Rig = new SkeletonRig(skeleton, true, used.ToArray());
+        if (two) Integration.Anim.NativeSkinPreview.UseEightInfluences(mesh);
         mesh.UpdateVertexLayoutDependencies();
         mesh.UpdateBounds();
         return null;
