@@ -122,33 +122,6 @@ public class LocalPreviewIntegrationTests
     }
 
     [Fact]
-    public void LocalEmitter_SeededPlaybackIsRepeatableAndMarkersExpire()
-    {
-        using var directory = new TempDirectory();
-        var path = Path.Combine(directory.Path, "burst.vanta-particle.json");
-        File.WriteAllText(path, """
-            {"Version":1,"Name":"qa-burst","Count":3,"Rate":4,"Lifetime":1,
-             "Radius":0.03,"Speed":1,"Spread":0.4,"Gravity":-0.2,"Seed":42,"Color":4294967295}
-            """);
-        var (pack, _, factory) = ((ILocalParticlePreviewProvider)new GTA6Game()).ReadLocalParticle(path);
-        var first = new Entity(pack.Piece);
-        var second = new Entity(pack.Piece);
-        var a = factory(first);
-        var b = factory(second);
-        Assert.Equal(4, first.Skeleton.Bones.Length);
-        Assert.Equal(0, first.Skeleton.Bones[1].AnimTransform.M11);
-        a.Playing = b.Playing = true;
-        a.Update(0.5f); b.Update(0.5f);
-        Assert.True(first.Skeleton.Bones[1].AnimTransform.M43 > 0);
-        Assert.Equal(first.Skeleton.Bones[1].AnimTransform, second.Skeleton.Bones[1].AnimTransform);
-        Assert.Equal(0, first.Skeleton.Bones[3].AnimTransform.M11);
-        a.Update(2);
-        Assert.False(a.Playing);
-        Assert.All(first.Skeleton.Bones.Skip(1), bone => Assert.Equal(0, bone.AnimTransform.M11));
-        a.CurrentTime = 0; a.Update(0); a.Playing = true; a.Update(0.5f);
-        Assert.Equal(first.Skeleton.Bones[1].AnimTransform, second.Skeleton.Bones[1].AnimTransform);
-    }
-    [Fact]
     public void LocalCloth_ToggleAndReplayPreservePins()
     {
         using var directory = new TempDirectory();
@@ -247,63 +220,6 @@ public class LocalPreviewIntegrationTests
         animator.Update(0);
         Assert.Equal(0,animator.CurrentTime);
         Assert.Equal(1f,entity.Skeleton.Bones[1].AnimTransform.M43,4);
-    }
-    [Fact]
-    public void LocalEmitter_InvalidElapsedAndSeekDoNotPoisonPlayback()
-    {
-        using var directory=new TempDirectory();
-        var path=Path.Combine(directory.Path,"burst.vanta-particle.json");
-        File.WriteAllText(path,"""
-            {"Version":1,"Name":"qa-clock","Count":3,"Rate":4,"Lifetime":1,
-             "Radius":0.05,"Speed":1,"Spread":0.4,"Gravity":-0.2,"Seed":42,"Color":4294967295}
-            """);
-        var (pack,_,factory)=((ILocalParticlePreviewProvider)new GTA6Game()).ReadLocalParticle(path);
-        var entity=new Entity(pack.Piece);
-        var animator=factory(entity);
-        animator.Playing=true;
-        animator.Update(.5f);
-        var before=entity.Skeleton.Bones[1].AnimTransform;
-        animator.Update(float.NaN);
-        animator.Update(float.PositiveInfinity);
-        Assert.Equal(.5,animator.CurrentTime);
-        Assert.Equal(before,entity.Skeleton.Bones[1].AnimTransform);
-        animator.CurrentTime=double.PositiveInfinity;
-        animator.Update(0);
-        Assert.Equal(0,animator.CurrentTime);
-        Assert.Equal(0,entity.Skeleton.Bones[1].AnimTransform.M11);
-    }
-
-    [Fact]
-    public void LocalEmitter_ConservativeBoundsContainSlowDescendingParticles()
-    {
-        using var directory=new TempDirectory();
-        var path=Path.Combine(directory.Path,"descending.vanta-particle.json");
-        File.WriteAllText(path,"""
-            {"Version":1,"Name":"qa-descent","Count":64,"Rate":60,"Lifetime":3,
-             "Radius":0.15,"Speed":3,"Spread":2,"Gravity":-3,"Seed":42,"Color":4294967295}
-            """);
-        var (pack,_,factory)=((ILocalParticlePreviewProvider)new GTA6Game()).ReadLocalParticle(path);
-        var entity=new Entity(pack.Piece);
-        var animator=factory(entity);
-        var bounds=pack.Piece.BoundingBox;
-        for(int frame=0;frame<244;frame++)
-        {
-            animator.CurrentTime=frame/60.0;
-            animator.Update(0);
-            foreach(var bone in entity.Skeleton.Bones.Skip(1))
-            {
-                var transform=bone.AnimTransform;
-                if(transform.M11<=0)continue;
-                var position=transform.Translation;
-                float radius=.15f*transform.M11;
-                Assert.InRange(position.X-radius,bounds.Minimum.X,bounds.Maximum.X);
-                Assert.InRange(position.X+radius,bounds.Minimum.X,bounds.Maximum.X);
-                Assert.InRange(position.Y-radius,bounds.Minimum.Y,bounds.Maximum.Y);
-                Assert.InRange(position.Y+radius,bounds.Minimum.Y,bounds.Maximum.Y);
-                Assert.InRange(position.Z-radius,bounds.Minimum.Z,bounds.Maximum.Z);
-                Assert.InRange(position.Z+radius,bounds.Minimum.Z,bounds.Maximum.Z);
-            }
-        }
     }
     [Theory]
     [InlineData("missing-parent")]

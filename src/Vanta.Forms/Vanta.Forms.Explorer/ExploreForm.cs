@@ -372,8 +372,8 @@ public partial class ExploreForm : Form
 		var vehicleMenu = new ToolStripMenuItem("Vehicles...") { Name = "VehicleViewerMenu" };
 		vehicleMenu.Click += (_, _) => OpenVehicles();
 		ToolsMenu.DropDownItems.Add(vehicleMenu);
-		var particleMenu = new ToolStripMenuItem("Particle Viewer...") { Name = "LocalParticleViewerMenu" };
-		particleMenu.Click += (_, _) => ChooseLocalParticle();
+		var particleMenu = new ToolStripMenuItem("Particles...") { Name = "ParticleViewerMenu" };
+		particleMenu.Click += (_, _) => OpenParticles();
 		ToolsMenu.DropDownItems.Add(particleMenu);
 		var animationMenu = new ToolStripMenuItem("Animation Viewer...") { Name = "AnimationViewerMenu" };
 		animationMenu.Click += (_, _) => OpenAnimationViewer();
@@ -434,28 +434,6 @@ public partial class ExploreForm : Form
 		localPropPreview.LoadPiecePack(pack, manager);
 		localPropPreview.Activate();
 		return localPropPreview;
-	}
-
-	private void ChooseLocalParticle()
-	{
-		using var dialog = new OpenFileDialog { Filter = "Vanta local emitter (*.vanta-particle.json)|*.vanta-particle.json",
-			Title = "Choose an owned or licensed local emitter", CheckFileExists = true, Multiselect = false };
-		if (dialog.ShowDialog(this) != DialogResult.OK) return;
-		try { OpenLocalParticle(dialog.FileName); }
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or System.Text.Json.JsonException or NotSupportedException)
-		{ MessageBox.Show(this, ex.Message, "Cannot open emitter", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-	}
-
-	public PreviewForm OpenLocalParticle(string path)
-	{
-		var provider = Games.OfType<ILocalParticlePreviewProvider>().FirstOrDefault()
-			?? VantaCore.GetGames(false).OfType<ILocalParticlePreviewProvider>().FirstOrDefault();
-		if (provider == null) throw new NotSupportedException("No local particle preview provider is installed.");
-		var (pack, manager, factory) = provider.ReadLocalParticle(path);
-		var preview = new PreviewForm(null) { Width = Math.Min(1500, Screen.FromControl(this).WorkingArea.Width), Height = Math.Min(850, Screen.FromControl(this).WorkingArea.Height) };
-		preview.Show();
-		try { preview.LoadLocalParticle(pack, manager, factory); return preview; }
-		catch { preview.Close(); throw; }
 	}
 
 	private void ChooseLocalPed()
