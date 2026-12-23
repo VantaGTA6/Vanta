@@ -163,7 +163,7 @@ public class InteriorEntityPreviewTests
     [SkippableFact]
     public void JasonHouse_CombinesOptionalGroupsWithoutSubmittingIdenticalPlacementsTwice()
     {
-        var dump = new MapDump(Path.Combine(TestEnv.DumpsDir, "map"));
+        var dump = new MapDump(MapTestData.MapDir());
         Skip.IfNot(File.Exists(dump.InteriorsPath), "Interior dumps absent.");
         var instance = Assert.Single(dump.ReadInteriors(), x =>
             x.Map == "levels.rpf@7164cf010" && x.InteriorFile == "levels.rpf@14c545010");
@@ -191,7 +191,7 @@ public class InteriorEntityPreviewTests
     [SkippableFact]
     public void JasonHouse_OnlyIntactTankAdded_AndNeverDestructionPieces()
     {
-        var dir = Path.Combine(TestEnv.DumpsDir, "map");
+        var dir = MapTestData.MapDir();
         var dump = new MapDump(dir);
         Skip.IfNot(File.Exists(dump.InteriorsPath), "Interior dumps absent.");
         var inst = Assert.Single(dump.ReadInteriors(), x => x.Map == "levels.rpf@7164cf010" && x.InteriorFile == "levels.rpf@14c545010");
