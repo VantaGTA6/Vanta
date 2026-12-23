@@ -676,10 +676,6 @@ public partial class PreviewForm : SceneForm
 	private void PreviewForm_FormClosed(object sender, FormClosedEventArgs e)
 	{
 		animationClock?.Dispose();
-		if (PreviewMode)
-		{
-			ExploreForm?.SelectionPreviewClosed();
-		}
 	}
 
 	protected override void Dispose(bool disposing)

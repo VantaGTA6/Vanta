@@ -59,9 +59,7 @@ internal static class NativeTheme
 
 		private Theme theme;
 
-		private HeaderPainter header;
-
-		private TabPainter tabs;
+		private Painter painter;
 
 		public Hook(Control control)
 		{
@@ -69,11 +67,12 @@ internal static class NativeTheme
 			control.HandleCreated += (_, _) => Update();
 			if (control is GroupBox box) box.Paint += PaintGroup;
 			if (control is Button button) button.Paint += PaintDisabled;
+			if (control is CheckBox or RadioButton) control.Paint += PaintDisabledChoice;
 			if (control is UpDownBase && control.Controls.Count > 0) control.Controls[0].Paint += PaintSpinner;
 		}
 
 		public static bool Needed(Control c) =>
-			c is Form or ListView or TreeView or ListBox or TextBoxBase or ComboBox or TabControl or ScrollBar or ScrollableControl or GroupBox or Button;
+			c is Form or ListView or TreeView or ListBox or TextBoxBase or ComboBox or TabControl or ScrollBar or ScrollableControl or GroupBox or ButtonBase;
 
 		public void Set(Theme value)
 		{
@@ -111,6 +110,18 @@ internal static class NativeTheme
 				TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 		}
 
+		private void PaintDisabledChoice(object sender, PaintEventArgs e)
+		{
+			var button = (ButtonBase)sender;
+			bool plain = button is CheckBox { Appearance: Appearance.Normal } or RadioButton { Appearance: Appearance.Normal };
+			if (button.Enabled || !plain || theme is not { IsDark: true }) return;
+			int left = button.Padding.Left + 16 * button.DeviceDpi / 96;
+			var area = new Rectangle(left, 0, button.Width - left, button.Height);
+			using var back = new SolidBrush(button.BackColor);
+			e.Graphics.FillRectangle(back, area);
+			TextRenderer.DrawText(e.Graphics, button.Text, button.Font, area, Color.FromArgb(128, 131, 141), TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+		}
+
 		private void PaintSpinner(object sender, PaintEventArgs e)
 		{
 			if (theme is not { IsDark: true }) return;
@@ -138,23 +149,29 @@ internal static class NativeTheme
 			case TextBoxBase text when !text.Multiline:
 				Style(handle, "CFD");
 				break;
+			case TextBoxBase or TreeView or ListBox:
+				Style(handle, "Explorer");
+				Paint(painter ??= new Painter(), handle);
+				break;
 			case ListView list:
 				Style(handle, "Explorer");
 				nint headerHandle = SendMessage(handle, LvmGetHeader, 0, 0);
 				if (headerHandle != 0) Style(headerHandle, "ItemsView");
-				header ??= new HeaderPainter(list);
-				header.Theme = theme;
-				header.Follow(handle);
+				Paint(painter ??= new HeaderPainter(list), handle);
 				break;
 			case TabControl tab:
-				tabs ??= new TabPainter(tab);
-				tabs.Theme = theme;
-				tabs.Follow(handle);
+				Paint(painter ??= new TabPainter(tab), handle);
 				break;
 			default:
 				Style(handle, "Explorer");
 				break;
 			}
+		}
+
+		private void Paint(Painter value, nint handle)
+		{
+			value.Theme = theme;
+			value.Follow(handle);
 		}
 
 		private void Style(nint handle, string name)
@@ -180,10 +197,36 @@ internal static class NativeTheme
 		}
 	}
 
-	/// <summary>Follows a control across handle recreation.</summary>
-	private abstract class Painter : NativeWindow
+	/// <summary>Draws the frame of a control in the theme's colour and follows the control across handle recreation.</summary>
+	private class Painter : NativeWindow
 	{
+		private const int WmNcPaint = 0x85;
+
+		private const int WsBorder = 0x00800000;
+
+		private const int WsExClientEdge = 0x200;
+
 		public Theme Theme;
+
+		protected override void WndProc(ref Message m)
+		{
+			base.WndProc(ref m);
+			if (m.Msg != WmNcPaint || Theme is not { IsNative: false }) return;
+			int width = (GetWindowLong(m.HWnd, -20) & WsExClientEdge) != 0 ? 2 : (GetWindowLong(m.HWnd, -16) & WsBorder) != 0 ? 1 : 0;
+			if (width == 0 || !GetWindowRect(m.HWnd, out NativeRect r)) return;
+			nint hdc = GetWindowDC(m.HWnd);
+			if (hdc == 0) return;
+			try
+			{
+				using var g = Graphics.FromHdc(hdc);
+				using var border = new Pen(Theme.Border);
+				using var inner = new Pen(Theme.WindowBack);
+				int w = r.Right - r.Left, h = r.Bottom - r.Top;
+				g.DrawRectangle(border, 0, 0, w - 1, h - 1);
+				if (width == 2) g.DrawRectangle(inner, 1, 1, w - 3, h - 3);
+			}
+			finally { ReleaseDC(m.HWnd, hdc); }
+		}
 
 		public void Follow(nint handle)
 		{
@@ -332,6 +375,18 @@ internal static class NativeTheme
 
 	[DllImport("user32.dll")]
 	private static extern bool GetComboBoxInfo(nint handle, ref ComboInfo info);
+
+	[DllImport("user32.dll")]
+	private static extern int GetWindowLong(nint handle, int index);
+
+	[DllImport("user32.dll")]
+	private static extern bool GetWindowRect(nint handle, out NativeRect rect);
+
+	[DllImport("user32.dll")]
+	private static extern nint GetWindowDC(nint handle);
+
+	[DllImport("user32.dll")]
+	private static extern int ReleaseDC(nint handle, nint hdc);
 
 	[DllImport("user32.dll")]
 	private static extern nint BeginPaint(nint handle, out PaintInfo info);

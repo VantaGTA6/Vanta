@@ -430,6 +430,7 @@ public class Theme
 	private void ApplyTo(DataGridView table)
 	{
 		table.EnableHeadersVisualStyles = IsNative;
+		if (!IsNative) table.BorderStyle = BorderStyle.None;
 		table.BackgroundColor = WindowBack;
 		table.GridColor = Border;
 		table.DefaultCellStyle.BackColor = WindowBack;
@@ -452,6 +453,10 @@ public class Theme
 		code.ServiceLinesColor = Border;
 		code.FoldingIndicatorColor = Accent;
 		code.SelectionColor = Color.FromArgb(IsDark ? 110 : 70, Accent);
+		var marks = code.ServiceColors;
+		marks.CollapseMarkerBackColor = marks.ExpandMarkerBackColor = ButtonBack;
+		marks.CollapseMarkerForeColor = marks.ExpandMarkerForeColor = Fore;
+		marks.CollapseMarkerBorderColor = marks.ExpandMarkerBorderColor = Border;
 		var syntax = code.SyntaxHighlighter;
 		if (syntax == null) return;
 		Set(syntax.BlueStyle, Color.Blue, Color.FromArgb(121, 184, 255));

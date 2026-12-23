@@ -13,9 +13,9 @@ public partial class ExploreForm
 		if (cutsceneViewer == null || cutsceneViewer.IsDisposed)
 		{
 			cutsceneViewer = new CutsceneViewerForm(() => FileManagers ?? new List<FileManager>(), OpenModelPreview);
-			cutsceneViewer.Show(this);
+			ShowTool(cutsceneViewer);
 		}
-		cutsceneViewer.Activate();
+		ActivateTool(cutsceneViewer);
 		return cutsceneViewer;
 	}
 

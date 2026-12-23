@@ -170,7 +170,7 @@ public class AudioForm : Form
 		_stop.Enabled = true;
 	}
 
-	void StopPlayback()
+	internal void StopPlayback()
 	{
 		_timer.Stop();
 		_clock.Reset();

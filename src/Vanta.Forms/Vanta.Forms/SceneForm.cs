@@ -104,11 +104,31 @@ public class SceneForm : Form, DXForm
 
 	public Size OutputSize => ScenePanel.Size;
 
-	public bool IsMinimized => WindowState == FormWindowState.Minimized;
+	public bool IsMinimized => embedded ? !embeddedVisible : WindowState == FormWindowState.Minimized;
 
 	public bool IsMaximized => WindowState == FormWindowState.Maximized;
 
-	public bool IsActive => Form.ActiveForm == this;
+	public bool IsActive => embedded ? embeddedHover : Form.ActiveForm == this;
+
+	private bool embedded;
+
+	// Read by the render thread, which must not ask the control itself.
+	private volatile bool embeddedVisible, embeddedHover;
+
+	/// <summary>Shows the scene inside another window, without its own bars. It only renders at full speed under the mouse.</summary>
+	public void Embed(Control host)
+	{
+		embedded = true;
+		TopLevel = false;
+		FormBorderStyle = FormBorderStyle.None;
+		MinimumSize = Size.Empty;
+		Dock = DockStyle.Fill;
+		ScenePanel.MouseEnter += (_, _) => embeddedHover = true;
+		ScenePanel.MouseLeave += (_, _) => embeddedHover = false;
+		VisibleChanged += (_, _) => embeddedVisible = Visible;
+		host.Controls.Add(this);
+		Show();
+	}
 
 	public event EventHandler DXFormLoaded;
 
@@ -486,6 +506,7 @@ public class SceneForm : Form, DXForm
 
 	public void UpdateWindowSettings()
 	{
+		if (embedded) return;
 		bool flag = WindowState == FormWindowState.Minimized;
 		bool flag2 = WindowState == FormWindowState.Maximized;
 		if (!flag && !flag2)
@@ -526,6 +547,12 @@ public class SceneForm : Form, DXForm
 
 	public void LoadWindowSettings()
 	{
+		if (embedded)
+		{
+			SetToolbarsVisible(false);
+			StatusStrip.Visible = false;
+			return;
+		}
 		SuspendLayout();
 		if (UseLocationSetting)
 		{

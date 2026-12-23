@@ -29,7 +29,7 @@ public partial class ExploreForm
 			MessageBox.Show(this, "No loaded game can read interiors. Set the game folder first.", "Interiors", MessageBoxButtons.OK, MessageBoxIcon.Information);
 			return;
 		}
-		new InteriorViewerForm((IInteriorProvider)manager, manager, SelectedListFile()).Show(this);
+		ShowTool(new InteriorViewerForm((IInteriorProvider)manager, manager, SelectedListFile()));
 	}
 
 	/// <summary>The file selected in the Explorer list, if exactly one.</summary>
@@ -44,7 +44,7 @@ public partial class ExploreForm
 	void OpenTextureTools()
 	{
 		var manager = FileManagers?.FirstOrDefault(m => m is ITextureLibrary);
-		new TextureToolsForm(manager as ITextureLibrary, SelectedListFile()).Show(this);
+		ShowTool(new TextureToolsForm(manager as ITextureLibrary, SelectedListFile()));
 	}
 
 	/// <summary>Open the weapon panel for the first game file manager that can list weapons.</summary>
@@ -56,6 +56,6 @@ public partial class ExploreForm
 			MessageBox.Show(this, "No loaded game can list weapons. Set the game folder first.", "Weapons", MessageBoxButtons.OK, MessageBoxIcon.Information);
 			return;
 		}
-		new WeaponViewerForm((IWeaponProvider)manager, manager).Show(this);
+		ShowTool(new WeaponViewerForm((IWeaponProvider)manager, manager));
 	}
 }

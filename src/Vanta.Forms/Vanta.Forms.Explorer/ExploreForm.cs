@@ -58,8 +58,6 @@ public partial class ExploreForm : Form
 
 	private volatile bool Ready;
 
-	private PreviewForm PreviewForm;
-
 	public static Setting StartFolderSetting = Settings.Register("Explorer.StartFolder", SettingType.String, "");
 
 	public static Setting StartInEditModeSetting = Settings.Register("Explorer.StartInEditMode", SettingType.Bool, false);
@@ -339,11 +337,11 @@ public partial class ExploreForm : Form
 		if (animationViewer == null || animationViewer.IsDisposed)
 		{
 			animationViewer = new AnimationViewerForm(() => FileManagers ?? new List<FileManager>());
-			animationViewer.Show(this);
+			ShowTool(animationViewer);
 		}
 		else animationViewer.ReloadDictionaries();
 		if (manager != null && dictionary != null) animationViewer.ShowDictionary(manager, dictionary);
-		animationViewer.Activate();
+		ActivateTool(animationViewer);
 		return animationViewer;
 	}
 	public bool EditMode { get; private set; }
@@ -356,6 +354,8 @@ public partial class ExploreForm : Form
 		EngineConsole.OnMessage += EngineConsole_OnMessage;
 		Settings.Load();
 		InitTheme();
+		InitPreview();
+		InitSections();
 		Theme.Apply(this);
 		UpdateSettingsUI();
 		ShowMainListViewPathColumn(show: false);
@@ -393,7 +393,7 @@ public partial class ExploreForm : Form
 			MessageBox.Show(this, "No loaded game can list native peds. Set the game folder first.", "Native Peds", MessageBoxButtons.OK, MessageBoxIcon.Information);
 			return;
 		}
-		new NativePedForm((INativePedProvider)manager, manager).Show(this);
+		ShowTool(new NativePedForm((INativePedProvider)manager, manager));
 	}
 
 	/// <summary>Open the vehicle panel for the first game file manager that can list vehicles.</summary>
@@ -405,7 +405,7 @@ public partial class ExploreForm : Form
 			MessageBox.Show(this, "No loaded game can list vehicles. Set the game folder first.", "Vehicles", MessageBoxButtons.OK, MessageBoxIcon.Information);
 			return;
 		}
-		new VehicleViewerForm((IVehicleProvider)manager, manager).Show(this);
+		ShowTool(new VehicleViewerForm((IVehicleProvider)manager, manager));
 	}
 
 	private void ChooseLocalProp()
@@ -1116,6 +1116,7 @@ public partial class ExploreForm : Form
 			CurrentFiles.Sort((MainListItem i1, MainListItem i2) => i1.SortCompare(i2, col, dir));
 			MainListView.VirtualListSize = CurrentFiles.Count;
 			UpdateSelectionUI();
+			UpdatePreview();
 		}
 	}
 
@@ -1957,7 +1958,7 @@ public partial class ExploreForm : Form
 		}
 	}
 
-	private static ScriptViewerForm NewScriptViewer(FileManager fileManager) =>
+	internal static ScriptViewerForm NewScriptViewer(FileManager fileManager) =>
 		new ScriptViewerForm(fileManager == null ? null : (string path) =>
 		{
 			byte[] bytes = File.ReadAllBytes(path);
@@ -3638,85 +3639,6 @@ public partial class ExploreForm : Form
 		return true;
 	}
 
-	private void TryPreviewItem(MainListItem item)
-	{
-		if (PreviewForm == null)
-		{
-			return;
-		}
-		FileTypeInfo fileType = item.FileType;
-		GameArchiveFileInfo file = item.File;
-		if (file == null)
-		{
-			return;
-		}
-		FileTypeAction defaultAction = fileType.DefaultAction;
-		if ((uint)(defaultAction - 3) > 1u)
-		{
-			return;
-		}
-		FileManager fileManager = GetFileManager(item);
-		byte[] array = null;
-		if (item.File != null)
-		{
-			if (item.File.Archive == null)
-			{
-				return;
-			}
-			array = item.File.Archive.ExtractFile(item.File);
-		}
-		else if (!string.IsNullOrEmpty(item.FullPath))
-		{
-			array = File.ReadAllBytes(item.FullPath);
-		}
-		if (array != null)
-		{
-			if (fileType.DefaultAction == FileTypeAction.ViewModels)
-			{
-				PiecePack pcp = fileManager.LoadPiecePack(file, array, loadDependencies: true);
-				PreviewForm.LoadPiecePack(pcp, fileManager);
-			}
-			if (fileType.DefaultAction == FileTypeAction.ViewTextures)
-			{
-				TexturePack txp = fileManager.LoadTexturePack(file, array);
-				PreviewForm.LoadTexturePack(txp);
-			}
-		}
-	}
-
-	private void ToggleSelectionPreview()
-	{
-		if (PreviewForm == null)
-		{
-			ShowSelectionPreview();
-		}
-		else
-		{
-			CloseSelectionPreview();
-		}
-		SelectionPreviewButton.Checked = PreviewForm != null;
-	}
-
-	private void ShowSelectionPreview()
-	{
-		PreviewForm = new PreviewForm(this);
-		PreviewForm.StartPosition = FormStartPosition.Manual;
-		PreviewForm.Location = new Point(Location.X + Width - 15, Location.Y);
-		PreviewForm.Show();
-		MainListView_SelectedIndexChanged(null, null);
-	}
-
-	private void CloseSelectionPreview()
-	{
-		PreviewForm.Close();
-	}
-
-	public void SelectionPreviewClosed()
-	{
-		PreviewForm = null;
-		SelectionPreviewButton.Checked = false;
-	}
-
 	private void ShowTreeContextMenu(TreeNode n, Point p)
 	{
 		MainTreeFolder mainTreeFolder = n?.Tag as MainTreeFolder;
@@ -4423,16 +4345,7 @@ public partial class ExploreForm : Form
 
 	private void MainListView_SelectedIndexChanged(object sender, EventArgs e)
 	{
-		int num = -1;
-		if (MainListView.SelectedIndices.Count == 1)
-		{
-			num = MainListView.SelectedIndices[0];
-		}
-		if (num >= 0 && CurrentFiles != null && CurrentFiles.Count > num)
-		{
-			MainListItem item = CurrentFiles[num];
-			TryPreviewItem(item);
-		}
+		UpdatePreview();
 	}
 
 	private void FileConfigureGamesMenu_Click(object sender, EventArgs e)
@@ -4565,11 +4478,11 @@ public partial class ExploreForm : Form
 	private void ToolsAudioExplorerMenu_Click(object sender, EventArgs e)
 	{
 		FileManager fileManager = GetCurrentFileManager();
-		new AudioForm(fileManager == null ? null : (string path) =>
+		ShowTool(new AudioForm(fileManager == null ? null : (string path) =>
 		{
 			byte[] data = File.ReadAllBytes(path);
 			return fileManager.LoadAudioPack(fileManager.CreateFileEntry(Path.GetFileName(path), path, ref data), data);
-		}).Show(this);
+		}));
 	}
 
 	/// <summary>The files selected in the list, with their bytes (archive entries extracted, loose files read).</summary>
@@ -4601,7 +4514,7 @@ public partial class ExploreForm : Form
 			TextTablesForm form = new TextTablesForm();
 			var selected = MainListView.SelectedIndices.Count == 1 ? SelectedFileData().FirstOrDefault() : default;
 			IReadOnlyList<StringTable> tables = selected.Item != null ? GetFileManager(selected.Item).LoadStringTables(selected.File, selected.Data) : null;
-			form.Show(this);
+			ShowTool(form);
 			if (tables != null)
 			{
 				form.LoadTables(tables, selected.Item.Name);
@@ -4624,7 +4537,7 @@ public partial class ExploreForm : Form
 		try
 		{
 			ScriptViewerForm form = NewScriptViewer(GetCurrentFileManager());
-			form.Show(this);
+			ShowTool(form);
 			var errors = new List<string>();
 			foreach (var (item, file, data) in SelectedFileData())
 			{
@@ -4659,7 +4572,7 @@ public partial class ExploreForm : Form
 				string xml = fileManager.ConvertToXml(fileManager.CreateFileEntry(Path.GetFileName(path), path, ref bytes), bytes, out _, out _);
 				return (xml, Path.GetFileName(path));
 			});
-			form.Show(this);
+			ShowTool(form);
 			var selected = MainListView.SelectedIndices.Count == 1 ? SelectedFileData().FirstOrDefault() : default;
 			if (selected.Item != null)
 			{
