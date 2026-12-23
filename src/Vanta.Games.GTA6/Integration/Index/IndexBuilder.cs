@@ -73,7 +73,7 @@ public static class IndexBuilder
         new Map.Build.MapDataStep(),
         new Anim.ClipDictionaryStep("anim.rpf"),
         new Anim.ClipDictionaryStep("levels.rpf"),
-        new Anim.CutsceneCatalogStep(),
+        new Anim.CutsceneCatalogStep(), new Audio.AudioBankStep(),
     };
 
     public sealed record Status(int ArchivesTotal, int ArchivesCurrent, int StepsTotal, int StepsCurrent, IReadOnlyList<string> Missing)

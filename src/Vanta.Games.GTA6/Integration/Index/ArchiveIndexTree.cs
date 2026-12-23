@@ -41,6 +41,7 @@ public sealed class ArchiveIndexTree : IRpf9TocProvider
     }
 
     const string ClipFolder = "clip dictionaries (ycd)";
+    const string BankFolder = "audio banks (awc)";
 
     static string FolderFor(string rtype, string kind) => rtype switch
     {
@@ -149,7 +150,45 @@ public sealed class ArchiveIndexTree : IRpf9TocProvider
             dir.Files.Add(fe);
             archive.AllEntries.Add(fe);
         }
+        AddBanks(path, archive, root);
         return true;
+    }
+
+    /// <summary>Audio banks, from their own table next to the archive index (see <see cref="Audio.AudioBankIndex"/>).</summary>
+    void AddBanks(string indexPath, Rpf9File archive, Rpf9DirectoryEntry root)
+    {
+        string table = Path.GetFileNameWithoutExtension(indexPath) + ".audiobanks.json";
+        string path = new[] { Path.GetDirectoryName(indexPath)! }.Concat(_dirs).Select(d => Path.Combine(d, table)).FirstOrDefault(File.Exists);
+        if (path == null) return;
+        List<(long Offset, long Size)> banks;
+        try
+        {
+            banks = Audio.AudioBankIndex.Load(path);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            return;
+        }
+        if (banks.Count == 0) return;
+        var dir = new Rpf9DirectoryEntry { Archive = archive, Parent = root, Name = BankFolder, Path = root.Path + "\\" + BankFolder };
+        root.Directories.Add(dir);
+        archive.AllEntries.Add(dir);
+        foreach (var (offset, size) in banks)
+        {
+            string name = $"bank_0x{offset:X}.awc";
+            var entry = new Rpf9FileEntry
+            {
+                Archive = archive,
+                Parent = dir,
+                Name = name,
+                Path = dir.Path + "\\" + name,
+                Offset = (ulong)offset,
+                Size = size,
+                UncompressedSize = (uint)Math.Min(size, uint.MaxValue),
+            };
+            dir.Files.Add(entry);
+            archive.AllEntries.Add(entry);
+        }
     }
 
     static bool SameArchive(string id, Rpf9File archive)

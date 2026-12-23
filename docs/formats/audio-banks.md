@@ -4,6 +4,12 @@ Implemented in `src/Vanta.Games.GTA6/Integration/Audio/` (`AwcBank.cs` header an
 decoding and WAV/Ogg output, `AwcAudio.cs` Explorer panel model). Opus is decoded with Concentus
 (BSD-3-Clause, a NuGet dependency).
 
+## Finding banks
+
+Banks are stored in `audio.rpf` as they are, without zlib. `AudioBankIndex.cs` finds them by their magic at a
+16-byte step, checks the header and takes the size from the end of the last chunk. The bank list is part of
+**Build index**; banks are named by offset because their file names exist only in the archive table.
+
 ## Codecs
 
 The codec id is at 0x1C of the 32-byte format chunk:
