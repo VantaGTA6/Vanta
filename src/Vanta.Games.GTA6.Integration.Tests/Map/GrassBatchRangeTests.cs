@@ -80,9 +80,12 @@ public sealed class GrassBatchRangeTests
         TestEnv.RequireGame();
         var dump = new MapDump(MapTestData.MapDir());
         Skip.IfNot(File.Exists(dump.GrassBinPath), "batch_grass.bin ausente");
-        var batch = Assert.Single(dump.ReadBatches(requireData: true), item =>
-            item.Kind == "grass" && item.Map == "levels.rpf@ce99f1010" &&
-            item.ModelId == "levels.rpf@10aea90010" && item.First == 532690);
+        // the batch of this model nearest the camera (its place in the instance file depends on who wrote it)
+        var camera = new Vector3(264.98911f, -1266.58f, 3.29341f);
+        var batch = dump.ReadBatches(requireData: true).Where(item =>
+            item.Kind == "grass" && item.Map == "levels.rpf@ce99f1010" && item.ModelId == "levels.rpf@10aea90010")
+            .MinBy(item => Vector3.Distance(camera, Vector3.Clamp(camera, item.BoundsMin, item.BoundsMax)));
+        Assert.NotNull(batch);
         var archive = TestEnv.OpenArchive("levels.rpf");
         var (system, graphics) = archive.LoadResourceSegments(0x10aea90010L);
         var drawable = Gta6DrawableDecoder.DecodeDrawable(system, graphics, batch.Name);
@@ -94,7 +97,7 @@ public sealed class GrassBatchRangeTests
         var entity = GTA6Map.CreateGrassEntity(batch, piece, dump.ReadGrass(batch));
         var projection = new SceneViewProjection(new SceneView { Params = new SceneViewParams { Type = SceneViewType.Screen } });
 
-        projection.Params.Position = new Vector3(264.98911f, -1266.58f, 3.29341f);
+        projection.Params.Position = camera;
         projection.CullOrAddEntity(entity, 0);
         Assert.InRange(entity.CurrentDistance, 8.18f, 8.20f);
         Assert.Equal((0, 0), Assert.Single(projection.EntityInds));

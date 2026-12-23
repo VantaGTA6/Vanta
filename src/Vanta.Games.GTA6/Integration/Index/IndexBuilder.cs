@@ -25,6 +25,13 @@ public sealed class IndexContext
     public ArchiveIndex Index(string archiveId) =>
         _loaded.GetOrAdd(archiveId, id => File.Exists(IndexStore.IndexPath(id, Folder)) ? ArchiveIndex.Load(IndexStore.IndexPath(id, Folder)) : null);
 
+    /// <summary>Forgets the loaded indices except <paramref name="keep"/> (a large archive's index takes hundreds of MB).</summary>
+    public void Release(IEnumerable<string> keep)
+    {
+        var set = new HashSet<string>(keep, StringComparer.OrdinalIgnoreCase);
+        foreach (var id in _loaded.Keys.Where(k => !set.Contains(k)).ToList()) _loaded.TryRemove(id, out _);
+    }
+
     public string OutputPath(string fileName) => Path.Combine(Folder, fileName);
 
     public void Report(string stage, long done, long total) => Progress?.Invoke(stage, done, total);
@@ -156,6 +163,7 @@ public static class IndexBuilder
                 log?.Invoke($"{step.Name}: skipped, needs the index of {string.Join(", ", missingInput)}");
                 continue;
             }
+            ctx.Release(step.Archives);
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {

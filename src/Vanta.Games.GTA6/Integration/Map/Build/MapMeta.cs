@@ -127,7 +127,7 @@ public static class MapMeta
                 }
                 if (n >= need && n <= max) return outp.AsSpan(0, n).ToArray();
             }
-            catch (InvalidDataException) { }
+            catch (Exception ex) when (ex is InvalidDataException or IOException) { }
         }
         return null;
     }

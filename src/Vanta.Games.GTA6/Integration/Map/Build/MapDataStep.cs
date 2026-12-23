@@ -45,15 +45,20 @@ public sealed class MapDataStep : IIndexStep
         var times = new List<string>();
         void Lap(string what) { times.Add($"{what} {sw.Elapsed.TotalSeconds:F1}s"); }
 
+        EnsureSpace(folder, new FileInfo(archivePath).Length / 10);
         var names = ModelNames(ix);
-        var files = ScanAll(ix, archivePath, report, cancel);
-        Lap("scan");
-
         string tmp = Path.Combine(folder, "map.new");
         if (Directory.Exists(tmp)) Directory.Delete(tmp, recursive: true);
         string placementsDir = Path.Combine(tmp, "placements", Stem);
         Directory.CreateDirectory(placementsDir);
+        List<MapFileRec> files;
+        using (var instances = new InstanceWriter(placementsDir))
+            files = ScanAll(ix, archivePath, instances, report, cancel);
+        Lap("scan");
 
+        report?.Invoke("map: prop and grass batches", 0, 1);
+        var (pb, gb) = WriteBatches(files, names, placementsDir);
+        Lap("batches");
         report?.Invoke("map: archetype LOD table", 0, 1);
         var arch = ArchetypeTable(files, names, Path.Combine(tmp, "archetype_lod.jsonl"));
         report?.Invoke("map: LOD parents", 0, 1);
@@ -62,10 +67,9 @@ public sealed class MapDataStep : IIndexStep
         report?.Invoke("map: placements", 0, 1);
         int placed = WritePlacements(files, parents, arch, names, placementsDir, cancel);
         Lap("placements");
-        var (pb, gb) = WriteBatches(files, names, placementsDir);
         var byId = files.OrderBy(f => f.Id, StringComparer.Ordinal).ToList();
         int interiors = WriteInteriors(byId, placementsDir);
-        Lap("batches+interiors");
+        Lap("interiors");
         report?.Invoke("map: sector grid", 0, 1);
         string grid = SectorGridBuild.Write(ix, archivePath, Path.Combine(tmp, "sector_grid", "sector_grid.json"), cancel);
         Lap("grid");
@@ -116,11 +120,29 @@ public sealed class MapDataStep : IIndexStep
         return m;
     }
 
+    /// <summary>
+    /// The map data takes about a tenth of the archive. The previous build is kept until the new one is complete, unless
+    /// the drive cannot hold both; without room even then, fails before the long scan with what is needed.
+    /// </summary>
+    static void EnsureSpace(string folder, long need)
+    {
+        Directory.CreateDirectory(folder);
+        // Left by a build that was stopped.
+        string partial = Path.Combine(folder, "map.new"), old = Path.Combine(folder, "map");
+        if (Directory.Exists(partial)) Directory.Delete(partial, recursive: true);
+        var drive = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!);
+        if (drive.AvailableFreeSpace >= need) return;
+        if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
+        if (drive.AvailableFreeSpace < need)
+            throw new IOException($"the map data needs about {need / 1e9:F0} GB free on {drive.Name} ({drive.AvailableFreeSpace / 1e9:F0} GB free now). " +
+                "Free some space, or set the VANTA_GTA6_INDEX environment variable to a folder on another drive.");
+    }
+
     static string EntryId(ArchiveIndex ix, IndexEntry e) => ArchiveId + "@" + e.Off.ToString("x");
 
     // ---------------- scan ----------------
 
-    static List<MapFileRec> ScanAll(ArchiveIndex ix, string archivePath, Action<string, long, long> report, CancellationToken cancel)
+    static List<MapFileRec> ScanAll(ArchiveIndex ix, string archivePath, InstanceWriter instances, Action<string, long, long> report, CancellationToken cancel)
     {
         var metas = ix.Entries.Where(e => e.Kind == EntryKind.Resource && e.Sub == "7a").OrderBy(e => e.Off).ToList();
         var bag = new ConcurrentBag<MapFileRec>();
@@ -132,13 +154,19 @@ public sealed class MapDataStep : IIndexStep
             using var f = new FileStream(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.RandomAccess);
             for (int i = ch.Item1; i < ch.Item2; i++)
             {
+                MapFileRec r = null;
                 try
                 {
-                    if (MapScan.Read(f, metas[i], ArchiveId) is { } r) bag.Add(r);
+                    r = MapScan.Read(f, metas[i], ArchiveId);
                 }
                 catch (Exception ex) when (ex is InvalidDataException or IOException or IndexOutOfRangeException or ArgumentException or OverflowException)
                 {
                     // A damaged or misgrouped entry is left out.
+                }
+                if (r != null)
+                {
+                    instances.Write(r); // outside the catch: a full disk must stop the step
+                    bag.Add(r);
                 }
                 long d = Interlocked.Increment(ref done);
                 if (d % 1000 == 0) report?.Invoke("map: reading map files", d, total);
@@ -405,14 +433,58 @@ public sealed class MapDataStep : IIndexStep
 
     // ---------------- batches ----------------
 
+    /// <summary>
+    /// Writes the instances of each map file as it is read and releases them: the whole world has several GB. The order
+    /// in the files is the order of reading; batches.jsonl says where each batch starts.
+    /// </summary>
+    sealed class InstanceWriter : IDisposable
+    {
+        readonly FileStream _props, _grass, _aux;
+        long _firstProp, _firstGrass;
+
+        public InstanceWriter(string dir)
+        {
+            FileStream Open(string name) => new(Path.Combine(dir, name), FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20);
+            _props = Open("batch_props.bin");
+            _grass = Open("batch_grass.bin");
+            _aux = Open("batch_grass_aux.bin");
+        }
+
+        public void Write(MapFileRec f)
+        {
+            if (f.Props.Count == 0 && f.Grass.Count == 0) return;
+            lock (_props)
+            {
+                foreach (var b in f.Props)
+                {
+                    b.First = _firstProp;
+                    _props.Write(b.Data);
+                    b.Data = null;
+                    _firstProp += b.Count;
+                }
+                foreach (var b in f.Grass)
+                {
+                    b.First = _firstGrass;
+                    _grass.Write(b.Data);
+                    _aux.Write(b.Aux);
+                    b.Data = b.Aux = null;
+                    _firstGrass += b.Count;
+                }
+            }
+        }
+
+        public void Dispose()
+        {
+            _props.Dispose();
+            _grass.Dispose();
+            _aux.Dispose();
+        }
+    }
+
     static (int Props, int Grass) WriteBatches(List<MapFileRec> files, Dictionary<uint, (string Name, string Id)> names, string dir)
     {
         int np = 0, ng = 0;
-        long firstProp = 0, firstGrass = 0;
         using var meta = new FileStream(Path.Combine(dir, "batches.jsonl"), FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20);
-        using var props = new FileStream(Path.Combine(dir, "batch_props.bin"), FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20);
-        using var grass = new FileStream(Path.Combine(dir, "batch_grass.bin"), FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20);
-        using var aux = new FileStream(Path.Combine(dir, "batch_grass_aux.bin"), FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20);
         using var w = new Utf8JsonWriter(meta);
         void Head(string kind, MapFileRec f, uint archetype, Vector3 min, Vector3 max)
         {
@@ -441,11 +513,9 @@ public sealed class MapDataStep : IIndexStep
             {
                 Head("prop", f, b.Archetype, b.Min, b.Max);
                 Num(w, "lod_distance", b.LodDistance);
-                w.WriteNumber("first", firstProp);
+                w.WriteNumber("first", b.First);
                 w.WriteNumber("count", b.Count);
                 End();
-                props.Write(b.Data);
-                firstProp += b.Count;
                 np++;
             }
             foreach (var b in f.Grass)
@@ -453,13 +523,10 @@ public sealed class MapDataStep : IIndexStep
                 Head("grass", f, b.Archetype, b.Min, b.Max);
                 Vec(w, "scale_range", b.ScaleRange);
                 Num(w, "lod_distance", b.LodDistance);
-                w.WriteNumber("first", firstGrass);
+                w.WriteNumber("first", b.First);
                 w.WriteNumber("count", b.Count);
                 w.WriteBoolean("has_grass_aux", true);
                 End();
-                grass.Write(b.Data);
-                aux.Write(b.Aux);
-                firstGrass += b.Count;
                 ng++;
             }
         }

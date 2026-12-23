@@ -117,7 +117,7 @@ public static class Cutscenes
         return Actor(animation.Name);
     }
 
-    /// <summary>What a cutscene animation animates, from its name (OpenSix).</summary>
+    /// <summary>What a cutscene animation animates, from its name.</summary>
     public static CutsceneActor Actor(string animationName)
     {
         string n = animationName ?? "";

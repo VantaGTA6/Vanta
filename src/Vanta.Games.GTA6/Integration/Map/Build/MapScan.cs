@@ -47,6 +47,8 @@ public sealed class PropBatchRec
     public float LodDistance;
     /// <summary>44 bytes per instance: position, world rotation (x, y, z, w), scale per axis, tint RGBA.</summary>
     public byte[] Data;
+    /// <summary>First instance in batch_props.bin (set when Data is written).</summary>
+    public long First;
     public Vector3[] Positions;
     public int Count => Positions.Length;
 }
@@ -58,6 +60,8 @@ public sealed class GrassBatchRec
     public float LodDistance;
     /// <summary>20 bytes per instance (see <see cref="MapDump.ReadGrass"/>) and 3 source bytes per instance.</summary>
     public byte[] Data, Aux;
+    /// <summary>First instance in batch_grass.bin (set when Data is written).</summary>
+    public long First;
     public int Count;
 }
 
