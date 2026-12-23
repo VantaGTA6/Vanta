@@ -30,7 +30,7 @@ public class TextTablesForm : Form
 		StartPosition = FormStartPosition.CenterParent;
 		var tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden };
 		tools.Items.Add(new ToolStripLabel("Search:"));
-		tools.Items.Add(new ToolStripControlHost(_search));
+		tools.Items.Add(new ToolStripControlHost(_search) { AutoSize = false, Width = 240 });
 		tools.Items.Add(new ToolStripSeparator());
 		var csv = new ToolStripButton("Export CSV...");
 		var json = new ToolStripButton("Export JSON...");

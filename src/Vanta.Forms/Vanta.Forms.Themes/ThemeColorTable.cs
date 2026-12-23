@@ -57,11 +57,11 @@ public class ThemeColorTable : ProfessionalColorTable
 
 	public override Color GripLight => _theme.ToolbarGrip;
 
-	public override Color ImageMarginGradientBegin => _theme.MenuBack;
+	public override Color ImageMarginGradientBegin => _theme.PopupBack;
 
-	public override Color ImageMarginGradientMiddle => _theme.MenuBack;
+	public override Color ImageMarginGradientMiddle => _theme.PopupBack;
 
-	public override Color ImageMarginGradientEnd => _theme.MenuBack;
+	public override Color ImageMarginGradientEnd => _theme.PopupBack;
 
 	public override Color MenuStripGradientBegin => _theme.MenuBack;
 

@@ -117,6 +117,8 @@ public partial class Rpf9FileManager : ITextureLibrary
 		return found;
 	}
 
+	public TextureListItem? DescribeTexture(GameArchiveFileInfo file) => file is Rpf9FileEntry { TextureInfo: not null } entry ? Item(entry, "") : null;
+
 	static TextureListItem Item(Rpf9FileEntry e, string source)
 	{
 		var t = e.TextureInfo;
