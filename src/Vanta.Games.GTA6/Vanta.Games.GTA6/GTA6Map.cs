@@ -16,7 +16,7 @@ namespace Vanta.Games.GTA6;
 /// Bounded cache for GTA VI map archives, decoded drawables (Pieces), and shared ETPF textures.
 /// Keeps memory usage predictable while flying across the 60 m sector grid.
 /// </summary>
-public class GTA6MapFileCache : StreamingCache
+public partial class GTA6MapFileCache : StreamingCache
 {
 	public Rpf9FileManager FileManager;
 
@@ -486,6 +486,8 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 				_propBatches = new List<MapBatch>();
 				foreach (var b in dump.ReadBatches(requireData: true))
 				{
+					if (IsVegetationImpostorBatch(b) && !Streamer.IsPreviewExcluded(b.Map))
+						_impostorSources.Add(b);
 					if (b.Count <= 0 || string.IsNullOrEmpty(b.ModelId) || IsBatchProxy(b.Name) || Streamer.IsPreviewExcluded(b.Map))
 						continue;
 					if (b.Kind == "prop")
@@ -493,6 +495,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 					else if (b.Kind == "grass" && IsValidGrassBounds(b))
 						_grassBatches.Add(b);
 				}
+				InitImpostorBatches();
 				if (File.Exists(dump.InteriorsPath))
 				{
 					var interiors = new List<InteriorInstance>();
@@ -1166,6 +1169,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 		}
 
 		var grassStats = StreamGrass(camPos, maxDrawDist);
+		var impostorStats = StreamImpostors(camPos, maxDrawDist, MathF.Min(maxDrawDist, MathF.Min(220f, cellSpan)));
 		StreamMapLights(camPos);
 
 		// Decode the local scene first, then fill in the skyline and more distant details.
@@ -1242,6 +1246,10 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 				GrassBatchesInRange = grassStats.InRange,
 				GrassBatchesSubmitted = grassStats.Submitted,
 				GrassInstancesSubmitted = grassStats.Instances,
+				ImpostorBatchesSubmitted = impostorStats.Batches,
+				ImpostorInstancesSubmitted = impostorStats.Instances,
+				ImpostorsBakedThisPass = impostorStats.Baked,
+				ImpostorsCached = Cache.CachedImpostorCount,
 				GrassBatches = InspectGrassBatches(inspection.Filter, camPos, maxDrawDist),
 				InteriorPlacements = InspectInteriorPlacements(inspection.Filter, camPos),
 				AnotherPassRequested = StreamUpdateRequest,
