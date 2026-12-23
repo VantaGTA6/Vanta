@@ -356,6 +356,7 @@ public partial class ExploreForm : Form
 		InitTheme();
 		InitPreview();
 		InitSections();
+		InitSearch();
 		Theme.Apply(this);
 		UpdateSettingsUI();
 		ShowMainListViewPathColumn(show: false);
@@ -3435,54 +3436,6 @@ public partial class ExploreForm : Form
 		return GetFileManager(item)?.CreateFileEntry(name, path, ref data);
 	}
 
-	public void Search(string text)
-	{
-		if (!Ready || Searching || string.IsNullOrEmpty(text))
-		{
-			return;
-		}
-		string[] array = text.ToLowerInvariant().Split(new char[1] { '*' }, StringSplitOptions.RemoveEmptyEntries);
-		if (array.Length == 0)
-		{
-			return;
-		}
-		SearchTextBox.Text = text;
-		SearchButton.Image = SearchGlobalButton.Image;
-		SearchButton.Text = SearchGlobalButton.Text;
-		SearchButton.Checked = false;
-		SearchGlobalButton.Checked = true;
-		SearchFilterButton.Checked = false;
-		SearchResults = new MainTreeFolder();
-		SearchResults.Name = "Search Results: " + text;
-		SearchResults.Path = SearchResults.Name;
-		SearchResults.IsSearchResults = true;
-		SearchResults.SearchTerm = text;
-		SearchResults.Icon = FileTypeIcon.Folder;
-		Navigate(SearchResults);
-		SortDirection = SortOrder.None;
-		MainListView.SetSortIcon(SortColumnIndex, SortDirection);
-		MainListView.VirtualListSize = 0;
-		CurrentFiles.Clear();
-		UpdateStatus("Searching...");
-		Searching = true;
-		Cursor = Cursors.WaitCursor;
-		int num = 0;
-		foreach (MainTreeFolder rootFolder in RootFolders)
-		{
-			num += rootFolder.Search(array, this);
-		}
-		if (Searching)
-		{
-			Searching = false;
-			UpdateStatus("Search complete. " + num + " items found.");
-		}
-		else
-		{
-			UpdateStatus("Search aborted. " + num + " items found.");
-		}
-		Cursor = Cursors.Default;
-	}
-
 	public void Filter(string text)
 	{
 		SearchGlobalButton.Checked = false;
@@ -3492,51 +3445,6 @@ public partial class ExploreForm : Form
 		SearchButton.Text = SearchFilterButton.Text;
 		SearchButton.Checked = SearchFilterButton.Checked;
 		FilterUpdate();
-	}
-
-	private void FilterUpdate()
-	{
-		string text = SearchTextBox.Text;
-		string[] array = text.Split(new char[1] { '*' }, StringSplitOptions.RemoveEmptyEntries);
-		if (SearchFilterButton.Checked && array.Length != 0 && !string.IsNullOrEmpty(text))
-		{
-			List<MainListItem> listItems = CurrentFolder.GetListItems();
-			List<MainListItem> list = new List<MainListItem>();
-			foreach (MainListItem item in listItems)
-			{
-				if (MainTreeFolder.SearchMatch(item.Name.ToLowerInvariant(), array))
-				{
-					list.Add(item);
-				}
-			}
-			CurrentFiles = list;
-		}
-		else
-		{
-			CurrentFiles = CurrentFolder.GetListItems();
-		}
-		SortMainListView(SortColumnIndex, SortDirection);
-	}
-
-	public void AddSearchResult(MainListItem item)
-	{
-		if (SearchResults == null || SearchResults.ListItems != CurrentFiles)
-		{
-			return;
-		}
-		if (item != null)
-		{
-			FileManager fileManager = GetFileManager(item);
-			if (fileManager != null)
-			{
-				item.CacheDetails(this, fileManager);
-				CurrentFiles.Add(item);
-			}
-		}
-		else
-		{
-			MainListView.VirtualListSize = CurrentFiles.Count;
-		}
 	}
 
 	private void EnableEditMode(bool enable, bool warn = true)
@@ -3982,7 +3890,8 @@ public partial class ExploreForm : Form
 		MainTreeFolder currentFolder = CurrentFolder;
 		CurrentFolder = e.Node?.Tag as MainTreeFolder;
 		LocationTextBox.Text = CurrentFolder?.Path ?? "";
-		if (!string.IsNullOrEmpty(CurrentFolder?.SearchTerm))
+		if (sectionPanel.Visible) SelectSection(FilesSection);
+		if (!string.IsNullOrEmpty(CurrentFolder?.SearchTerm) && SearchTextBox.Text.Trim() != CurrentFolder.SearchTerm)
 		{
 			SearchTextBox.Text = CurrentFolder.SearchTerm;
 		}
@@ -4708,14 +4617,6 @@ public partial class ExploreForm : Form
 		{
 			SearchButton_ButtonClick(sender, e);
 			e.Handled = true;
-		}
-	}
-
-	private void SearchTextBox_TextChanged(object sender, EventArgs e)
-	{
-		if (SearchFilterButton.Checked)
-		{
-			FilterUpdate();
 		}
 	}
 

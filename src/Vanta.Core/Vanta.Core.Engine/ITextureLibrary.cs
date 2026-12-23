@@ -40,6 +40,9 @@ public interface ITextureLibrary
 
 	IReadOnlyList<TextureListItem> Textures(TextureSourceItem source);
 
+	/// <summary>Size and format of <paramref name="file"/> when it is a single texture, or null. Reads nothing from disk.</summary>
+	TextureListItem DescribeTexture(GameArchiveFileInfo file) => null;
+
 	/// <summary>Textures of every archive whose name contains <paramref name="text"/> or whose hash is <paramref name="text"/> (hex).</summary>
 	IReadOnlyList<TextureListItem> SearchTextures(string text, int limit);
 

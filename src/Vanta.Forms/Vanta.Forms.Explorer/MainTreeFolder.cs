@@ -172,69 +172,6 @@ public class MainTreeFolder
 		return Path;
 	}
 
-	public int Search(string[] terms, ExploreForm form)
-	{
-		int num = 0;
-		if (SearchMatch(Name.ToLowerInvariant(), terms))
-		{
-			form.AddSearchResult(new MainListItem(this));
-			num++;
-		}
-		string gameFolder = Game.GameFolder;
-		string gamePathPrefix = Game.GamePathPrefix;
-		if (Files != null)
-		{
-			foreach (string file in Files)
-			{
-				if (SearchMatch(new FileInfo(file).Name.ToLowerInvariant(), terms))
-				{
-					form.AddSearchResult(new MainListItem(file, gamePathPrefix, gameFolder, this));
-					num++;
-				}
-			}
-		}
-		if (ArchiveFolder != null && ArchiveFolder.Files != null)
-		{
-			foreach (GameArchiveFileInfo file2 in ArchiveFolder.Files)
-			{
-				if (!file2.IsArchive && SearchMatch(file2.NameLower, terms))
-				{
-					form.AddSearchResult(new MainListItem(file2, gamePathPrefix, gameFolder, this));
-					num++;
-				}
-			}
-		}
-		if (Children != null)
-		{
-			foreach (MainTreeFolder child in Children)
-			{
-				num += child.Search(terms, form);
-			}
-		}
-		form.AddSearchResult(null);
-		return num;
-	}
-
-	public static bool SearchMatch(string test, string[] terms)
-	{
-		int num = 0;
-		for (int i = 0; i < terms.Length; i++)
-		{
-			if (num >= test.Length)
-			{
-				return false;
-			}
-			string text = terms[i];
-			int num2 = test.IndexOf(text, num);
-			if (num2 < 0)
-			{
-				return false;
-			}
-			num = num2 + text.Length;
-		}
-		return true;
-	}
-
 	public void Clear()
 	{
 		Archive = null;
