@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Vanta.Games.GTA6.Integration.Names;
 
@@ -112,6 +113,42 @@ public static class PedTint
                 if (s + bpe <= raw.Length) Array.Copy(raw, s, o, (y * w + x) * bpe, bpe);
             }
         return o;
+    }
+
+    /// <summary>The named tint palettes (<see cref="Names"/>) of the texture dictionaries of textures.rpf, by name hash.</summary>
+    public static Dictionary<uint, Palette> LoadPalettes(string texturesRpf, string texturesJsonIndex)
+    {
+        var want = Names.Select(NameHash.Joaat).ToHashSet();
+        var o = new Dictionary<uint, Palette>();
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(texturesJsonIndex));
+        foreach (var e in doc.RootElement.GetProperty("entries").EnumerateArray())
+        {
+            if (!e.TryGetProperty("rtype", out var rt) || rt.GetString() != "txd") continue;
+            long off = e.GetProperty("off").GetInt64();
+            if (Find(PedResource.Load(texturesRpf, off, sysOnly: true)).Count == 0) continue;
+            var r = PedResource.Load(texturesRpf, off);
+            foreach (var (name, w, h, data) in Find(r))
+                if (data < r.Gfx.Length) o[name] = new Palette { W = w, H = h, Rgba = Untile(r.Gfx[data..], w, h) };
+        }
+        return o;
+
+        // texture structs of a dictionary: +0x18 data, +0x30 name record, +0x38 size, +0x3F format, +0x42 mips
+        List<(uint Name, int W, int H, int Data)> Find(PedResource r)
+        {
+            var v = new List<(uint, int, int, int)>();
+            for (int p = 0; p + 0x48 <= r.Sys.Length; p += 8)
+            {
+                ulong data = r.U64(p + 0x18);
+                int w = r.U16(p + 0x38), h = r.U16(p + 0x3A);
+                if (r.U16(p + 0x0E) != 8 || data >> 28 != 6 || w is 0 or > 16384 || h is 0 or > 16384 || r.Sys[p + 0x3F] != 29 || r.Sys[p + 0x42] != 1) continue;
+                if (r.SysOff(r.U64(p + 0x30)) is not int rec || rec + 8 >= r.Sys.Length) continue;
+                int end = Array.IndexOf(r.Sys, (byte)0, rec + 8);
+                if (end < 0) continue;
+                uint name = NameHash.Joaat(System.Text.Encoding.ASCII.GetString(r.Sys, rec + 8, end - rec - 8).ToLowerInvariant());
+                if (want.Contains(name)) v.Add((name, w, h, (int)(data & 0x0FFFFFFF)));
+            }
+            return v;
+        }
     }
 
     /// <summary>Colore um mapa de tom (RGBA8): cada texel e a linha da paleta no G do texel; sem paleta, G como cinza.</summary>

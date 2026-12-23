@@ -27,11 +27,12 @@ public static class NativePedPreview
     public const int MaxHairSegments = 300_000;
 
     public static (PiecePack Pack, Stats Stats) Build(PedAssemblyResult assembled, Func<ulong, Texture>? textureResolver,
-        IReadOnlyDictionary<ulong, RPF9.Rpf9FileEntry>? texturesByHash, IReadOnlyList<HairPiece>? hair = null)
+        IReadOnlyDictionary<ulong, RPF9.Rpf9FileEntry>? texturesByHash, IReadOnlyList<HairPiece>? hair = null, SurfaceColours? colours = null)
     {
         var d = assembled.Drawable;
         if (d.Geometries.Count == 0) throw new InvalidDataException("The assembled ped has no geometry.");
-        var piece = Gta6DrawableDecoder.BuildPiece(d, textureResolver, texturesByHash)
+        var pictures = colours?.Ped(d, assembled.ShaderParts);
+        var piece = Gta6DrawableDecoder.BuildPiece(d, textureResolver, texturesByHash, geometryAlbedo: g => pictures?.GetValueOrDefault(g.Name)!)
             ?? throw new InvalidDataException("The material builder returned no piece.");
         var warnings = new List<string>();
         int skinned = 0, stat = 0, dropped = 0, meshes = 0;

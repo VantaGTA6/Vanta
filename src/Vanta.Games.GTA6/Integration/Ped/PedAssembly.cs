@@ -149,6 +149,8 @@ public sealed class PedAssemblyResult
     public List<string> Warnings { get; } = new();
     public string MasterSkeleton { get; set; } = "";
     public int MasterBones { get; set; }
+    /// <summary>The outfit part each shader of <see cref="Drawable"/> belongs to (its colours: preset, tint, skins).</summary>
+    public Dictionary<int, LookPart> ShaderParts { get; } = new();
     public int UnresolvedInfluences => Parts.Sum(p => p.UnresolvedInfluences);
 }
 
@@ -229,6 +231,7 @@ public static class PedAssembler
             {
                 int ns = shaderBase + shaderMap.Count;
                 shaderMap[si] = ns;
+                res.ShaderParts[ns] = c.Part;
                 if (d.ShaderSamplers.TryGetValue(si, out var smp))
                 {
                     var copy = new Dictionary<int, ulong>();
@@ -297,8 +300,8 @@ public static class PedAssembler
             if (!masks.IsEmpty)
                 notes.Add($"covered by worn parts: {hidden} triangle(s) hidden ({masks.Cross.Count} cross-layer mask(s) on layer {c.Part.Layer}, {masks.Self.Count} self mask(s))"
                     + (noRegions > 0 ? $"; {noRegions} geometr{(noRegions == 1 ? "y has" : "ies have")} no region stream" : ""));
-            if (c.Part.Skins.Count > 0) notes.Add($"{c.Part.Skins.Count} skin texture set(s) listed: not applied");
-            if (c.Part.Tint is { } pt) notes.Add($"wardrobe tint {pt.Spec}{(pt.PaletteName is null ? "" : $" ({pt.PaletteName})")}: not baked (grey shade + embedded palette row {(c.TintRow > 0 ? c.TintRow : 0)})");
+            if (c.Part.Skins.Count > 0) notes.Add($"{c.Part.Skins.Count} skin texture set(s) listed (the first painted one is the colour)");
+            if (c.Part.Tint is { } pt) notes.Add($"wardrobe tint {pt.Spec}{(pt.PaletteName is null ? "" : $" ({pt.PaletteName})")}");
             res.Parts.Add(new PedAssemblyPartReport(d.Name, c.Part.Slot, c.Evidence, c.EvidenceText, geoms.Count, verts, tris,
                 own?.Count ?? 0, added, unresolved, c.TintRow, tintRows, notes) { HiddenTriangles = hidden });
             if (unresolved > 0) res.Warnings.Add($"{d.Name}: {unresolved} vertex influence(s) name a bone that is in no skeleton (dropped; weight given to the largest kept influence)");

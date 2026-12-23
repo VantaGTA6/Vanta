@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Vanta.Games.GTA6.Integration.Ped;
 using System.Text;
 using Vanta.Core.Engine;
 using Vanta.Core.Utilities;
@@ -24,6 +25,10 @@ public sealed class WeaponLoader
     public Func<ulong, Texture>? TextureResolver { get; init; }
     public Func<ulong, byte[]>? TexturePng { get; init; }
     public IReadOnlyDictionary<ulong, Rpf9FileEntry>? TexturesByHash { get; init; }
+
+    /// <summary>The material library that holds the weapons' colours, or null when it cannot be read.</summary>
+    public Func<MatLib?>? Materials { get; init; }
+    SurfaceColours? _colours;
 
     readonly Dictionary<long, Gta6DecodedDrawable> _decoded = new();
     readonly Dictionary<string, string?> _roots = new(StringComparer.OrdinalIgnoreCase);
@@ -57,7 +62,13 @@ public sealed class WeaponLoader
         }
         var ix = VehicleModelIndex.FromEntries(Path.GetFileName(best.Path ?? best.Name ?? "data.rpf"),
             best.AllEntries.OfType<Rpf9FileEntry>().Select(e => (e.Name ?? "", (long)e.Offset, e.GetFileSize())));
-        return new WeaponLoader(best, ix) { TextureResolver = textures, TexturePng = png, TexturesByHash = byHash };
+        return new WeaponLoader(best, ix) { TextureResolver = textures, TexturePng = png, TexturesByHash = byHash, Materials = LibraryOrNull };
+    }
+
+    static MatLib? LibraryOrNull()
+    {
+        try { return PedIntegration.Instance?.WeaponMaterials(); }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException) { return null; } // no index or game folder: no colours
     }
 
     public List<WeaponCatalog.Weapon> Weapons() => _weapons ??= WeaponCatalog.Weapons(Index.ByName.Keys);
@@ -93,7 +104,10 @@ public sealed class WeaponLoader
     /// <summary>The viewer's piece of an assembled weapon (normal material path, bind pose).</summary>
     public PiecePack Preview(WeaponAssemblyResult r)
     {
-        var piece = Gta6DrawableDecoder.BuildPiece(r.Drawable, TextureResolver, TexturesByHash)
+        Dictionary<string, Texture>? pictures = null;
+        if (Materials?.Invoke() is { } lib)
+            pictures = (_colours ??= new SurfaceColours(TextureResolver, TexturesByHash)).Weapon(r.Drawable, lib.WeaponColours);
+        var piece = Gta6DrawableDecoder.BuildPiece(r.Drawable, TextureResolver, TexturesByHash, geometryAlbedo: g => pictures?.GetValueOrDefault(g.Name)!)
             ?? throw new InvalidDataException("The material builder returned no piece.");
         piece.UpdateAllModels();
         piece.UpdateBounds();

@@ -45,6 +45,9 @@ public sealed class MatLib
     public const uint Colour_ = 0xf574261b, Metallic = 0x0e555ef5, Roughness = 0x83472381;
 
     public Dictionary<uint, MatRecord> Base = new(), Presets = new(), Tiles = new(), Profiles = new();
+    /// <summary>Weapon model name (joaat, without LOD suffix) -> the presets its component records name, in file order.</summary>
+    public Dictionary<uint, List<uint>> WeaponModels = new();
+    const uint WeaponComponent = 0x85492dc3, ComponentModel = 0x873ef899, ComponentPreset = 0x72f5e33e;
 
     static ulong? U(JsonNode? n) => Wardrobe.U64(n);
     static JsonNode? At(JsonNode? n, string key) => n is JsonObject o && o.TryGetPropertyValue(key, out var v) ? v : null;
@@ -131,32 +134,9 @@ public sealed class MatLib
     public static MatLib LoadFromData(string dataRpf, string dataJsonIndex)
     {
         var all = new MatLib();
-        using var doc = JsonDocument.Parse(File.ReadAllBytes(dataJsonIndex));
-        using var fs = File.Open(dataRpf, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        foreach (var e in doc.RootElement.GetProperty("entries").EnumerateArray())
+        foreach (var meta in Psos(dataRpf, dataJsonIndex))
         {
-            if (e.GetProperty("kind").GetString() != "pso") continue;
-            var buf = new MemoryStream();
-            bool ok = true;
-            foreach (var st in e.GetProperty("streams").EnumerateArray())
-            {
-                long off = st[0].GetInt64(); long cs = st[1].GetInt64(), us = st[2].GetInt64();
-                fs.Position = off;
-                if (cs == us && cs > 0) { var raw = new byte[cs]; fs.ReadExactly(raw); buf.Write(raw); continue; }
-                try
-                {
-                    var comp = new byte[cs];
-                    fs.ReadExactly(comp);
-                    using var zs = new System.IO.Compression.ZLibStream(new MemoryStream(comp), System.IO.Compression.CompressionMode.Decompress);
-                    zs.CopyTo(buf);
-                }
-                catch { ok = false; break; }
-            }
-            if (!ok) continue;
-            var d = buf.ToArray();
-            if (!Meta7a.IsPso(d)) continue;
-            var meta = Meta7a.ParsePso(d);
-            if (meta is null || !meta.Structs.ContainsKey(Root)) continue;
+            if (!meta.Structs.ContainsKey(Root)) continue;
             var lib = FromMeta(meta);
             foreach (var kv in lib.Base) all.Base[kv.Key] = kv.Value;
             foreach (var kv in lib.Presets) all.Presets[kv.Key] = kv.Value;
@@ -164,6 +144,65 @@ public sealed class MatLib
             foreach (var kv in lib.Profiles) all.Profiles[kv.Key] = kv.Value;
         }
         return all;
+    }
+
+    /// <summary>Reads which preset each weapon model uses from the weapon files of packs.rpf into <see cref="WeaponModels"/>.</summary>
+    public void AddWeapons(string packsRpf, string packsJsonIndex)
+    {
+        foreach (var meta in Psos(packsRpf, packsJsonIndex)) AddWeapons(meta);
+    }
+
+    public void AddWeapons(Meta7a meta)
+    {
+        foreach (var o in meta.Objects(WeaponComponent))
+        {
+            var f = meta.ScalarsByHash(WeaponComponent, o);
+            if (!f.TryGetValue(ComponentModel, out var mn) || U(mn) is not ulong model || model == 0) continue;
+            if (!f.TryGetValue(ComponentPreset, out var pn) || U(pn) is not ulong preset || preset == 0) continue;
+            if (!WeaponModels.TryGetValue((uint)model, out var l)) WeaponModels[(uint)model] = l = new();
+            if (!l.Contains((uint)preset)) l.Add((uint)preset);
+        }
+    }
+
+    static IEnumerable<Meta7a> Psos(string archive, string jsonIndex)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllBytes(jsonIndex));
+        using var fs = File.Open(archive, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        foreach (var e in doc.RootElement.GetProperty("entries").EnumerateArray())
+        {
+            if (e.GetProperty("kind").GetString() != "pso") continue;
+            var buf = new MemoryStream();
+            bool ok = true;
+            foreach (var st in e.GetProperty("streams").EnumerateArray())
+            {
+                long off = st[0].GetInt64(), cs = st[1].GetInt64(), us = st[2].GetInt64();
+                fs.Position = off;
+                try
+                {
+                    var raw = new byte[cs];
+                    fs.ReadExactly(raw);
+                    if (cs == us && cs > 0) { buf.Write(raw); continue; }
+                    using var zs = new System.IO.Compression.ZLibStream(new MemoryStream(raw), System.IO.Compression.CompressionMode.Decompress);
+                    zs.CopyTo(buf);
+                }
+                catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException) { ok = false; break; }
+            }
+            if (!ok) continue;
+            var d = buf.ToArray();
+            if (Meta7a.IsPso(d) && Meta7a.ParsePso(d) is { } meta) yield return meta;
+        }
+    }
+
+    /// <summary>Base colour (sRGB) of each of the 8 sub-materials of a preset; null for an unknown preset.</summary>
+    public List<byte[]?>? Colours(uint preset) =>
+        Presets.ContainsKey(preset) ? Enumerable.Range(0, 8).Select(s => Colour(preset, s, 0) is { } c ? new[] { c[0], c[1], c[2] } : null).ToList() : null;
+
+    /// <summary>The colours a weapon model is drawn with: its component's first preset.</summary>
+    public List<byte[]?>? WeaponColours(string model)
+    {
+        var m = model.ToLowerInvariant();
+        foreach (var lod in new[] { "_hi", "_mid" }) if (m.EndsWith(lod)) { m = m[..^lod.Length]; break; }
+        return WeaponModels.TryGetValue(NameHash.Joaat(m), out var l) ? l.Select(Colours).FirstOrDefault(c => c != null) : null;
     }
 
     /// <summary>Cor <paramref name="index"/> (0..3) do sub-material <paramref name="sub"/> de um preset em sRGB RGBA: a do preset, senao a do material-base.</summary>

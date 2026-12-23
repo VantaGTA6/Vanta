@@ -1,0 +1,64 @@
+using System.Linq;
+using System.Numerics;
+using Vanta.Games.GTA6.Integration.Ped;
+using Xunit;
+
+namespace Vanta.Games.GTA6.Integration.Tests;
+
+public class SurfaceColoursTests
+{
+    static readonly byte[] Steel = { 36, 37, 40 }, Wood = { 143, 76, 32 };
+    static uint Sub(int id) => (uint)(4 * id + 2) << 8;
+
+    static Gta6DecodedGeometry Quads(params int[] subs) => new()
+    {
+        Name = "w_test/geom00", ShaderIndex = 3,
+        Positions = subs.SelectMany((_, q) => Enumerable.Range(0, 3).Select(i => new Vector3(q, i, 0))).ToArray(),
+        Colors0 = subs.SelectMany(s => Enumerable.Repeat(Sub(s), 3)).ToArray(),
+        Joints0 = Enumerable.Range(0, subs.Length * 12).Select(i => (ushort)i).ToArray(),
+        Indices = Enumerable.Range(0, subs.Length * 3).Select(i => (ushort)i).ToArray(),
+    };
+
+    [Fact]
+    public void Split_CutsByColour_AndKeepsVertexData()
+    {
+        // sub-materials 0 and 1 share a colour, 2 has its own, 5 has none and takes 0's
+        var subs = new byte[]?[] { Steel, (byte[])Steel.Clone(), Wood, null, null, null, null, null };
+        var g = Quads(0, 2, 1, 5);
+        var pieces = SurfaceColours.Split(g, subs);
+        Assert.Equal(new[] { 0, 2 }, pieces.Select(p => p.Sub));
+        var wood = pieces[1].Geometry;
+        Assert.Equal(new[] { 3, 4, 5 }.Select(i => g.Positions[i]), wood.Indices.Select(i => wood.Positions[i]));
+        Assert.Equal(g.Joints0.Skip(12).Take(12), wood.Joints0);
+        Assert.Equal(3, wood.ShaderIndex);
+        Assert.Equal(9, pieces[0].Geometry.Positions.Length);
+    }
+
+    [Fact]
+    public void Split_OneColour_ReturnsTheGeometryItself()
+    {
+        var g = Quads(1, 1);
+        Assert.Same(g, Assert.Single(SurfaceColours.Split(g, new byte[]?[] { Steel, Wood })).Geometry);
+    }
+
+    [Fact]
+    public void Bake_ColoursPlainCloth_ByMaterialId()
+    {
+        var shade = new SurfaceColours.Pixels(2, 1, new byte[] { 0, 125, 0, 9, 0, 125, 0, 9 });
+        var ids = new SurfaceColours.Pixels(2, 1, new byte[] { 0, 0, 0, 255, 8, 0, 0, 255 }); // red x 63 -> 0 and 2
+        var o = SurfaceColours.Bake(shade, new byte[]?[] { Steel, null, Wood }, ids, alpha: true).Rgba;
+        Assert.Equal(new byte[] { 36, 37, 40, 9, 143, 76, 32, 9 }, o);
+    }
+
+    [Fact]
+    public void WeaponColours_IgnoreTheLodSuffix_AndUseTheBaseMaterial()
+    {
+        var lib = new MatLib();
+        lib.Base[7] = new MatRecord { Colours = { new(MatLib.Colour_, 0, 255, 0xFF204C8F) } };
+        lib.Presets[9] = new MatRecord { Bases = new uint[] { 7, 0, 0, 0, 0, 0, 0, 0 } };
+        lib.WeaponModels[Vanta.Games.GTA6.Integration.Names.NameHash.Joaat("w_ar_test_01_stock_01")] = new() { 9 };
+        Assert.Equal(Wood, lib.WeaponColours("w_ar_test_01_stock_01_hi")![0]);
+        Assert.Null(lib.WeaponColours("w_ar_test_01_stock_01")![1]);
+        Assert.Null(lib.WeaponColours("w_other"));
+    }
+}

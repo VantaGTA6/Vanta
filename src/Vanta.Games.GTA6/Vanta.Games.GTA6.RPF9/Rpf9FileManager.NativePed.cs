@@ -170,7 +170,7 @@ public sealed class Gta6NativePedSession : NativePedSession
             foreach (var v in _views.Where(v => v.Strands))
                 v.Notes = string.Join("; ", pieces.Where(p => p.Slot == v.Slot).Select(p => $"{p.Strands} strands, colour {p.ColourSource}"));
         }
-        var (pack, stats) = NativePedPreview.Build(r, _loader.TextureResolver, _loader.TexturesByHash, hair);
+        var (pack, stats) = NativePedPreview.Build(r, _loader.TextureResolver, _loader.TexturesByHash, hair, _loader.Colours);
         var report = NativePedLoader.Report(r) +
             $"preview: {stats.Meshes} meshes ({stats.Skinned} skinned, {stats.Static} in bind pose), {stats.DroppedInfluences} dropped influences; " +
             $"{r.Parts.Sum(p => p.HiddenTriangles)} triangles hidden under worn parts{(HideCovered ? "" : " (hiding off)")}" + Environment.NewLine +

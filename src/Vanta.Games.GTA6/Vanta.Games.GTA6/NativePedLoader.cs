@@ -70,6 +70,10 @@ public sealed class NativePedLoader
         };
     }
 
+    /// <summary>Colours of the materials without a colour texture (one cache for every ped).</summary>
+    public SurfaceColours Colours => _colours ??= new SurfaceColours(TextureResolver, TexturesByHash, Ped.TintPalette);
+    SurfaceColours? _colours;
+
     public List<PedCatalogEntry> Catalog() =>
         _catalog ??= PedCatalog.Build(Index.DrawableNames, PedLook.LoadModels(Ped.IndexFile("ped_models.json")!));
 

@@ -47,6 +47,35 @@ public sealed class PedIntegration : IGta6Integration
 
     string Game(string f) => Path.Combine(GameDir ?? throw new InvalidOperationException("GameDir (GTA6_GAME_DIR) nao definido"), f);
 
+    /// <summary>The layered-material libraries of data.rpf (clothing and weapons), read once.</summary>
+    public MatLib Materials
+    {
+        get { lock (_matLock) return _lib ??= MatLib.LoadFromData(Game("data.rpf"), Idx("data.json")); }
+    }
+    readonly object _matLock = new();
+    bool _weaponsRead;
+
+    /// <summary><see cref="Materials"/> with the presets of the weapon models (packs.rpf, read once).</summary>
+    public MatLib WeaponMaterials()
+    {
+        lock (_matLock)
+        {
+            var lib = Materials;
+            if (!_weaponsRead && IndexFile("packs.json") is { } ix) lib.AddWeapons(Game("packs.rpf"), ix);
+            _weaponsRead = true;
+            return lib;
+        }
+    }
+
+    /// <summary>A ped tint palette by name hash (read once from textures.rpf), or null.</summary>
+    public Palette? TintPalette(uint name)
+    {
+        lock (_matLock)
+            _palettes ??= IndexFile("textures.json") is { } ix && GameDir is not null ? PedTint.LoadPalettes(Game("textures.rpf"), ix) : new();
+        return _palettes.GetValueOrDefault(name);
+    }
+    Dictionary<uint, Palette>? _palettes;
+
     /// <summary>Carrega um groom (cabelo, barba, sobrancelha, cilios) do packs.rpf pelo offset do recurso.</summary>
     public Groom LoadGroom(long offset)
     {
@@ -63,7 +92,7 @@ public sealed class PedIntegration : IGta6Integration
         _names ??= PedLook.LoadPackNames(Idx("packs.json"));
         // without the texture users an item is found only by its name tags and asset GUID (no texture match, no texture remap)
         if (_tu is null && IndexFile("texture_users.jsonl.gz") is { } tu) _tu = TexUsers.Load(tu);
-        _lib ??= MatLib.LoadFromData(Game("data.rpf"), Idx("data.json"));
+        _ = Materials;
         if (_assets is null && IndexFile("asset_drawables.json") is { } ad) _assets = AssetDrawables.Load(ad);
         var res = PedResource.Load(Game("packs.rpf"), (long)row.Resource);
         var meta = Meta7a.Parse(res) ?? throw new InvalidDataException("recurso do guarda-roupa nao e meta7a");
