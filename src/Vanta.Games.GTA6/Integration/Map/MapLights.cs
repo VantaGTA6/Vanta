@@ -14,7 +14,8 @@ namespace Vanta.Games.GTA6.Integration.Map;
 // PROVISIONAL. SixNG's own notes: position, colour and direction are working; intensity, range,
 // type, cone angles and time flags come from GTA V CLightAttr names and are "partial". The unit
 // of intensity and whether the cone angles are half-angles are not verified here, so the viewer
-// exposes an intensity multiplier and keeps map lights off by default.
+// exposes an intensity multiplier. The time mask is a hex string in the export ("ffffff" = always on,
+// "e0007f" = on 19:00-06:59).
 
 /// <summary>One placed light from SixNG's world.jsonl (world space, Z up, metres).</summary>
 public sealed class MapLight
@@ -58,20 +59,58 @@ public sealed class MapLightGrid
         return null;
     }
 
+    /// <summary>Reads world.jsonl, using the binary copy in <see cref="MapLightCache"/> when the JSON has not changed.
+    /// The JSON is large (hundreds of thousands of lights, gigabytes), so its lines are parsed in parallel.</summary>
     public static MapLightGrid Load(string path)
     {
-        var grid = new MapLightGrid();
-        foreach (var line in File.ReadLines(path))
-        {
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            MapLight light;
-            try { light = Parse(line); }
-            catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException or KeyNotFoundException) { light = null; }
-            if (light == null) { grid.Skipped++; continue; }
-            grid.Add(light);
-        }
+        string cachePath = null;
+        try { cachePath = MapLightCache.PathFor(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
+        if (cachePath != null && MapLightCache.TryRead(cachePath) is { } cached)
+            return cached;
+        var grid = ParseJsonl(path);
+        if (cachePath != null)
+            MapLightCache.TrySave(cachePath, grid);
         return grid;
     }
+
+    static MapLightGrid ParseJsonl(string path)
+    {
+        var lights = new System.Collections.Concurrent.ConcurrentBag<List<MapLight>>();
+        int skipped = 0;
+        var options = new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
+        System.Threading.Tasks.Parallel.ForEach(File.ReadLines(path), options,
+            () => new List<MapLight>(),
+            (line, _, local) =>
+            {
+                if (string.IsNullOrWhiteSpace(line)) return local;
+                MapLight light;
+                try { light = Parse(line); }
+                catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException or KeyNotFoundException) { light = null; }
+                if (light == null) System.Threading.Interlocked.Increment(ref skipped);
+                else local.Add(light);
+                return local;
+            },
+            local => lights.Add(local));
+        var grid = new MapLightGrid { Skipped = skipped };
+        // Keep a stable order (by position) so caches and queries do not depend on thread timing.
+        var all = new List<MapLight>();
+        foreach (var part in lights) all.AddRange(part);
+        all.Sort((a, b) => a.Position.X != b.Position.X ? a.Position.X.CompareTo(b.Position.X)
+            : a.Position.Y != b.Position.Y ? a.Position.Y.CompareTo(b.Position.Y) : a.Position.Z.CompareTo(b.Position.Z));
+        foreach (var light in all) grid.Add(light);
+        return grid;
+    }
+
+    /// <summary>Every light, cell by cell.</summary>
+    public IEnumerable<MapLight> All()
+    {
+        foreach (var list in _cells.Values)
+            foreach (var light in list)
+                yield return light;
+    }
+
+    internal void SetSkipped(int skipped) => Skipped = skipped;
 
     public void Add(MapLight light)
     {
@@ -116,7 +155,7 @@ public sealed class MapLightGrid
             Intensity = Float(e, "intensity"),
             Range = Float(e, "range"),
             FalloffExponent = Float(e, "falloff_exponent"),
-            TimeFlags = (uint)Math.Max(0L, Long(e, "time_flags")),
+            TimeFlags = TimeMask(e, "time_flags"),
             NightOnly = e.TryGetProperty("night_only", out var n) && n.ValueKind == JsonValueKind.True,
         };
         if (e.TryGetProperty("cone", out var cone) && cone.ValueKind == JsonValueKind.Array && cone.GetArrayLength() >= 2)
@@ -140,8 +179,16 @@ public sealed class MapLightGrid
     static int Int(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int i) ? i : 0;
 
-    static long Long(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long i) ? i : 0;
+    /// <summary>The 24-bit hour mask: SixNG writes it as a hex string ("ffffff"); a number is accepted too.</summary>
+    static uint TimeMask(JsonElement e, string name)
+    {
+        if (!e.TryGetProperty(name, out var v)) return 0;
+        if (v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long n)) return (uint)Math.Clamp(n, 0, 0xFFFFFF);
+        if (v.ValueKind == JsonValueKind.String && uint.TryParse(v.GetString().AsSpan().TrimStart('#'), NumberStyles.HexNumber,
+                CultureInfo.InvariantCulture, out uint mask))
+            return mask & 0xFFFFFFu;
+        return 0;
+    }
 
     static Vector3 Hex(JsonElement e, string name)
     {

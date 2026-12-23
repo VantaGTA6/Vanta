@@ -20,9 +20,9 @@ public partial class ExploreForm
 				return null;
 			}
 			particleViewer = new ParticleViewerForm((IParticleProvider)manager);
-			particleViewer.Show(this);
+			ShowTool(particleViewer);
 		}
-		particleViewer.Activate();
+		ActivateTool(particleViewer);
 		return particleViewer;
 	}
 }

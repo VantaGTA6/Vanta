@@ -298,7 +298,7 @@ public class ThemeToolStripRenderer : ToolStripProfessionalRenderer
 				brushEnd = ColorTable.ButtonSelectedGradientEnd;
 			}
 			DrawRectangle(e.Graphics, rect, brushBegin, brushMiddle, brushEnd, penColor, glass: false);
-			DrawArrow(new ToolStripArrowRenderEventArgs(e.Graphics, toolStripSplitButtonFix, toolStripSplitButtonFix.DropDownButtonBounds, SystemColors.ControlText, ArrowDirection.Down));
+			DrawArrow(new ToolStripArrowRenderEventArgs(e.Graphics, toolStripSplitButtonFix, toolStripSplitButtonFix.DropDownButtonBounds, _theme.MenuText, ArrowDirection.Down));
 		}
 		else
 		{
@@ -315,6 +315,35 @@ public class ThemeToolStripRenderer : ToolStripProfessionalRenderer
 	protected override void OnRenderOverflowButtonBackground(ToolStripItemRenderEventArgs e)
 	{
 		base.OnRenderOverflowButtonBackground(e);
+	}
+
+	protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+	{
+		e.ArrowColor = e.Item == null || e.Item.Enabled ? _theme.MenuText : _theme.MenuTextDisabled;
+		base.OnRenderArrow(e);
+	}
+
+	protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+	{
+		if (_theme.IsNative)
+		{
+			base.OnRenderItemCheck(e);
+			return;
+		}
+		Rectangle r = e.ImageRectangle;
+		using var fill = new SolidBrush(_theme.PopupCheckBack);
+		e.Graphics.FillRectangle(fill, Rectangle.Inflate(r, 2, 2));
+		if (e.Item.Image != null) return;
+		using var pen = new Pen(_theme.SelectionFore, 1.6f);
+		var smoothing = e.Graphics.SmoothingMode;
+		e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+		e.Graphics.DrawLines(pen, new[]
+		{
+			new PointF(r.X + r.Width * 0.2f, r.Y + r.Height * 0.52f),
+			new PointF(r.X + r.Width * 0.42f, r.Y + r.Height * 0.74f),
+			new PointF(r.X + r.Width * 0.82f, r.Y + r.Height * 0.28f),
+		});
+		e.Graphics.SmoothingMode = smoothing;
 	}
 
 	protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)

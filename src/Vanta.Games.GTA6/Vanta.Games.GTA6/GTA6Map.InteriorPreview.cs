@@ -31,12 +31,14 @@ public partial class GTA6Map : IInteriorPreviewSession
                 var selected = previews.GetValueOrDefault(x.id)?.SetHashes.ToArray();
                 string single = selected?.Length switch { 0 => string.Empty, 1 => selected[0], _ => null };
                 return new InteriorPreview(x.id, x.instance.Name ?? x.instance.InteriorFile, x.distance, single, groups)
-                    { SelectedSets = selected, AuthoredSets = x.instance.AuthoredEntitySets?.ToArray() };
+                    { SelectedSets = selected, AuthoredSets = x.instance.AuthoredEntitySets?.ToArray(), Location = x.instance.InteriorFile };
             })
             .Where(x => x.EntitySets.Length != 0)
             .Take(12)
             .ToArray();
     }
+
+    FileManager IInteriorPreviewSession.InteriorFileManager => FileManager;
 
     public void SetInteriorPreview(int id, string setHash) =>
         SetInteriorPreviewGroups(id, setHash == null ? null : setHash.Length == 0 ? [] : [setHash]);

@@ -60,7 +60,7 @@ public class ScriptViewerForm : Form
 			tools.Items.AddRange(new ToolStripItem[] { openFiles, openFolder, new ToolStripSeparator() });
 		}
 		tools.Items.Add(new ToolStripLabel("Search:"));
-		tools.Items.Add(new ToolStripControlHost(_search));
+		tools.Items.Add(new ToolStripControlHost(_search) { AutoSize = false, Width = 240 });
 		var next = new ToolStripButton("Find next");
 		next.Click += (_, _) => FindNext();
 		tools.Items.Add(next);
@@ -111,9 +111,6 @@ public class ScriptViewerForm : Form
 		_search.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; FindNext(); } };
 		_debounce.Tick += (_, _) => { _debounce.Stop(); Refilter(); };
 		Theme.Apply(this);
-		// the theme leaves read-only text pale on a pale page: match the code view's colours
-		_decompileInfo.ForeColor = _code.ForeColor;
-		_decompileInfo.BackColor = _code.BackColor;
 		_status.Text = openFile != null
 			? "Open compiled scripts (.zscript, decrypted) or select one in the Explorer. Game archives store their scripts encrypted: Vanta does not decrypt them."
 			: "";

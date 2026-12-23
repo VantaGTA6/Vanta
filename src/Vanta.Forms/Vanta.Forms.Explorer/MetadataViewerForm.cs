@@ -46,7 +46,7 @@ public class MetadataViewerForm : Form
 			tools.Items.Add(new ToolStripSeparator());
 		}
 		tools.Items.Add(new ToolStripLabel("Search:"));
-		tools.Items.Add(new ToolStripControlHost(_search));
+		tools.Items.Add(new ToolStripControlHost(_search) { AutoSize = false, Width = 240 });
 		var next = new ToolStripButton("Find next");
 		next.Click += (_, _) => FindNext();
 		tools.Items.Add(next);

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Vanta.Core;
 using Vanta.Core.Engine;
+using Vanta.Forms.Themes;
 
 namespace Vanta.Forms;
 
@@ -87,10 +88,6 @@ public static class SetupWizard
 
 	private sealed class SetupWizardForm : Form
 	{
-		private static readonly Color OkColor = Color.FromArgb(0, 128, 0);
-		private static readonly Color BadColor = Color.FromArgb(192, 0, 0);
-		private static readonly Color InfoColor = SystemColors.GrayText;
-
 		private readonly List<(Game Game, TextBox Box, Label Status)> _gameRows = new();
 		private TextBox _dumpsBox;
 		private Label _dumpsStatus;
@@ -212,6 +209,7 @@ public static class SetupWizard
 			_exeBox.TextChanged += (_, _) => UpdateExe();
 			UpdateDumps();
 			UpdateExe();
+			Theme.Apply(this);
 		}
 
 		private static Label Paragraph(string text, bool bold)
@@ -276,12 +274,12 @@ public static class SetupWizard
 				text += "\nThe environment variable " + variable + " is set and takes precedence: " + env;
 			}
 			label.Text = text;
-			label.ForeColor = status switch
+			Theme.SetRole(label, status switch
 			{
-				SetupPaths.Status.Ok => OkColor,
-				SetupPaths.Status.Invalid => BadColor,
-				_ => InfoColor,
-			};
+				SetupPaths.Status.Ok => ThemeRole.Ok,
+				SetupPaths.Status.Invalid => ThemeRole.Bad,
+				_ => ThemeRole.Muted,
+			});
 		}
 
 		private void UpdateGame(Game game, TextBox box, Label status)
