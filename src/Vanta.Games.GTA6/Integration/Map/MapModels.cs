@@ -6,7 +6,7 @@ namespace Vanta.Games.GTA6.Integration.Map;
 /// <summary>Onde as coordenadas estao: RAGE Z-up, destro, metros. Interior = espaco local do interior.</summary>
 public enum MapSpace { World, Interior, Group, WorldInterior, Unknown }
 
-/// <summary>Info de LOD que o SixNG funde em cada entidade (campo "lod").</summary>
+/// <summary>Info de LOD de cada entidade (campo "lod").</summary>
 public sealed class EntityLod
 {
     public string Level;               // HD, LOD, SLOD1.., ORPHAN_HD ...
@@ -20,10 +20,10 @@ public sealed class EntityLod
     public int? ParentInstance;
     public string ParentLink;          // parent_file, batch_position, ...
     public int Priority;
-    public LodParent Parent;           // pai resolvido pelo SixNG (campo lod.parent), ou null
+    public LodParent Parent;           // pai de LOD resolvido (campo lod.parent), ou null
 }
 
-/// <summary>Uma entidade posicionada (CEntityDef). Posicao/rotacao como o SixNG as exporta.</summary>
+/// <summary>Uma entidade posicionada (CEntityDef). Posicao/rotacao como gravadas no arquivo de mapa.</summary>
 public sealed class MapEntity
 {
     public uint Archetype;             // joaat do nome do arquetipo

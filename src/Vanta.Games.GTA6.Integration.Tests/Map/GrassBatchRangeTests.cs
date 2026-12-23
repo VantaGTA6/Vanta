@@ -29,7 +29,7 @@ public sealed class GrassBatchRangeTests
     [SkippableFact]
     public void KeyLentoCropBatch_UsesAuthoredRangeAndSelectsLodFromWorldBounds()
     {
-        var dump = new MapDump(Path.Combine(TestEnv.DumpsDir, "map"));
+        var dump = new MapDump(MapTestData.MapDir());
         var region = Path.Combine(dump.BatchRegionsPath, "key-lento");
         Skip.IfNot(File.Exists(Path.Combine(region, "batch_grass.bin")), "batch_grass.bin de Key Lento ausente");
         var batch = Assert.Single(dump.ReadBatches(requireData: true), item =>
@@ -61,7 +61,7 @@ public sealed class GrassBatchRangeTests
     [SkippableFact]
     public void PegassiFicusBatch_UsesItsAuthoredRangeOutsideTheGrassRadius()
     {
-        var dump = new MapDump(Path.Combine(TestEnv.DumpsDir, "map"));
+        var dump = new MapDump(MapTestData.MapDir());
         Skip.IfNot(File.Exists(dump.GrassBinPath), "batch_grass.bin ausente");
         var batch = Assert.Single(dump.ReadBatches(requireData: true), item =>
             item.Kind == "grass" && item.Map == "levels.rpf@20b3cc010" &&
@@ -78,7 +78,7 @@ public sealed class GrassBatchRangeTests
     public void PegassiMangrove_SelectsOriginalDetailedMeshNearItsWorldBatch()
     {
         TestEnv.RequireGame();
-        var dump = new MapDump(Path.Combine(TestEnv.DumpsDir, "map"));
+        var dump = new MapDump(MapTestData.MapDir());
         Skip.IfNot(File.Exists(dump.GrassBinPath), "batch_grass.bin ausente");
         var batch = Assert.Single(dump.ReadBatches(requireData: true), item =>
             item.Kind == "grass" && item.Map == "levels.rpf@ce99f1010" &&

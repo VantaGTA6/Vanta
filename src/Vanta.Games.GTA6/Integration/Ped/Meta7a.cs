@@ -6,8 +6,6 @@ using Vanta.Games.GTA6.Integration.Names;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Sem placements/entidades de mapa nem dump de esquema; mapas PSO 0x75 so no basico.
-
 /// <summary>Recurso de metadados auto-descritivo (PRD0, tipo 0x7a): esquema proprio + blocos de instancias.</summary>
 public sealed class Meta7a
 {
@@ -16,6 +14,8 @@ public sealed class Meta7a
 
     readonly PedResource _r;
     bool _pso;
+    /// <summary>The bytes the schema and blocks refer to (system page, with the graphics pages appended when present).</summary>
+    public PedResource Resource => _r;
     public Dictionary<uint, StructDef> Structs { get; } = new();
     /// <summary>PSO only: the full 64-bit schema hash of each struct (keyed by its low 32 bits, the key of <see cref="Structs"/>).</summary>
     public Dictionary<uint, ulong> PsoHashes { get; } = new();
@@ -108,7 +108,11 @@ public sealed class Meta7a
         return off < size && o != -1 ? (h, o + (int)off) : null;
     }
 
-    (uint, int)? Ptr(ulong v)
+    /// <summary>
+    /// A pointer field: a pool reference (1-based block index in bits 0..11, byte offset from bit 20) first, else a
+    /// real system / graphics pointer. Returns (struct hash of the block, 0 for a real pointer; offset).
+    /// </summary>
+    public (uint, int)? Ptr(ulong v)
     {
         if (PoolRef(v) is { } p) return p;
         if (!_pso && MetaOff(v) is int o) return (0, o);

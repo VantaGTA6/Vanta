@@ -63,6 +63,7 @@ public static class IndexBuilder
     {
         new Names.NamesStep(),
         new Materials.ShaderEffectsStep(),
+        new Map.Build.MapDataStep(),
     };
 
     public sealed record Status(int ArchivesTotal, int ArchivesCurrent, int StepsTotal, int StepsCurrent, IReadOnlyList<string> Missing)
