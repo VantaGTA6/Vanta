@@ -158,9 +158,13 @@ public partial class ExploreForm
 		if (openingSection == null)
 		{
 			form.Show(this);
+			BalanceSplitters(form);
 			return;
 		}
 		Section section = openingSection;
+		sectionPanel.Visible = true;
+		MainSplitContainer.Visible = false;
+		PerformLayout();
 		sectionForms[section] = form;
 		form.Tag = form.FormBorderStyle;
 		form.TopLevel = false;
@@ -169,6 +173,26 @@ public partial class ExploreForm
 		form.FormClosed += (_, _) => { if (sectionForms.TryGetValue(section, out Form open) && open == form) ForgetSection(section); };
 		sectionContent.Controls.Add(form);
 		form.Show();
+		BalanceSplitters(form);
+	}
+
+	/// <summary>
+	/// Most viewers place their splitters before they have a size; Windows Forms then scales the clamped position,
+	/// which leaves the second panel only a narrow strip.
+	/// </summary>
+	private static void BalanceSplitters(Control parent)
+	{
+		foreach (Control child in parent.Controls)
+		{
+			if (child is SplitContainer { FixedPanel: FixedPanel.None, Panel1Collapsed: false, Panel2Collapsed: false } split)
+			{
+				int size = split.Orientation == Orientation.Vertical ? split.Width : split.Height;
+				int wanted = size * 2 / 5;
+				if (split.SplitterDistance > size * 7 / 10 && wanted > split.Panel1MinSize && size - wanted - split.SplitterWidth > split.Panel2MinSize)
+					split.SplitterDistance = wanted;
+			}
+			BalanceSplitters(child);
+		}
 	}
 
 	/// <summary>Brings an open viewer to the front, wherever it is.</summary>
