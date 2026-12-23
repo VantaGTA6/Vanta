@@ -267,6 +267,7 @@ public static class Gta6GltfConverter
         var matMap = new Dictionary<int, int>();
         var paletteByShader = new Dictionary<int, Gta6EmbeddedTexture>();
         var materials = new List<Dictionary<string, object>>();
+        bool usesEmissiveStrength = false;
         foreach (int si in shaderIds)
         {
             matMap[si] = materials.Count;
@@ -291,8 +292,18 @@ public static class Gta6GltfConverter
                 }
                 if (mex.TryGetValue("normalTexture", out var nt) && nt is ulong nth && nth != 0 && TextureFor(nth) is int ntx and >= 0)
                     mat["normalTexture"] = new Dictionary<string, object> { ["index"] = ntx };
+                if (mex.TryGetValue("emissiveFactor", out var ef) && ef is float[] { Length: 3 } efa)
+                {
+                    mat["emissiveFactor"] = efa;
+                    if (mex.TryGetValue("emissiveStrength", out var es) && es is float esf && esf > 1)
+                    {
+                        mat["extensions"] = new Dictionary<string, object> { ["KHR_materials_emissive_strength"] = new Dictionary<string, object> { ["emissiveStrength"] = esf } };
+                        usesEmissiveStrength = true;
+                    }
+                }
                 foreach (var kv in mex)
-                    if (kv.Key is not ("name" or "alphaMode" or "normalTexture")) ((Dictionary<string, object>)mat["extras"])[kv.Key] = kv.Value;
+                    if (kv.Key is not ("name" or "alphaMode" or "normalTexture" or "emissiveFactor" or "emissiveStrength"))
+                        ((Dictionary<string, object>)mat["extras"])[kv.Key] = kv.Value;
             }
             // tint palette of this shader, when it is embedded in the drawable (per-vertex COLOR_0 below)
             var slotsOfMat = (List<Dictionary<string, object>>)((Dictionary<string, object>)mat["extras"])["slots"];
@@ -493,6 +504,7 @@ public static class Gta6GltfConverter
             ["accessors"] = accessors,
             ["bufferViews"] = bufferViews,
         };
+        if (usesEmissiveStrength) doc["extensionsUsed"] = new[] { "KHR_materials_emissive_strength" };
         if (nJoints > 0)
         {
             var sk = new Dictionary<string, object>

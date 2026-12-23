@@ -75,6 +75,9 @@ public sealed partial class Gta6VehicleSession : VehicleSession
     List<(VehPlate Plate, string Label)> _plates = new();
     readonly Dictionary<int, (ulong Albedo, ulong Normal)> _plateShaders = new();
     readonly Dictionary<ulong, VehiclePlate.Picture?> _pictures = new();
+    Dictionary<int, VehicleLamp> _lamps = new();
+    readonly Dictionary<ulong, LightAtlas?> _atlases = new();
+    bool? _sirens, _moving;
 
     /// <summary>Why the vehicle has no game data (no metadata, no configuration), or null.</summary>
     public string? DataNote { get; }
@@ -154,6 +157,60 @@ public sealed partial class Gta6VehicleSession : VehicleSession
     public override IReadOnlyList<VehicleColourChoice> Colours => _colours;
     public override IReadOnlyList<VehiclePaintPreset> PaintPresets => _presets;
     public override bool HasPlates => _plates.Count > 0;
+    public override bool HasSirens => _sirens ??= BodyBones().Any(b => b.StartsWith("siren", StringComparison.OrdinalIgnoreCase));
+    public override bool CanAnimate => _moving ??= BodyBones().Count > 0;
+
+    List<string> BodyBones() =>
+        _loader.Load(_model, 0)?.Drawable.Skeleton?.Bones.Select(b => b.Name ?? "").ToList() ?? new List<string>();
+
+    public override Animator CreateAnimator(Entity target) =>
+        LastAssembly is { } r ? new VehicleAnimator(target, Effects, r.Drawable, _lamps, Atlas) : null!;
+
+    /// <summary>A light-pattern waveform atlas by texture id, or null.</summary>
+    LightAtlas? Atlas(ulong id)
+    {
+        lock (_atlases)
+        {
+            if (_atlases.TryGetValue(id, out var a)) return a;
+            var p = Pixels(id, 1024);
+            return _atlases[id] = p != null ? new LightAtlas(p.Rgba, p.Width, p.Height) : null;
+        }
+    }
+
+    public override byte[] SirenSound() => throw new InvalidOperationException(
+        "the siren waves are in audio.rpf, whose file table is not indexed here, so the sound cannot be found.");
+
+    /// <summary>The lamps of the last build, by shader index.</summary>
+    public IReadOnlyDictionary<int, VehicleLamp> Lamps => _lamps;
+
+    static int NextShader(Gta6DecodedDrawable d) =>
+        d.ShaderSamplers.Keys.Concat(d.ShaderRecords.Keys).Concat(d.ShaderEffects.Keys).Concat(d.Geometries.Select(g => g.ShaderIndex)).DefaultIfEmpty(-1).Max() + 1;
+
+    /// <summary>A clip for the GLB: doors, bonnet and boot open and close, the wheels roll two turns and the front ones steer.</summary>
+    static Gta6GltfConverter.GlbAnimation? MotionClip(Gta6DecodedDrawable d)
+    {
+        var sk = d.Skeleton;
+        if (sk == null || sk.Bones.Count == 0 || !VehicleMotion.HasMovingParts(sk.Bones.Select(b => b.Name))) return null;
+        var names = sk.Bones.Select(b => b.Name ?? "").ToList();
+        var parents = sk.Bones.Select(b => b.ParentIndex).ToList();
+        var rest = sk.Bones.Select(b => System.Numerics.Matrix4x4.Invert(b.BindPoseInv, out var w) ? w : System.Numerics.Matrix4x4.Identity).ToList();
+        var times = new List<float>();
+        var world = new List<System.Numerics.Matrix4x4[]>();
+        for (int k = 0; k <= 40; k++)
+        {
+            float t = k * 0.1f;
+            float open = t < 1.5f ? t / 1.5f : t < 2.5f ? 1 : (4 - t) / 1.5f;
+            open = open * open * (3 - 2 * open);
+            times.Add(t);
+            world.Add(VehicleMotion.Pose(names, parents, rest,
+                new VehicleMotionState(open, open, open, -MathF.PI * 4 * t / 4, MathF.Sin(t / 4 * MathF.PI * 2))));
+        }
+        return new Gta6GltfConverter.GlbAnimation
+        {
+            Name = "doors_bonnet_boot_wheels", Times = times.ToArray(), World = world.ToArray(),
+            Extras = new Dictionary<string, object> { ["note"] = "doors, bonnet and boot open over 0-1.5 s and close over 2.5-4 s; wheels roll two turns; front wheels steer one cycle" },
+        };
+    }
     public override IReadOnlyList<string> Plates => _plates.Select(p => p.Label).ToList();
     public override IReadOnlyList<string> Liveries => _liveries.Select(l => $"{l.Name} ({l.Stickers.Count})").ToList();
 
@@ -254,6 +311,10 @@ public sealed partial class Gta6VehicleSession : VehicleSession
                 view.Notes = $"on {pr.Mount} ({pr.How}, fit {pr.Fit:0.00}){(pr.Replaces != null ? $"; replaces {pr.Replaces}" : "")}";
         if (ShowBody && Livery >= 0 && Livery < _liveries.Count) AddStickers(r, body.Name);
         AddPlate(r);
+        _lamps = VehicleLights.SplitLamps(r.Drawable, _fit != null && _setup != null ? _setup.Patterns(_fit) : Enumerable.Empty<VehPattern>(), NextShader(r.Drawable));
+        if (_lamps.Count > 0)
+            r.Wheels.Add("lamps: " + string.Join(", ", _lamps.Values.GroupBy(l => l.Category).OrderBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}"))
+                + $" ({_lamps.Values.Count(l => l.Steps?.Any(s => s.Track > 1) == true)} on a light pattern)");
         LastAssembly = r;
         return (r, pieces);
     }
@@ -425,9 +486,29 @@ public sealed partial class Gta6VehicleSession : VehicleSession
                     ["layer"] = ds.Sticker.Layer, ["zones"] = ds.Sticker.Zones, ["uv_set"] = ds.Sticker.UvSet, ["game_uv"] = ds.Sticker.Uv,
                 },
             }
-            : null,
+            : LampMaterial(si),
         Extras = extras,
+        Animation = extras != null ? MotionClip(r.Drawable) : null,
     };
+
+    /// <summary>GLB material of a lamp: lit (emissive) when its toggle is on.</summary>
+    Dictionary<string, object>? LampMaterial(int si)
+    {
+        if (!_lamps.TryGetValue(si, out var l)) return null;
+        bool on = VehicleLights.Active(l.Category, Effects);
+        var m = new Dictionary<string, object>
+        {
+            ["name"] = $"lamp/{l.Category}/{l.Bone}",
+            ["lamp"] = new Dictionary<string, object>
+            {
+                ["category"] = l.Category, ["bone"] = l.Bone, ["rgb"] = new[] { l.Rgb.X, l.Rgb.Y, l.Rgb.Z }, ["strength"] = l.Strength, ["lit"] = on,
+                ["pattern_steps"] = l.Steps?.Select(s => new[] { s.Offset, s.Track }).ToArray() ?? Array.Empty<float[]>(),
+                ["pattern_speed"] = l.Speed, ["pattern_clock"] = l.Clock.ToString("x16"),
+            },
+        };
+        if (on) { m["emissiveFactor"] = new[] { l.Rgb.X, l.Rgb.Y, l.Rgb.Z }; m["emissiveStrength"] = l.Strength; }
+        return m;
+    }
 
     /// <summary>The assembly of the last build or export.</summary>
     public VehicleAssemblyResult? LastAssembly { get; private set; }

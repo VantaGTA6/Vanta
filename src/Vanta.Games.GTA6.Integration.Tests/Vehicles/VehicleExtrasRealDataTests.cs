@@ -185,6 +185,103 @@ public class VehicleExtrasRealDataTests
         Assert.Equal(8, t.Length);
     }
 
+    [SkippableFact]
+    public void Lamps_light_up_and_doors_open_in_preview_and_glb()
+    {
+        var l = TexturedLoader();
+        var s = new Gta6VehicleSession(l, "infernus2");
+        Assert.True(s.CanAnimate);
+        s.Livery = -1;
+        var (pack, report) = s.Build();
+        Assert.Contains("lamps: ", report);
+        var kinds = s.Lamps.Values.Select(x => x.Category).ToHashSet();
+        Assert.Contains("head", kinds);
+        Assert.Contains("tail", kinds);
+        Assert.True(kinds.Contains("left") || kinds.Contains("right"));
+        var entity = new Vanta.Core.Engine.Entity(pack.Piece);
+        var anim = s.CreateAnimator(entity);
+        Assert.NotNull(anim);
+        var bones = entity.Skeleton.Bones;
+        int door = System.Array.FindIndex(bones, b => b.Name == "door_dside_f");
+        Assert.True(door >= 0);
+        var closed = bones[door].AnimTransform;
+        var lamps = pack.Piece.AllModels.SelectMany(m => m.Meshes).Where(m => m.Name.Contains("#headlight")).ToList();
+        Assert.NotEmpty(lamps);
+        var off = lamps[0].Textures[0];
+        s.Effects.DoorsOpen = true; s.Effects.Lights = true; s.Effects.WheelsSpin = true;
+        anim.Update(1f);
+        Assert.NotEqual(closed, bones[door].AnimTransform);
+        Assert.StartsWith("lamp ", lamps[0].Textures[0].Name);
+        s.Effects.Lights = false;
+        anim.Update(0.1f);
+        Assert.Same(off, lamps[0].Textures[0]);
+
+        s.Effects.Lights = true;
+        string dir = Path.Combine(Path.GetTempPath(), "vanta-lamps-" + System.Guid.NewGuid().ToString("N"));
+        try
+        {
+            s.Export(dir);
+            string json = System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(Directory.GetFiles(dir, "*.glb", SearchOption.AllDirectories).Single()));
+            Assert.Contains("\"name\":\"lamp/head/", json);
+            Assert.Contains("emissiveFactor", json);
+            Assert.Contains("\"animations\"", json);
+            Assert.Contains("doors_bonnet_boot_wheels", json);
+        }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void Lamp_bones_are_classified_by_name()
+    {
+        Assert.Equal("head", VehicleLights.Classify("headlight_l")!.Value.Category);
+        Assert.Equal("brake", VehicleLights.Classify("breaklight_r_glass")!.Value.Category);
+        Assert.Equal("tail", VehicleLights.Classify("taillight_l")!.Value.Category);
+        Assert.Equal("right", VehicleLights.Classify("indicator_rf")!.Value.Category);
+        Assert.Equal("left", VehicleLights.Classify("indicator_lf")!.Value.Category);
+        var blue = VehicleLights.Classify("siren2")!.Value;
+        Assert.Equal("siren", blue.Category);
+        Assert.True(blue.Rgb.Z > blue.Rgb.X);
+        Assert.Null(VehicleLights.Classify("headlightcase_l"));
+        Assert.Null(VehicleLights.Classify("bodyshell"));
+    }
+
+    [Fact]
+    public void Doors_swing_outward_and_children_follow()
+    {
+        var names = new[] { "chassis", "door_dside_f", "handle_dside_f", "door_pside_f", "wheel_lf" };
+        var parents = new[] { -1, 0, 1, 0, 0 };
+        var rest = new[]
+        {
+            System.Numerics.Matrix4x4.Identity,
+            System.Numerics.Matrix4x4.CreateTranslation(-0.9f, 1f, 0.5f),
+            System.Numerics.Matrix4x4.CreateTranslation(-0.95f, 0f, 0.7f),
+            System.Numerics.Matrix4x4.CreateTranslation(0.9f, 1f, 0.5f),
+            System.Numerics.Matrix4x4.CreateTranslation(-0.8f, 1.4f, 0.3f),
+        };
+        var pose = VehicleMotion.Pose(names, parents, rest, new VehicleMotionState(1, 0, 0, 0, 0));
+        Assert.Equal(rest[1].Translation, pose[1].Translation);          // the hinge stays
+        Assert.True(pose[2].Translation.X < rest[2].Translation.X);      // the handle (behind the hinge) moves out on the left
+        var back = System.Numerics.Vector3.Transform(new System.Numerics.Vector3(0, -1, 0), pose[3]);
+        Assert.True(back.X > 0.9f);                                       // the right door's back edge moves out to the right
+        var steer = VehicleMotion.Pose(names, parents, rest, new VehicleMotionState(0, 0, 0, 0, 1));
+        Assert.NotEqual(rest[4], steer[4]);
+        Assert.Equal(rest[4].Translation, steer[4].Translation);
+    }
+
+    [Fact]
+    public void Light_atlas_tracks_are_rows_from_the_bottom()
+    {
+        int w = 8, h = 40;
+        var px = new byte[w * h * 4];
+        int row = h - 1 - (2 * 12 + 2);                                   // track 2
+        for (int x = 0; x < w; x += 2) { int o = (row * w + x) * 4; px[o] = 255; px[o + 1] = 255; px[o + 2] = 255; }
+        var a = new LightAtlas(px, w, h);
+        Assert.Equal(1f, a.Sample(2, 0, 1, 0), 3);
+        Assert.Equal(0f, a.Sample(2, 1 / 30.0, 1, 0), 3);
+        Assert.Equal(0f, a.Sample(1, 0, 1, 0), 3);
+        Assert.Equal(0f, a.Sample(0, 0, 1, 0), 3);
+    }
+
     [Fact]
     public void Game_uv_puts_the_sticker_centre_at_half_minus_its_position()
     {
