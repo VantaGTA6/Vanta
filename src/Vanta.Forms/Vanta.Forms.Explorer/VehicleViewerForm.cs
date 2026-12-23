@@ -87,6 +87,7 @@ public sealed class VehicleViewerForm : Form
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(2) };
         Label L(string t) => new() { Text = t, AutoSize = true, Margin = new Padding(9, 7, 3, 0) };
         bar.Controls.AddRange(new Control[] { L("Configuration"), _config, L("LOD"), _lod, _body, _wheels, L("Rim"), _rim, L("Tyre"), _tyre, _auto, _view, _export });
+        bar.SetFlowBreak(_wheels, true);
         var tip = new ToolTip();
         tip.SetToolTip(_lod, "0 = <name>_hi (highest detail), 1 = _mid, 2 = the bare model. Parts, rims and tyres use the same level.");
         tip.SetToolTip(_auto, "Rebuild the preview after every change.");
