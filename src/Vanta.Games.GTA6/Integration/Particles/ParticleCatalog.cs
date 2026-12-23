@@ -38,7 +38,7 @@ public static class ParticleCatalog
 
     sealed class CacheFile
     {
-        public int Version { get; set; } = 1;
+        public int Version { get; set; } = 2;
         public long Size { get; set; }
         public long Time { get; set; }
         public List<CacheItem> Items { get; set; } = new();
@@ -63,14 +63,16 @@ public static class ParticleCatalog
         string cache = CachePath(archive);
         try
         {
-            if (File.Exists(cache) && JsonSerializer.Deserialize<CacheFile>(File.ReadAllText(cache)) is { Version: 1 } c && c.Size == size && c.Time == time)
+            if (File.Exists(cache) && JsonSerializer.Deserialize<CacheFile>(File.ReadAllText(cache)) is { Version: 2 } c && c.Size == size && c.Time == time)
                 return c.Items.Select(i => new ParticleCatalogEntry(archive.Path, i.Offset, i.Name, i.Effects)).ToList();
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
 
+        // Untyped resources of an index are few: they are loaded whole. Tree entries are checked on the start of the first stream.
+        var indexed = IndexCandidates(archive).ToHashSet();
         var candidates = (archive.AllEntries ?? new()).OfType<Rpf9FileEntry>()
             .Where(e => e.IsResource && e.TextureInfo == null && e.Name.EndsWith(".rsc.bin", StringComparison.OrdinalIgnoreCase))
-            .Select(e => (long)e.Offset).Concat(IndexCandidates(archive)).Distinct().OrderBy(o => o).ToList();
+            .Select(e => (long)e.Offset).Concat(indexed).Distinct().OrderBy(o => o).ToList();
         var found = new List<ParticleCatalogEntry>();
         using (var fs = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         {
@@ -79,8 +81,11 @@ public static class ParticleCatalog
                 cancel.ThrowIfCancellationRequested();
                 if (i % 200 == 0) progress?.Invoke($"{Path.GetFileName(archive.Path)}: {i:N0} / {candidates.Count:N0} resources, {found.Count} particle dictionaries");
                 long off = candidates[i];
-                var head = FirstStream(fs, archive.StartPos + off);
-                if (head == null || !(head.AsSpan().IndexOf(KeyframeTexture) >= 0 || ParticleDictionary.LooksLike(head))) continue;
+                if (!indexed.Contains(off))
+                {
+                    var head = FirstStream(fs, archive.StartPos + off);
+                    if (head == null || !(head.AsSpan().IndexOf(KeyframeTexture) >= 0 || ParticleDictionary.LooksLike(head))) continue;
+                }
                 try
                 {
                     var (sys, _) = archive.LoadResourceSegments(off);

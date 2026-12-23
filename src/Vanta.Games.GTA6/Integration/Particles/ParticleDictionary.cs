@@ -343,7 +343,7 @@ public sealed class ParticleDictionary
             behaviours.Add(new ParticleBehaviour
             {
                 Type = type, Modifier = modifier ? NullIfEmpty(r.OptionalString(b + 8)) : null,
-                Properties = props.Select(p => ReadProp(r, b + p)).ToList(), Frames = frames,
+                Properties = ReadBehaviourProps(r, name, type, b, props), Frames = frames,
             });
         }
         var textures = new List<ParticleTextureRef>();
@@ -362,6 +362,20 @@ public sealed class ParticleDictionary
         }
         var spawned = new[] { 0x70, 0xE0, 0x150 }.Select(f => r.OptionalString(o + f)).Where(s => s.Length > 0).ToList();
         return new ParticleRule { Name = name, Behaviours = behaviours, Textures = textures, Models = models, SpawnedEffects = spawned };
+    }
+
+    // Some ptxu_Noise blocks hold plain values (e.g. 0.2, 0.2, 0.2, 1000) after their first keyframe property:
+    // that variant keeps the properties that read and drops the rest. Any other unreadable property is an error.
+    static List<ParticleProperty> ReadBehaviourProps(Sys r, string rule, string type, long b, int[] props)
+    {
+        var list = new List<ParticleProperty>(props.Length);
+        foreach (int p in props)
+        {
+            try { list.Add(ReadProp(r, b + p)); }
+            catch (InvalidDataException) when (type == "ptxu_Noise" && list.Count > 0) { break; }
+            catch (InvalidDataException ex) { throw new InvalidDataException($"{rule}: {type} property +0x{p:X}: {ex.Message}"); }
+        }
+        return list;
     }
 
     static string? NullIfEmpty(string s) => s.Length == 0 ? null : s;
@@ -434,6 +448,8 @@ public sealed class ParticleDictionary
         /// <summary>{T* items; u16 count; u16 capacity}.</summary>
         public (long Items, int Count) StructArray(long at)
         {
+            // A null pointer is an empty array whatever the count fields hold (unused members keep stale values).
+            if (U64(at) == 0) return (0, 0);
             int count = U16(at + 8);
             if (count > U16(at + 10)) throw new InvalidDataException($"array at 0x{at:X}: count exceeds capacity");
             if (count == 0) return (0, 0);

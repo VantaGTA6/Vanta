@@ -220,7 +220,7 @@ public sealed class ParticleViewerForm : Form
 		{
 			var p = _session.CreatePlayer(effect, (int)_seed.Value);
 			var json = _session.ToJson(effect);
-			return () => { SetPlayer(p, frame: true); FillDefinition(json); };
+			return () => { SetPlayer(p, frame: true); FillDefinition(json); _status.Text = $"{_session.Name} / {effect}"; };
 		});
 	}
 

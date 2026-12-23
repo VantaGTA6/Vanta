@@ -96,20 +96,36 @@ public sealed class Gta6ParticlePlayer : ParticlePlayer
         for (int i = 0; i < emitters.Count; i++)
         {
             var e = emitters[i];
-            var tex = e.Particle?.Textures.FirstOrDefault();
-            ParticleImage? img = tex is { Hash: not 0 } t && images != null ? images(t.Hash) : null;
+            var (tex, img) = PickTexture(e.Particle, e.Frames, images);
             if (img != null && e.Frames > 1 && img.Columns * img.Rows < e.Frames)
             {
                 // A sheet may be shared by rules with other frame counts: guess on a copy.
                 var (c, r) = ParticleRenderer.GuessGrid(img, e.Frames);
-                img = new ParticleImage { Width = img.Width, Height = img.Height, Rgba = img.Rgba, LuminanceAlpha = img.LuminanceAlpha, Columns = c, Rows = r };
+                img = new ParticleImage { Width = img.Width, Height = img.Height, Rgba = img.Rgba, LuminanceAlpha = img.LuminanceAlpha, NormalMap = img.NormalMap, Columns = c, Rows = r };
             }
             _emitterImages[i] = img;
-            string texText = tex is { } tt ? $"0x{tt.Hash:X16}{(img == null ? " (not found)" : $" {img.Width}x{img.Height}")}" : "no texture";
+            string texText = tex is { } tt ? $"slot {tt.Slot} 0x{tt.Hash:X16}{(img == null ? " (not found)" : $" {img.Width}x{img.Height}")}" : "no texture";
             _summary[i] = $"{e.Event.EmitterRule} → {e.Event.ParticleRule}: {e.Particle?.DrawType ?? "missing rule"}, {texText}" +
                 (e.Frames > 1 ? $", {e.Frames} frames{(img != null ? $" ({img.Columns}x{img.Rows})" : "")}" : "") + $", {e.Blend.ToString().ToLowerInvariant()}" +
                 (e.Event.EndRatio - e.Event.StartRatio < 0.05f ? ", burst" : "");
         }
+    }
+
+    /// <summary>
+    /// The sprite's sheet: slot 0 when it loads and is drawable, else the largest drawable texture of the rule
+    /// (flipbooks are the big ones; normal maps and ramps are left out).
+    /// </summary>
+    static (ParticleTextureRef? Ref, ParticleImage? Image) PickTexture(ParticleRule? rule, int frames, Func<ulong, ParticleImage?>? images)
+    {
+        if (rule == null || rule.Textures.Count == 0) return (null, null);
+        if (images == null) return (rule.Textures[0], null);
+        var loaded = rule.Textures.Where(t => t.Hash != 0).Select(t => (Ref: t, Image: images(t.Hash)))
+            .Where(x => x.Image is { Drawable: true }).ToList();
+        if (loaded.Count == 0) return (rule.Textures[0], null);
+        var pick = loaded.FirstOrDefault(x => x.Ref.Slot == 0);
+        if (pick.Image == null || (frames > 1 && loaded.Count > 1))
+            pick = loaded.OrderByDescending(x => (long)x.Image!.Width * x.Image.Height).ThenBy(x => x.Ref.Slot).First();
+        return (pick.Ref, pick.Image);
     }
 
     public override string Effect => Simulation.Effect.Name;

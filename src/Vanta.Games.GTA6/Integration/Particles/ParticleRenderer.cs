@@ -20,14 +20,34 @@ public sealed class ParticleImage
 
     public static ParticleImage FromRgba(byte[] rgba, int width, int height)
     {
-        bool opaque = true, grey = true;
-        for (int i = 0; i + 3 < rgba.Length && (opaque || grey); i += 4)
+        // Opaque greyscale or red-only sheets (BC4) are coverage masks; opaque sheets with a flat blue channel
+        // around 128 and a varying red/green pair are normal maps (BC5), which are not drawn as colour.
+        bool opaque = true, grey = true, redOnly = true, flatBlue = true, varies = false;
+        for (int i = 0; i + 3 < rgba.Length; i += 4)
         {
-            if (rgba[i + 3] != 255) opaque = false;
-            if (rgba[i] != rgba[i + 1] || rgba[i] != rgba[i + 2]) grey = false;
+            byte r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
+            if (rgba[i + 3] != 255) { opaque = false; break; }
+            if (r != g || r != b) grey = false;
+            if (g != 0 || b != 0) redOnly = false;
+            if (b < 112 || b > 144) flatBlue = false;
+            if (!varies && (r != rgba[0] || g != rgba[1])) varies = true;
         }
-        return new ParticleImage { Width = width, Height = height, Rgba = rgba, LuminanceAlpha = opaque && grey };
+        return new ParticleImage
+        {
+            Width = width, Height = height, Rgba = rgba,
+            LuminanceAlpha = opaque && (grey || redOnly),
+            NormalMap = opaque && flatBlue && !grey && varies,
+        };
     }
+
+    /// <summary>Opaque two-channel normal map: not usable as the sprite's colour.</summary>
+    public bool NormalMap { get; init; }
+
+    /// <summary>A strip a few pixels high or wide (colour ramps, lookup tables): not a sprite.</summary>
+    public bool Ramp => Width <= 8 || Height <= 8;
+
+    /// <summary>Usable as the sprite's colour or coverage.</summary>
+    public bool Drawable => !NormalMap && !Ramp && Rgba.Length > 0;
 }
 
 /// <summary>Orbit camera and frame options of the particle view (Z-up, metres, angles in degrees).</summary>

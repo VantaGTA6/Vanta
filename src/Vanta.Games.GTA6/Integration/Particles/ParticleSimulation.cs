@@ -411,37 +411,51 @@ public sealed class ParticleSimulation
         return ((f % frames) + frames) % frames;
     }
 
-    /// <summary>Additive for flames, sparks, glows and lights (emissive above 1 or a light behaviour), alpha otherwise.</summary>
+    /// <summary>Additive for flames, sparks, glows and lights (emissive above 1 or a light behaviour); alpha for smoke, dust, liquids and the rest.</summary>
     public static ParticleBlend GuessBlend(ParticleRule? rule)
     {
         if (rule == null) return ParticleBlend.Alpha;
         if (rule.Behaviour("ptxu_Light") != null) return ParticleBlend.Additive;
+        string n = rule.Name.ToLowerInvariant();
+        // Smoke and other matter cover what is behind them, even when lit by a fire (emissive above 1).
+        foreach (var w in new[] { "smoke", "dust", "mist", "steam", "debris", "blood", "water", "splash", "foam", "mud", "dirt", "fog", "cloud", "soot" })
+            if (n.Contains(w)) return ParticleBlend.Alpha;
         var em = rule.Behaviour("ptxu_Colour")?.Prop("emissiveIntensity");
         if (em is { HasKeys: true } && em.Keys.Max(k => MathF.Max(k.Value.X, k.Value.Y)) > 1.01f) return ParticleBlend.Additive;
-        string n = rule.Name.ToLowerInvariant();
         foreach (var w in new[] { "spark", "glow", "flame", "fire", "ember", "flash", "light", "flare", "muzzle", "neon", "electric" })
             if (n.Contains(w)) return ParticleBlend.Additive;
         return ParticleBlend.Alpha;
     }
 
-    /// <summary>Bounds of the particles over the first <paramref name="seconds"/> of a separate run (for camera framing).</summary>
+    /// <summary>
+    /// Bounds of the particles over the first <paramref name="seconds"/> of a separate run (for camera framing).
+    /// The 5th to 95th percentile of the positions per axis, widened by the largest sprite: a few far-flying pieces of
+    /// debris do not push the camera away.
+    /// </summary>
     public static (Vector3 Min, Vector3 Max) Extent(ParticleDictionary dict, string effect, float seconds = 3, int seed = 1)
     {
         var sim = new ParticleSimulation(dict, effect, seed) { Loop = false };
-        Vector3 min = new(float.MaxValue), max = new(float.MinValue);
-        bool any = false;
-        for (float t = 0; t < seconds; t += 0.1f)
+        var xs = new List<float>(); var ys = new List<float>(); var zs = new List<float>(); var rs = new List<float>();
+        for (float t = 0; t < seconds && xs.Count < 200_000; t += 0.1f)
         {
             sim.Advance(0.1f);
             foreach (var s in sim.Sprites())
             {
-                float r = MathF.Max(s.Width, s.Height) * 0.5f;
-                min = Vector3.Min(min, s.Position - new Vector3(r));
-                max = Vector3.Max(max, s.Position + new Vector3(r));
-                any = true;
+                xs.Add(s.Position.X); ys.Add(s.Position.Y); zs.Add(s.Position.Z);
+                rs.Add(MathF.Max(s.Width, s.Height) * 0.5f);
             }
             if (sim.Finished) break;
         }
-        return any ? (min, max) : (new Vector3(-1), new Vector3(1));
+        if (xs.Count == 0) return (new Vector3(-1), new Vector3(1));
+        static (float Lo, float Hi) Range(List<float> v)
+        {
+            v.Sort();
+            return (v[(int)((v.Count - 1) * 0.05f)], v[(int)((v.Count - 1) * 0.95f)]);
+        }
+        var (x0, x1) = Range(xs); var (y0, y1) = Range(ys); var (z0, z1) = Range(zs);
+        // Big sprites (fireballs) are few but must fit; debris that falls through the ground does not count.
+        float r = rs.Max();
+        if (z1 > 0) z0 = MathF.Max(z0, -0.5f);
+        return (new Vector3(x0, y0, z0) - new Vector3(r), new Vector3(x1, y1, z1) + new Vector3(r));
     }
 }

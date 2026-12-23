@@ -352,4 +352,33 @@ public class ParticleTests
         Assert.NotEmpty(sim.Particles);
         Assert.NotEmpty(ParticleExport.ToJsonText(d));
     }
+
+    [SkippableFact]
+    public void Real_data_archive_scan_finds_the_dictionaries()
+    {
+        TestEnv.RequireGame();
+        var archive = TestEnv.OpenArchive("data.rpf");
+        string old = ParticleCatalog.CacheFolder;
+        ParticleCatalog.CacheFolder = Path.Combine(Path.GetTempPath(), "vanta_particles_test_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var found = ParticleCatalog.Scan(archive);
+            Skip.If(found.Count == 0, "No particle dictionaries in this archive (another game build).");
+            int effects = found.Sum(f => f.Effects.Count);
+            Assert.True(found.Count >= 50, $"{found.Count} dictionaries, {effects} effects");
+            // With an index every untyped resource is a candidate, the large dictionaries included.
+            if (ParticleCatalog.IndexFolders.Any(f => File.Exists(Path.Combine(f, "data.json"))))
+            {
+                Assert.True(found.Count >= 140, $"{found.Count} dictionaries, {effects} effects");
+                Assert.Contains(found, f => f.Name == "core");
+                var issues = found.SelectMany(f => ParticleDictionary.Load(archive.LoadResourceSegments(f.Offset).VirtualData).Issues.Select(i => f.Name + ": " + i)).ToList();
+                Assert.True(issues.Count == 0, string.Join("\n", issues.Take(10)));
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(ParticleCatalog.CacheFolder, true); } catch (IOException) { }
+            ParticleCatalog.CacheFolder = old;
+        }
+    }
 }
