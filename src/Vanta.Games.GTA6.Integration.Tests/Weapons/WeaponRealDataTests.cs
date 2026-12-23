@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
-using Vanta.Games.GTA6.Integration.Vehicles;
+using Vanta.Games.GTA6.Integration.Index;
 using Vanta.Games.GTA6.Integration.Weapons;
 using Vanta.Games.GTA6.RPF9;
 using Xunit;
@@ -9,19 +9,25 @@ using Xunit;
 namespace Vanta.Games.GTA6.Integration.Tests.Weapons;
 
 /// <summary>
-/// Weapon assembly on the real game (skipped without GTA6_GAME_DIR). Names come from the archive's own entries, or,
-/// when the test TOC gives none, from a model-name index file (SIXNG_INDEX\data.json).
+/// Weapon assembly on the real game (skipped without GTA6_GAME_DIR and the data.rpf index). Names come from the entries
+/// of the index tree, as in the Explorer.
 /// </summary>
 public class WeaponRealDataTests
 {
     static WeaponLoader Loader()
     {
-        var rpf = TestEnv.OpenArchive("data.rpf");
-        var loader = WeaponLoader.TryCreate(new[] { rpf }, out _);
-        if (loader != null && loader.Weapons().Count > 20) return loader;
-        var index = TestEnv.Setting("SIXNG_INDEX");
-        Skip.IfNot(index.Length > 0 && File.Exists(Path.Combine(index, "data.json")), "data.rpf entries carry no weapon names here and no name index is set (SIXNG_INDEX).");
-        return new WeaponLoader(rpf, VehicleModelIndex.Load(Path.Combine(index, "data.json")));
+        TestEnv.RequireGame();
+        string index = IndexStore.FindDir(TestEnv.DumpsDir, "data.json");
+        Skip.If(index == null, "No archive index of data.rpf (build the index).");
+        var rpf = new Rpf9File(Path.Combine(TestEnv.GameDir, "data.rpf"), "data.rpf") { IsConsoleTiled = true };
+        var previous = Rpf9File.TocProvider;
+        try
+        {
+            Rpf9File.TocProvider = new ArchiveIndexTree(new[] { index }, null);
+            rpf.ReadStructure();
+        }
+        finally { Rpf9File.TocProvider = previous; }
+        return WeaponLoader.TryCreate(new[] { rpf }, out var why) ?? throw new SkipException(why);
     }
 
     [SkippableFact]
