@@ -6,8 +6,11 @@ using System.Numerics;
 
 namespace Vanta.Games.GTA6.Integration.Vehicles;
 
-/// <summary>A tuning part to fit: its decoded model and the bone to mount it on (null = choose by fit).</summary>
-public sealed record VehiclePartInput(string Name, string Kind, Gta6DecodedDrawable Drawable, string? MountBone = null);
+/// <summary>A tuning part to fit: its decoded model and the bone to mount it on (null = choose by fit).
+/// <paramref name="Exact"/>: the mount comes from the game data (<paramref name="MountBone"/> null = the vehicle's space) and
+/// <paramref name="Hides"/> names the body bones the part replaces.</summary>
+public sealed record VehiclePartInput(string Name, string Kind, Gta6DecodedDrawable Drawable, string? MountBone = null,
+    bool Exact = false, IReadOnlyList<string>? Hides = null);
 
 public sealed class VehicleAssemblyOptions
 {
@@ -17,6 +20,16 @@ public sealed class VehicleAssemblyOptions
     public Gta6DecodedDrawable? Tyre { get; init; }
     /// <summary>Wheel collision discs of the body fragment (<see cref="VehicleWheelDiscs.Scan"/>).</summary>
     public IReadOnlyList<WheelDisc> Discs { get; init; } = Array.Empty<WheelDisc>();
+    /// <summary>Game data wheel fits per axle (0 front, 1 rear): moved out (m) and widened (m); null = none.</summary>
+    public float[]? WheelOut { get; init; }
+    public float[]? WheelWide { get; init; }
+    /// <summary>Rim radius / tyre radius of the fitted rim (0 = the models' own).</summary>
+    public float RimRatio { get; init; }
+    /// <summary>Brake discs and calipers (models around a unit disc of radius 0.5), per axle.</summary>
+    public Gta6DecodedDrawable? BrakeDiscFront { get; init; }
+    public Gta6DecodedDrawable? BrakeDiscRear { get; init; }
+    public Gta6DecodedDrawable? CaliperFront { get; init; }
+    public Gta6DecodedDrawable? CaliperRear { get; init; }
 }
 
 /// <summary>What the assembly did with one tuning part.</summary>
@@ -41,8 +54,7 @@ public sealed class VehicleAssemblyResult
 /// reported; a body without any disc (aircraft, boats) gets no wheels;</item>
 /// <item>tuning parts: modelled around the bone they hang on (or the vehicle's own space). The bone is taken from the user,
 /// else chosen by fit: the frame whose placement best overlaps the body's own piece on that bone (bounding-box IoU).
-/// A good fit (IoU &gt;= <see cref="ReplaceFit"/>) replaces that piece: its body triangles are dropped (the
-/// vehicle's element records, which name the bones a part replaces, are not read here). A poor fit falls back to the
+/// A good fit (IoU &gt;= <see cref="ReplaceFit"/>) replaces that piece: its body triangles are dropped. A poor fit falls back to the
 /// table of part kinds (bonnet -&gt; bonnet bone, bumf -&gt; bumper_f ...), else the vehicle's space;</item>
 /// <item>parts and wheels are skinned rigidly to their bone, so the GLB's doors, bonnet and wheels move with the rig.</item>
 /// </list>
@@ -227,6 +239,16 @@ public static class VehicleAssembler
         return (-1, "vehicle space", best, -1);
     }
 
+    /// <summary>The game data's mount: the named bone (or the vehicle's space), its fit reported.</summary>
+    static (int Bone, string How, float Fit, int Replaces) DataMount(Gta6DecodedDrawable body, Matrix4x4[] world, Box[] boxes, VehiclePartInput p, Box partBox)
+    {
+        var sk = body.Skeleton;
+        if (string.IsNullOrEmpty(p.MountBone) || p.MountBone == "(vehicle)" || sk == null) return (-1, "game data: vehicle space", Box.IoU(partBox, boxes.Length > 0 ? boxes[0] : Box.Empty), -1);
+        int b = sk.Bones.FindIndex(x => string.Equals(x.Name, p.MountBone, StringComparison.OrdinalIgnoreCase));
+        if (b < 0) return (-1, $"game data: bone {p.MountBone} missing, vehicle space", 0, -1);
+        return (b, "game data", Box.IoU(partBox.Transformed(world[b]), boxes[b]), -1);
+    }
+
     internal sealed class ShaderMerger
     {
         public readonly Gta6DecodedDrawable Into;
@@ -310,8 +332,37 @@ public static class VehicleAssembler
             Name = name, LodIndex = 0, NativeModelIndex = g.NativeModelIndex, NativeModelMask = g.NativeModelMask,
             NativeModelGeometryCount = g.NativeModelGeometryCount, GeomIndex = g.GeomIndex, ShaderIndex = shader,
             RenderBucket = g.RenderBucket, MinorAxis = g.MinorAxis, Positions = pos, Normals = nrm ?? Array.Empty<Vector3>(), Tangents = tan,
-            NormalsFromGame = g.NormalsFromGame, Uv0 = g.Uv0, Colors0 = g.Colors0, Colors1 = g.Colors1, Uv1 = g.Uv1, Indices = idx,
+            NormalsFromGame = g.NormalsFromGame, Uv0 = g.Uv0, Colors0 = g.Colors0, Colors1 = g.Colors1, Uv1 = g.Uv1, Uv2 = g.Uv2, Uv3 = g.Uv3, Indices = idx,
             HasSkinning = skinned, BonePalette = pal, Joints0 = j0, Weights0 = w0, Joints1 = j1, Weights1 = w1,
+        };
+    }
+
+    /// <summary>
+    /// A wheel geometry resized for a rim ratio: the rim's Y and Z scaled by <paramref name="f"/>; the tyre's scaled by
+    /// <c>f (1 - t) + t</c>, t going from 0 at the rim's radius to 1 at the tread, so the tread keeps the tyre's radius.
+    /// </summary>
+    static Gta6DecodedGeometry RimFit(Gta6DecodedGeometry g, bool rim, float f, float rimR, float unit)
+    {
+        var pos = new Vector3[g.Positions.Length];
+        for (int i = 0; i < pos.Length; i++)
+        {
+            var p = g.Positions[i];
+            float k = f;
+            if (!rim)
+            {
+                float rho = MathF.Sqrt(p.Y * p.Y + p.Z * p.Z);
+                float t = unit > rimR ? Math.Clamp((rho - rimR) / (unit - rimR), 0f, 1f) : 1f;
+                k = f * (1 - t) + t;
+            }
+            pos[i] = new Vector3(p.X, p.Y * k, p.Z * k);
+        }
+        return new Gta6DecodedGeometry
+        {
+            Name = g.Name, LodIndex = g.LodIndex, NativeModelIndex = g.NativeModelIndex, NativeModelMask = g.NativeModelMask,
+            NativeModelGeometryCount = g.NativeModelGeometryCount, GeomIndex = g.GeomIndex, ShaderIndex = g.ShaderIndex,
+            RenderBucket = g.RenderBucket, MinorAxis = g.MinorAxis, Positions = pos, Normals = g.Normals, Tangents = g.Tangents,
+            NormalsFromGame = g.NormalsFromGame, Uv0 = g.Uv0, Colors0 = g.Colors0, Colors1 = g.Colors1, Uv1 = g.Uv1, Uv2 = g.Uv2, Uv3 = g.Uv3, Indices = g.Indices,
+            HasSkinning = g.HasSkinning, BonePalette = g.BonePalette, Joints0 = g.Joints0, Weights0 = g.Weights0, Joints1 = g.Joints1, Weights1 = g.Weights1,
         };
     }
 
@@ -336,8 +387,12 @@ public static class VehicleAssembler
         {
             var box = ModelBox(p.Drawable);
             if (box.IsEmpty) { res.Warnings.Add($"{p.Name}: no geometry"); continue; }
-            var (bone, how, fit, rep) = ChooseMount(body, world, boxes, p.Name, p.Kind, box, p.MountBone);
+            var (bone, how, fit, rep) = p.Exact ? DataMount(body, world, boxes, p, box) : ChooseMount(body, world, boxes, p.Name, p.Kind, box, p.MountBone);
             if (rep >= 0) hidden.Add(rep);
+            if (p.Hides != null && sk != null)
+                foreach (var h in p.Hides)
+                    if (sk.Bones.FindIndex(b => string.Equals(b.Name, h, StringComparison.OrdinalIgnoreCase)) is int hb and >= 0)
+                    { hidden.Add(hb); rep = rep >= 0 ? rep : hb; }
             var m = bone >= 0 ? world[bone] : Matrix4x4.Identity;
             placedParts.Add((p, bone, m));
             res.Parts.Add(new VehiclePartReport(p.Name, p.Kind, bone >= 0 ? sk!.Bones[bone].Name : "(vehicle)", how, fit,
@@ -387,6 +442,10 @@ public static class VehicleAssembler
         {
             var models = new[] { options.Rim, options.Tyre }.Where(d => d is { Geometries.Count: > 0 }).Select(d => d!).ToList();
             float unit = models.Select(WheelRadius).DefaultIfEmpty(0).Max();
+            float rimR = models.Count >= 2 ? models.Select(WheelRadius).Min() : unit;
+            // a rim ratio from the game data resizes the rim inside the tyre (the tread keeps the tyre's radius)
+            float rimFactor = models.Count >= 2 && options.RimRatio > 0 && unit > rimR && rimR > 0
+                ? Math.Clamp(options.RimRatio * unit / rimR, 0.5f, 0.97f * unit / rimR) : 1f;
             var bodyBox = boxes.Length > 0 ? boxes[0] : ModelBox(body);
             if (models.Count == 0) res.Wheels.Add("no rim or tyre chosen: no wheels fitted");
             else if (options.Discs.Count == 0)
@@ -395,29 +454,62 @@ public static class VehicleAssembler
             else
             {
                 var maps = models.Select(d => (D: d, Map: shaders.Add(d, Top(d)))).ToList();
+                var brakeModels = new[] { options.BrakeDiscFront, options.BrakeDiscRear, options.CaliperFront, options.CaliperRear }
+                    .Where(d => d is { Geometries.Count: > 0 }).Select(d => d!).Distinct().ToDictionary(d => d, d => shaders.Add(d, Top(d)));
+                if (rimFactor != 1f) res.Wheels.Add($"rim ratio {options.RimRatio:0.###}: rim scaled by {rimFactor:0.###} inside the tyre");
                 for (int b = 0; b < sk.Bones.Count; b++)
                 {
                     var bn = sk.Bones[b].Name;
                     if (!VehicleCatalog.IsWheelBone(bn)) continue;
+                    int axle = bn.Length >= 8 && bn[7] == 'f' ? 0 : 1;
                     var pivot = world[b].Translation;
                     var disc = VehicleWheelDiscs.ForPivot(options.Discs, pivot);
-                    float r; Vector3 c; string how;
-                    if (disc is { } d0) { r = d0.Radius; c = d0.Centre; how = $"collision disc r={r:0.###} m"; }
+                    float r, hw; Vector3 c; string how;
+                    if (disc is { } d0) { r = d0.Radius; c = d0.Centre; hw = d0.HalfWidth; how = $"collision disc r={r:0.###} m"; }
                     else
                     {
                         float h = bodyBox.IsEmpty ? 1.3f : bodyBox.Max.Z - bodyBox.Min.Z;
-                        r = Math.Clamp(h * 0.26f + 0.08f, 0.28f, 0.6f); c = pivot;
+                        r = Math.Clamp(h * 0.26f + 0.08f, 0.28f, 0.6f); c = pivot; hw = 0.12f;
                         how = $"no collision disc: radius estimated {r:0.###} m from the body's height";
                     }
                     float s = r / unit;
                     bool right = c.X > 0;
-                    var m = Matrix4x4.CreateScale(right ? -s : s, s, s) * Matrix4x4.CreateTranslation(c);
+                    float outM = options.WheelOut is { Length: 2 } o ? o[axle] : 0, wide = options.WheelWide is { Length: 2 } w ? w[axle] : 0;
+                    float sx = hw > 1e-3f ? s * (hw + wide / 2) / hw : s;
+                    var cOut = c with { X = c.X + (c.X >= 0 ? outM : -outM) };
+                    var m = Matrix4x4.CreateScale(right ? -sx : sx, s, s) * Matrix4x4.CreateTranslation(cOut);
                     foreach (var (d, map) in maps)
                     {
+                        bool isRim = d == options.Rim;
                         int gi = 0;
-                        foreach (var g in Top(d)) merged.Geometries.Add(Place(g, $"{d.Name}@{bn}/geom{gi++:00}", map[g.ShaderIndex], m, right, b));
+                        foreach (var g in Top(d))
+                        {
+                            var g2 = rimFactor == 1f ? g : RimFit(g, isRim, rimFactor, rimR, unit);
+                            merged.Geometries.Add(Place(g2, $"{d.Name}@{bn}/geom{gi++:00}", map[g.ShaderIndex], m, right, b));
+                        }
                     }
-                    res.Wheels.Add($"{bn}: {how}{(right ? ", mirrored" : "")}");
+                    // brakes: on the brake disc of this wheel (the largest disc inside 0.75 x the wheel), models scaled to it
+                    var discModel = axle == 0 ? options.BrakeDiscFront : options.BrakeDiscRear ?? options.BrakeDiscFront;
+                    var caliper = axle == 0 ? options.CaliperFront : options.CaliperRear;
+                    if (discModel != null || caliper != null)
+                    {
+                        var bd = options.Discs.Where(x => MathF.Abs(x.Centre.X - pivot.X) < 0.15f && MathF.Abs(x.Centre.Y - pivot.Y) < 0.03f
+                                && MathF.Abs(x.Centre.Z - pivot.Z) < 0.03f && x.Radius < 0.75f * r)
+                            .OrderByDescending(x => x.Radius).Cast<WheelDisc?>().FirstOrDefault();
+                        float br = bd?.Radius ?? 0.8f * rimR * rimFactor * s;
+                        var bc = (bd?.Centre ?? c) with { X = (bd?.Centre.X ?? c.X) + (c.X >= 0 ? outM : -outM) };
+                        float bs = br / 0.5f;
+                        var bm = Matrix4x4.CreateScale(right ? -bs : bs, bs, bs) * Matrix4x4.CreateTranslation(bc);
+                        foreach (var bmod in new[] { discModel, caliper })
+                        {
+                            if (bmod == null || !brakeModels.TryGetValue(bmod, out var bmap)) continue;
+                            int gi = 0;
+                            // calipers do not turn with the wheel: they stay on the wheel's parent (the hub or the chassis)
+                            int on = bmod == caliper && sk.Bones[b].ParentIndex >= 0 ? sk.Bones[b].ParentIndex : b;
+                            foreach (var g in Top(bmod)) merged.Geometries.Add(Place(g, $"{bmod.Name}@{bn}/geom{gi++:00}", bmap[g.ShaderIndex], bm, right, on));
+                        }
+                    }
+                    res.Wheels.Add($"{bn}: {how}{(right ? ", mirrored" : "")}{(outM != 0 || wide != 0 ? $", fit out {outM:0.###} m wide {wide:0.###} m" : "")}");
                 }
                 if (res.Wheels.Count == 0) res.Wheels.Add("the skeleton has no wheel bone: no wheels fitted");
             }

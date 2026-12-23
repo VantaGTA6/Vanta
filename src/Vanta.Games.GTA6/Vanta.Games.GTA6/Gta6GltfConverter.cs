@@ -75,6 +75,20 @@ public static class Gta6GltfConverter
         /// added with a channel per joint property that moves or differs from the rest pose.
         /// </summary>
         public GlbAnimation Animation { get; init; }
+        /// <summary>
+        /// Optional vehicle part colours: for a geometry, a 256 x 1 look (sRGB RGBA) indexed by the part id in vertex
+        /// colour alpha; written as COLOR_0 (linear). Null result = the geometry's usual colours.
+        /// </summary>
+        public Func<Gta6DecodedGeometry, Gta6EmbeddedTexture> PartColours { get; init; }
+        /// <summary>
+        /// Optional base colour per shader index: a texture hash (store or embedded) drawn blended as the material's base
+        /// colour (vehicle stickers); 0 = the material as it is.
+        /// </summary>
+        public Func<int, ulong> ShaderBaseColour { get; init; }
+        /// <summary>Optional extras per material (shader index), merged into the material's extras.</summary>
+        public Func<int, Dictionary<string, object>> MaterialExtras { get; init; }
+        /// <summary>Optional extra nodes of the scene: (name, model-space position in RAGE Z-up, extras), e.g. lamps.</summary>
+        public IReadOnlyList<(string Name, Vector3 Position, Dictionary<string, object> Extras)> ExtraNodes { get; init; }
     }
 
     public static GlbExportStats ExportGlb(Gta6DecodedDrawable drawable, string outPath, bool yUp = true, bool allLods = false)
@@ -254,11 +268,44 @@ public static class Gta6GltfConverter
         var matMap = new Dictionary<int, int>();
         var paletteByShader = new Dictionary<int, Gta6EmbeddedTexture>();
         var materials = new List<Dictionary<string, object>>();
+        bool usesEmissiveStrength = false;
         foreach (int si in shaderIds)
         {
             matMap[si] = materials.Count;
             var mat = BuildMaterial(drawable, si, TextureFor, h => EnsureImage(h), opt.TexturesByHash);
             materials.Add(mat);
+            if (opt.ShaderBaseColour?.Invoke(si) is ulong bch && bch != 0 && TextureFor(bch) is int bct and >= 0
+                && mat["pbrMetallicRoughness"] is Dictionary<string, object> bpbr)
+            {
+                bpbr["baseColorTexture"] = new Dictionary<string, object> { ["index"] = bct };
+                bpbr["metallicFactor"] = 0.0f; bpbr["roughnessFactor"] = 0.45f;
+                mat["alphaMode"] = "BLEND";
+                mat.Remove("alphaCutoff");
+            }
+            if (opt.MaterialExtras?.Invoke(si) is { } mex)
+            {
+                // "name", "alphaMode" and "normalTexture" (a texture hash) set the material; the rest go to its extras
+                if (mex.TryGetValue("name", out var mn) && mn is string mns) mat["name"] = mns;
+                if (mex.TryGetValue("alphaMode", out var am) && am is string ams)
+                {
+                    if (ams == "OPAQUE") mat.Remove("alphaMode"); else mat["alphaMode"] = ams;
+                    mat.Remove("alphaCutoff");
+                }
+                if (mex.TryGetValue("normalTexture", out var nt) && nt is ulong nth && nth != 0 && TextureFor(nth) is int ntx and >= 0)
+                    mat["normalTexture"] = new Dictionary<string, object> { ["index"] = ntx };
+                if (mex.TryGetValue("emissiveFactor", out var ef) && ef is float[] { Length: 3 } efa)
+                {
+                    mat["emissiveFactor"] = efa;
+                    if (mex.TryGetValue("emissiveStrength", out var es) && es is float esf && esf > 1)
+                    {
+                        mat["extensions"] = new Dictionary<string, object> { ["KHR_materials_emissive_strength"] = new Dictionary<string, object> { ["emissiveStrength"] = esf } };
+                        usesEmissiveStrength = true;
+                    }
+                }
+                foreach (var kv in mex)
+                    if (kv.Key is not ("name" or "alphaMode" or "normalTexture" or "emissiveFactor" or "emissiveStrength"))
+                        ((Dictionary<string, object>)mat["extras"])[kv.Key] = kv.Value;
+            }
             // tint palette of this shader, when it is embedded in the drawable (per-vertex COLOR_0 below)
             var slotsOfMat = (List<Dictionary<string, object>>)((Dictionary<string, object>)mat["extras"])["slots"];
             foreach (var sl in slotsOfMat)
@@ -340,9 +387,26 @@ public static class Gta6GltfConverter
                     BinaryPrimitives.WriteUInt32LittleEndian(cBuf.AsSpan(i * 4, 4), g.Colors0[i]);
                 attrs["_COLOR0"] = AddAccessor(AppendView(cBuf, 34962), 5121, vc, "VEC4", normalized: true);
 
+                // Vehicle part colours: look entry = vertex colour alpha (the part id), sRGB -> linear.
+                if (opt.PartColours?.Invoke(g) is { Width: 256, Height: 1 } look && look.Rgba?.Length >= 1024)
+                {
+                    byte[] tBuf = new byte[vc * 4];
+                    for (int i = 0; i < vc; i++)
+                    {
+                        int e = (int)(g.Colors0[i] >> 24);
+                        tBuf[i * 4] = SrgbToLinear8(look.Rgba[e * 4]);
+                        tBuf[i * 4 + 1] = SrgbToLinear8(look.Rgba[e * 4 + 1]);
+                        tBuf[i * 4 + 2] = SrgbToLinear8(look.Rgba[e * 4 + 2]);
+                        tBuf[i * 4 + 3] = 255;
+                    }
+                    attrs["COLOR_0"] = AddAccessor(AppendView(tBuf, 34962), 5121, vc, "VEC4", normalized: true);
+                    if (matMap.TryGetValue(g.ShaderIndex, out int pmi))
+                        ((Dictionary<string, object>)materials[pmi]["extras"])["part_colours"] =
+                            "COLOR_0 = the vehicle's colour of each part id (vertex colour alpha, kept in _COLOR0), linear; multiply into base colour";
+                }
                 // Tint: palette entry = vertex colour blue, row 0 (the default tint),
                 // sRGB -> linear, alpha 255; an index past the palette is white.
-                if (paletteByShader.TryGetValue(g.ShaderIndex, out var pal))
+                else if (paletteByShader.TryGetValue(g.ShaderIndex, out var pal))
                 {
                     byte[] tBuf = new byte[vc * 4];
                     for (int i = 0; i < vc; i++)
@@ -409,6 +473,15 @@ public static class Gta6GltfConverter
         // ---- Root node: joint roots + meshes (one root named after the drawable)
         var rootChildren = new List<int>(jointRoots);
         rootChildren.AddRange(meshNodes);
+        if (opt.ExtraNodes != null)
+            foreach (var (name, pos, extras) in opt.ExtraNodes)
+            {
+                var t = ToGltfVec(pos, yUp);
+                var en = new Dictionary<string, object> { ["name"] = name, ["translation"] = new[] { t.X, t.Y, t.Z } };
+                if (extras != null) en["extras"] = extras;
+                nodes.Add(en);
+                rootChildren.Add(nodes.Count - 1);
+            }
         nodes.Add(new Dictionary<string, object> { ["name"] = drawable.Name, ["children"] = rootChildren });
         int root = nodes.Count - 1;
 
@@ -432,6 +505,7 @@ public static class Gta6GltfConverter
             ["accessors"] = accessors,
             ["bufferViews"] = bufferViews,
         };
+        if (usesEmissiveStrength) doc["extensionsUsed"] = new[] { "KHR_materials_emissive_strength" };
         if (nJoints > 0)
         {
             var sk = new Dictionary<string, object>

@@ -125,6 +125,23 @@ public sealed class Meta7a
     /// <summary>Sys offset a pointer (pool reference or page pointer) points to, or null.</summary>
     internal int? Pointer(ulong v) => Ptr(v)?.Item2;
 
+    /// <summary>
+    /// Raw bytes of an array member stored as pointer (u64) + count (u16 at +8), the layout of byte lists that
+    /// <see cref="Object"/> does not decode (e.g. part id lists); null when the member or its data is missing.
+    /// </summary>
+    public byte[]? RawBytes(uint structHash, int o, uint memberHash)
+    {
+        if (!Structs.TryGetValue(structHash, out var sd)) return null;
+        var m = sd.Members.FirstOrDefault(x => x.Hash == memberHash);
+        if (m is null) return null;
+        int p = o + (int)m.Off;
+        if (p + 10 > _r.Sys.Length) return null;
+        int n = _r.U16(p + 8);
+        if (n == 0) return Array.Empty<byte>();
+        if (Ptr(_r.U64(p)) is not { } bp || bp.Item2 < 0 || bp.Item2 + n > _r.Sys.Length) return null;
+        return _r.Sys.AsSpan(bp.Item2, n).ToArray();
+    }
+
     /// <summary>Offsets (em sys) dos objetos de um tipo de struct.</summary>
     public List<int> Objects(uint hash)
     {
