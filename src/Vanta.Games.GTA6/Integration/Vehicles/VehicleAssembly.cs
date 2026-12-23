@@ -269,7 +269,7 @@ public static class VehicleAssembler
     /// <paramref name="mirror"/>, which also turns the triangles round) and pinned to <paramref name="bone"/> (-1: left as is).
     /// <paramref name="keep"/>: triangles to keep (null = all).
     /// </summary>
-    public static Gta6DecodedGeometry Place(Gta6DecodedGeometry g, string name, int shader, Matrix4x4 m, bool mirror, int bone, bool[]? keep = null)
+    public static Gta6DecodedGeometry Place(Gta6DecodedGeometry g, string name, int shader, Matrix4x4 m, bool mirror, int bone, bool[]? keep = null, bool dropSkin = false)
     {
         bool identity = m.IsIdentity && !mirror;
         var rot = m with { M41 = 0, M42 = 0, M43 = 0 };
@@ -304,6 +304,7 @@ public static class VehicleAssembler
             for (int v = 0; v < n; v++) { j0[v * 4] = (ushort)bone; w0[v * 4] = 255; }
             j1 = null; w1 = null; pal = null; skinned = true;
         }
+        else if (dropSkin) { j0 = j1 = null; w0 = w1 = null; pal = null; skinned = false; }
         return new Gta6DecodedGeometry
         {
             Name = name, LodIndex = 0, NativeModelIndex = g.NativeModelIndex, NativeModelMask = g.NativeModelMask,

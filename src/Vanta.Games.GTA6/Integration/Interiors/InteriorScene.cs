@@ -22,7 +22,7 @@ public sealed class InteriorView
 	public bool Markers { get; set; } = true;
 	public bool Models { get; set; } = true;
 	/// <summary>Most entity models merged into one preview.</summary>
-	public int MaxModels { get; set; } = 1500;
+	public int MaxModels { get; set; } = 4000;
 }
 
 /// <summary>Builds the preview of an interior: entity models placed in interior space, plus room boxes, portal polygons and markers.</summary>
@@ -57,7 +57,8 @@ public static class InteriorScene
 
 	/// <summary>
 	/// The interior's entity models (top LOD) placed in interior space and merged, with a report. Models come from
-	/// <paramref name="resolve"/> (archetype hash, asset id); repeated archetypes are decoded once.
+	/// <paramref name="resolve"/> (archetype hash, asset id); repeated archetypes are decoded once. Skinned models (doors
+	/// and other fragments) are shown in their rest pose: their vertices are already in model space.
 	/// </summary>
 	public static (Gta6DecodedDrawable? Drawable, int Placed, int Missing, List<int> MissingEntities) MergeModels(
 		MloArchetype mlo, InteriorView view, Func<uint, ulong, Gta6DecodedDrawable?> resolve)
@@ -77,14 +78,14 @@ public static class InteriorScene
 			{
 				Gta6DecodedDrawable? d = null;
 				try { d = resolve(e.Archetype, e.AssetId); } catch { }
-				var top = d == null ? null : VehicleAssembler.Top(d).Where(g => !g.HasSkinning).ToList();
+				var top = d == null ? null : VehicleAssembler.Top(d);
 				hit = top is { Count: > 0 } ? (d!, top, merger.Add(d!, top)) : null;
 				cache[key] = hit;
 			}
 			if (hit is not { } h) { missing.Add(i); continue; }
 			var m = Matrix4x4.CreateFromQuaternion(e.Rotation) * Matrix4x4.CreateTranslation(e.Position);
 			foreach (var g in h.G)
-				merged.Geometries.Add(VehicleAssembler.Place(g, $"{i}:{g.Name}", h.Map[g.ShaderIndex], m, false, -1));
+				merged.Geometries.Add(VehicleAssembler.Place(g, $"{i}:{g.Name}", h.Map[g.ShaderIndex], m, false, -1, dropSkin: true));
 			placed++;
 		}
 		return (merged.Geometries.Count > 0 ? merged : null, placed, missing.Count, missing);
