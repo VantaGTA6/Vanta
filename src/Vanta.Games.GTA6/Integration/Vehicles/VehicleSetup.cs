@@ -98,10 +98,8 @@ public sealed class VehicleSetup
 
     public bool HasData => Configs.Count > 0;
 
-    /// <summary>The configuration body colour as RGB bytes (stored ARGB, red in byte 2).</summary>
-    public static (byte R, byte G, byte B) ConfigColour(uint argb) => ((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
-
-    /// <summary>The paint list of the vehicle's variation sets, most frequent first (stored ARGB).</summary>
+    /// <summary>The paint list of the vehicle's variation sets and configurations, most frequent first (stored values:
+    /// red in the low byte, linear).</summary>
     public List<uint> PaintList()
     {
         var counts = new Dictionary<uint, int>();

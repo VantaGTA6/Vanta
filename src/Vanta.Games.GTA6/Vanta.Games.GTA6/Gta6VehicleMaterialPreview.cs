@@ -35,7 +35,9 @@ internal static class Gta6VehicleMaterialPreview
 
     internal enum Material
     {
-        None, Hull, Deck, Rigging, Hardware, Decal, BatchLod
+        None, Hull, Deck, Rigging, Hardware, Decal, BatchLod,
+        /// <summary>A vehicle's part colours: the look's entry at the part id (vertex colour alpha), on a white base.</summary>
+        Parts
     }
 
     private sealed record PaletteSource(Gta6EmbeddedTexture Texture);
@@ -153,12 +155,15 @@ internal static class Gta6VehicleMaterialPreview
             Material.Hardware => part is 3 or 18 ? (byte)2 : (byte)6,
             Material.Decal => 1,
             Material.BatchLod => (byte)(color >> 16),
+            Material.Parts => part,
             _ => 1,
         };
     }
 
     internal static Texture GetAlbedo(Material material, Texture albedo)
     {
+        if (material is Material.Parts)
+            return White;
         if (material is Material.Hull or Material.BatchLod)
             return albedo ?? White;
         if (albedo is not { Depth: 1, IsCube: false, Data.Length: > 0 })

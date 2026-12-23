@@ -1451,7 +1451,8 @@ public static class Gta6DrawableDecoder
         Func<ulong, Texture> textureResolver = null,
         IReadOnlyDictionary<ulong, RPF9.Rpf9FileEntry> texturesByHash = null,
         Gta6EmbeddedTexture vehiclePreviewPalette = null,
-        bool? previewTwoLayer = null, bool? previewGroundUv = null, bool? previewFourLayer = null, bool? previewGroundNormals = null, bool? previewGroundHeight = null, bool? previewGroundDecalTint = null, bool? previewPropTint = null, bool? previewGroundTint = null, bool? previewBowlingWear = null, bool? previewAlbedoSrgb = null, bool? previewStandardDirt = null, bool? previewAuthoredBump = null, bool? previewDirtRgNormals = null, bool? previewDirtProperties = null, bool? previewBatchDirt = null, bool? previewDirtSecondaryTint = null, bool? previewDirtUv = null, bool? previewDirtVertexMask = null, bool? previewAlphaCutout = null, bool? previewCutoutPassSplit = null, bool? previewDirtColorSpace = null, bool? previewCutoutSingleSampleDepth = null, bool? previewCutoutSingleSampleClip = null, bool? previewStandardPrimaryPbr = null)
+        bool? previewTwoLayer = null, bool? previewGroundUv = null, bool? previewFourLayer = null, bool? previewGroundNormals = null, bool? previewGroundHeight = null, bool? previewGroundDecalTint = null, bool? previewPropTint = null, bool? previewGroundTint = null, bool? previewBowlingWear = null, bool? previewAlbedoSrgb = null, bool? previewStandardDirt = null, bool? previewAuthoredBump = null, bool? previewDirtRgNormals = null, bool? previewDirtProperties = null, bool? previewBatchDirt = null, bool? previewDirtSecondaryTint = null, bool? previewDirtUv = null, bool? previewDirtVertexMask = null, bool? previewAlphaCutout = null, bool? previewCutoutPassSplit = null, bool? previewDirtColorSpace = null, bool? previewCutoutSingleSampleDepth = null, bool? previewCutoutSingleSampleClip = null, bool? previewStandardPrimaryPbr = null,
+        Func<Gta6DecodedGeometry, Gta6EmbeddedTexture> vehiclePartLook = null)
     {
         bool allowTwoLayer = previewTwoLayer ?? (Environment.GetEnvironmentVariable("VANTA_ENABLE_TWO_LAYER") == "1"
             && Environment.GetEnvironmentVariable("VANTA_DISABLE_TWO_LAYER") != "1");
@@ -1690,7 +1691,15 @@ public static class Gta6DrawableDecoder
                         standardProperties = StandardPrimaryPbrPreview.Resolve(shaderRec,samplers,albedoHash,normalHash,textureResolver,texturesByHash);
 
                     vehiclePalette = vehiclePreviewPalette ?? tintPalette;
-                    if (g.Colors0 != null)
+                    // Vehicle part colours: a 256-entry look indexed by the part id in vertex colour alpha.
+                    if (g.Colors0 != null && vehiclePartLook?.Invoke(g) is { Width: 256, Height: 1 } partLook)
+                    {
+                        vehiclePalette = partLook;
+                        vehiclePreviewMaterial = Gta6VehicleMaterialPreview.Material.Parts;
+                        albedo = Gta6VehicleMaterialPreview.GetAlbedo(vehiclePreviewMaterial, albedo);
+                        vehicleTintTexture = GetIndexedTintTexture(partLook);
+                    }
+                    else if (g.Colors0 != null)
                     {
                         vehiclePreviewMaterial = Gta6VehicleMaterialPreview.Classify(effectHash, albedoHash, vehiclePalette);
                         if (vehiclePreviewMaterial != Gta6VehicleMaterialPreview.Material.None)

@@ -75,6 +75,13 @@ public static class Gta6GltfConverter
         /// added with a channel per joint property that moves or differs from the rest pose.
         /// </summary>
         public GlbAnimation Animation { get; init; }
+        /// <summary>
+        /// Optional vehicle part colours: for a geometry, a 256 x 1 look (sRGB RGBA) indexed by the part id in vertex
+        /// colour alpha; written as COLOR_0 (linear). Null result = the geometry's usual colours.
+        /// </summary>
+        public Func<Gta6DecodedGeometry, Gta6EmbeddedTexture> PartColours { get; init; }
+        /// <summary>Optional extra nodes of the scene: (name, model-space position in RAGE Z-up, extras), e.g. lamps.</summary>
+        public IReadOnlyList<(string Name, Vector3 Position, Dictionary<string, object> Extras)> ExtraNodes { get; init; }
     }
 
     public static GlbExportStats ExportGlb(Gta6DecodedDrawable drawable, string outPath, bool yUp = true, bool allLods = false)
@@ -85,7 +92,6 @@ public static class Gta6GltfConverter
     /// raw vertex colour as _COLOR0), the drawable's own skeleton as a skin (JOINTS_0/WEIGHTS_0 and
     /// JOINTS_1/WEIGHTS_1), and one material per shader with base colour / normal textures as
     /// external PNGs and every texture slot with its role in the material's extras.
-    /// Layout follows SixNG gltf.rs (mesh_glb) so both files import the same way.
     /// </summary>
     public static GlbExportStats ExportGlb(Gta6DecodedDrawable drawable, string outPath, GlbExportOptions opt)
     {
@@ -332,7 +338,7 @@ public static class Gta6GltfConverter
             }
 
             // Raw vertex colour stream: meaning not verified, so not COLOR_0 (which Blender multiplies
-            // into the base colour). Same name as SixNG.
+            // into the base colour).
             if (g.Colors0 != null && g.Colors0.Length == vc)
             {
                 byte[] cBuf = new byte[vc * 4];
@@ -340,9 +346,26 @@ public static class Gta6GltfConverter
                     BinaryPrimitives.WriteUInt32LittleEndian(cBuf.AsSpan(i * 4, 4), g.Colors0[i]);
                 attrs["_COLOR0"] = AddAccessor(AppendView(cBuf, 34962), 5121, vc, "VEC4", normalized: true);
 
-                // Tint (SixNG export.rs tint_colours): palette entry = vertex colour blue, row 0 (the default tint),
+                // Vehicle part colours: look entry = vertex colour alpha (the part id), sRGB -> linear.
+                if (opt.PartColours?.Invoke(g) is { Width: 256, Height: 1 } look && look.Rgba?.Length >= 1024)
+                {
+                    byte[] tBuf = new byte[vc * 4];
+                    for (int i = 0; i < vc; i++)
+                    {
+                        int e = (int)(g.Colors0[i] >> 24);
+                        tBuf[i * 4] = SrgbToLinear8(look.Rgba[e * 4]);
+                        tBuf[i * 4 + 1] = SrgbToLinear8(look.Rgba[e * 4 + 1]);
+                        tBuf[i * 4 + 2] = SrgbToLinear8(look.Rgba[e * 4 + 2]);
+                        tBuf[i * 4 + 3] = 255;
+                    }
+                    attrs["COLOR_0"] = AddAccessor(AppendView(tBuf, 34962), 5121, vc, "VEC4", normalized: true);
+                    if (matMap.TryGetValue(g.ShaderIndex, out int pmi))
+                        ((Dictionary<string, object>)materials[pmi]["extras"])["part_colours"] =
+                            "COLOR_0 = the vehicle's colour of each part id (vertex colour alpha, kept in _COLOR0), linear; multiply into base colour";
+                }
+                // Tint: palette entry = vertex colour blue, row 0 (the default tint),
                 // sRGB -> linear, alpha 255; an index past the palette is white.
-                if (paletteByShader.TryGetValue(g.ShaderIndex, out var pal))
+                else if (paletteByShader.TryGetValue(g.ShaderIndex, out var pal))
                 {
                     byte[] tBuf = new byte[vc * 4];
                     for (int i = 0; i < vc; i++)
@@ -406,9 +429,18 @@ public static class Gta6GltfConverter
             totalTris += g.Indices.Length / 3;
         }
 
-        // ---- Root node: joint roots + meshes (as SixNG: one root named after the drawable)
+        // ---- Root node: joint roots + meshes (one root named after the drawable)
         var rootChildren = new List<int>(jointRoots);
         rootChildren.AddRange(meshNodes);
+        if (opt.ExtraNodes != null)
+            foreach (var (name, pos, extras) in opt.ExtraNodes)
+            {
+                var t = ToGltfVec(pos, yUp);
+                var en = new Dictionary<string, object> { ["name"] = name, ["translation"] = new[] { t.X, t.Y, t.Z } };
+                if (extras != null) en["extras"] = extras;
+                nodes.Add(en);
+                rootChildren.Add(nodes.Count - 1);
+            }
         nodes.Add(new Dictionary<string, object> { ["name"] = drawable.Name, ["children"] = rootChildren });
         int root = nodes.Count - 1;
 
@@ -494,7 +526,7 @@ public static class Gta6GltfConverter
 
     /// <summary>
     /// Vertex joint -> skeleton bone. With a bone palette whose hashes name the drawable's own bones
-    /// (90 % or more, as SixNG export.rs) the vertex joint indexes the palette; otherwise it is the
+    /// (90 % or more) the vertex joint indexes the palette; otherwise it is the
     /// skeleton bone index itself. Unknown entries map to -1 (weight dropped).
     /// </summary>
     internal static int[] JointMap(Gta6DecodedGeometry g, int nJoints, Dictionary<uint, int> boneByNameHash, List<string> warnings)
@@ -622,8 +654,7 @@ public static class Gta6GltfConverter
             ["doubleSided"] = true,
             ["pbrMetallicRoughness"] = pbrDict,
         };
-        // Alpha by effect family (SixNG classifies by record flags; on the effects it names, decal / alpha /
-        // glass draw blended and cutout draws masked).
+        // Alpha by effect family: decal / alpha / glass draw blended and cutout draws masked.
         string fxName = fx?.Name?.ToLowerInvariant() ?? "";
         if (fxName.Contains("decal") || fxName.Contains("alpha") || fxName.Contains("glass"))
             mat["alphaMode"] = "BLEND";
