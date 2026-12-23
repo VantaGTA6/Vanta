@@ -132,10 +132,6 @@ public partial class ExploreForm : Form
 
 	private ToolStripMenuItem ViewThemeMenu;
 
-	private ToolStripMenuItem ViewThemeWindowsMenu;
-
-	private ToolStripMenuItem ViewThemeDarkMenu;
-
 	private ToolStripMenuItem ToolsMenu;
 
 	private ToolStripMenuItem ToolsBinSearchMenu;
@@ -359,6 +355,7 @@ public partial class ExploreForm : Form
 		MainListView.SmallImageList = FileIcons16.Icons;
 		EngineConsole.OnMessage += EngineConsole_OnMessage;
 		Settings.Load();
+		InitTheme();
 		Theme.Apply(this);
 		UpdateSettingsUI();
 		ShowMainListViewPathColumn(show: false);
@@ -3904,37 +3901,10 @@ public partial class ExploreForm : Form
 		}));
 	}
 
-	private void ChangeTheme(string theme)
-	{
-		Theme.ThemeSetting.Set(theme);
-		Theme.Apply(this);
-		UpdateSelectedThemeUI();
-		Settings.Save();
-	}
-
-	private void UpdateSelectedThemeUI()
-	{
-		string text = Theme.ThemeSetting.GetString().ToLowerInvariant();
-		if (!(text == "windows"))
-		{
-			if (text == "dark")
-			{
-				ViewThemeWindowsMenu.Checked = false;
-				ViewThemeDarkMenu.Checked = true;
-			}
-		}
-		else
-		{
-			ViewThemeWindowsMenu.Checked = true;
-			ViewThemeDarkMenu.Checked = false;
-		}
-	}
-
 	private void UpdateSettingsUI()
 	{
 		OptionsStartInFolderValueMenu.Text = (string.IsNullOrEmpty(StartFolderSetting.GetString()) ? "(Default)" : StartFolderSetting.GetString());
 		OptionsStartInEditModeMenu.Checked = StartInEditModeSetting.GetBool();
-		UpdateSelectedThemeUI();
 	}
 
 	private void SetView(View v)
@@ -4577,16 +4547,6 @@ public partial class ExploreForm : Form
 		SetView(System.Windows.Forms.View.Details);
 	}
 
-	private void ViewThemeWindowsMenu_Click(object sender, EventArgs e)
-	{
-		ChangeTheme("windows");
-	}
-
-	private void ViewThemeDarkMenu_Click(object sender, EventArgs e)
-	{
-		ChangeTheme("dark");
-	}
-
 	private void ToolsBinSearchMenu_Click(object sender, EventArgs e)
 	{
 		new BinarySearchForm(this).Show();
@@ -5104,8 +5064,6 @@ public partial class ExploreForm : Form
 		this.ViewDetailsMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.toolStripSeparator11 = new System.Windows.Forms.ToolStripSeparator();
 		this.ViewThemeMenu = new System.Windows.Forms.ToolStripMenuItem();
-		this.ViewThemeWindowsMenu = new System.Windows.Forms.ToolStripMenuItem();
-		this.ViewThemeDarkMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.ToolsMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.ToolsBinSearchMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.ToolsHashGeneratorMenu = new System.Windows.Forms.ToolStripMenuItem();
@@ -5365,20 +5323,9 @@ public partial class ExploreForm : Form
 		this.ViewDetailsMenu.Click += new System.EventHandler(this.ViewDetailsMenu_Click);
 		this.toolStripSeparator11.Name = "toolStripSeparator11";
 		this.toolStripSeparator11.Size = new System.Drawing.Size(131, 6);
-		this.ViewThemeMenu.DropDownItems.AddRange(this.ViewThemeWindowsMenu, this.ViewThemeDarkMenu);
 		this.ViewThemeMenu.Name = "ViewThemeMenu";
 		this.ViewThemeMenu.Size = new System.Drawing.Size(134, 22);
 		this.ViewThemeMenu.Text = "Theme";
-		this.ViewThemeWindowsMenu.Checked = true;
-		this.ViewThemeWindowsMenu.CheckState = System.Windows.Forms.CheckState.Checked;
-		this.ViewThemeWindowsMenu.Name = "ViewThemeWindowsMenu";
-		this.ViewThemeWindowsMenu.Size = new System.Drawing.Size(123, 22);
-		this.ViewThemeWindowsMenu.Text = "Windows";
-		this.ViewThemeWindowsMenu.Click += new System.EventHandler(this.ViewThemeWindowsMenu_Click);
-		this.ViewThemeDarkMenu.Name = "ViewThemeDarkMenu";
-		this.ViewThemeDarkMenu.Size = new System.Drawing.Size(123, 22);
-		this.ViewThemeDarkMenu.Text = "Dark";
-		this.ViewThemeDarkMenu.Click += new System.EventHandler(this.ViewThemeDarkMenu_Click);
 		this.ToolsMenu.DropDownItems.AddRange(this.ToolsBinSearchMenu, this.ToolsHashGeneratorMenu, this.ToolsHashLookupMenu, this.toolStripSeparator1, this.ToolsAudioExplorerMenu, this.ToolsTextTablesMenu, this.ToolsLearnedNamesMenu, this.ToolsScriptsMenu, this.ToolsMetadataViewerMenu);
 		this.ToolsMenu.Name = "ToolsMenu";
 		this.ToolsMenu.Size = new System.Drawing.Size(46, 20);

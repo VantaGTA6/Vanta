@@ -178,19 +178,6 @@ public sealed class MaterialInspectorForm : Form
         grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) OpenTexture(); };
         preview.Enabled = Selected()?.LoadTexture != null;
         Theme.Apply(this);
-        // DataGridView cell styles do not inherit the theme's background automatically.
-        var theme = Theme.GetTheme();
-        grid.EnableHeadersVisualStyles = false;
-        grid.BackgroundColor = theme.WindowBack;
-        grid.GridColor = theme.ButtonBorder;
-        grid.DefaultCellStyle.BackColor = theme.WindowBack;
-        grid.DefaultCellStyle.ForeColor = theme.Fore;
-        grid.DefaultCellStyle.SelectionBackColor = SystemColors.Highlight;
-        grid.DefaultCellStyle.SelectionForeColor = SystemColors.HighlightText;
-        grid.ColumnHeadersDefaultCellStyle.BackColor = theme.Back;
-        grid.ColumnHeadersDefaultCellStyle.ForeColor = theme.Fore;
-        grid.RowHeadersDefaultCellStyle.BackColor = theme.Back;
-        grid.RowHeadersDefaultCellStyle.ForeColor = theme.Fore;
         grid.RowHeadersVisible = false;
         grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
     }

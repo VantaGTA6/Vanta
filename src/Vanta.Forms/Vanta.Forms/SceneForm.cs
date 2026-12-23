@@ -146,6 +146,7 @@ public class SceneForm : Form, DXForm
 			MainContainer.RightToolStripPanel.RowMargin = new Padding(0);
 			MainContainer.LeftToolStripPanel.RowMargin = new Padding(0);
 			MainToolbar = new MainToolbar(this);
+			if (UseMainMenu) MainToolbar.GetToolStrip().Items.Add(new ThemeButton());
 			MainContainer.TopToolStripPanel.Controls.Clear();
 			MainContainer.TopToolStripPanel.Controls.Add(MainToolbar.GetToolStrip());
 			DockExtender = new DockExtender(MainContainer.ContentPanel);
