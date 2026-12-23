@@ -72,4 +72,82 @@ public class VehicleExtrasRealDataTests
         int other = System.Array.FindIndex(looks, p => !p.IsPrimary && p.Page == 3);
         if (other >= 0) Assert.NotEqual(new byte[] { 255, 0, 0, 255 }, look.Rgba.Skip(other * 4).Take(4).ToArray());
     }
+
+    static VehicleLoader _textured;
+
+    /// <summary>A loader that reads textures from the game's texture archives (sticker pictures live there).</summary>
+    static VehicleLoader TexturedLoader()
+    {
+        Loader();
+        if (_textured != null) return _textured;
+        var manager = new Rpf9FileManager(new GTA6Game());
+        foreach (var file in Directory.EnumerateFiles(TestEnv.GameDir, "*.ttpf", SearchOption.AllDirectories))
+            manager.AllArchives.Add(TestEnv.OpenArchive(Path.GetRelativePath(TestEnv.GameDir, file)));
+        manager.InitArchivesComplete();
+        Skip.If(manager.TexturesByHash.Count == 0, "no texture archives");
+        return _textured = VehicleLoader.TryCreate(TestEnv.GameDir, TestEnv.Setting("SIXNG_INDEX"), null, out _,
+            manager.TryLoadTextureByHash, manager.TryGetTexturePng, manager.TexturesByHash)!;
+    }
+
+    [SkippableFact]
+    public void Liveries_cut_sticker_meshes_out_of_the_body()
+    {
+        var l = TexturedLoader();
+        string found = null; System.Collections.Generic.List<VehicleLiveryInfo> liveries = null;
+        foreach (var v in l.Vehicles().Select(v => v.Model).OrderBy(m => m).Take(400))
+        {
+            var setup = l.Setup(v);
+            if (setup == null) continue;
+            var fit = setup.HasData ? setup.Fit(setup.Configs[0].Config, _ => null) : null;
+            var ls = VehicleLivery.Liveries(setup, fit);
+            if (ls.Any(x => x.Stickers.Count > 0)) { found = v; liveries = ls; break; }
+        }
+        Skip.If(found == null, "no vehicle with stickers among the first 400");
+        var s = new Gta6VehicleSession(l, found);
+        Assert.NotEmpty(s.Liveries);
+        s.Livery = -1;
+        s.Build();
+        var d = s.LastAssembly!.Drawable;
+        var stickers = liveries.SelectMany(x => x.Stickers).Take(64).ToList();
+        var decals = VehicleLivery.Decals(d, stickers, l.Load(found, 0)!.Value.Name,
+            g => VehiclePaint.IsPartColoured(d, g), n => 1000 + n);
+        Assert.NotEmpty(decals);
+        // the preview draws them with the sticker pictures
+        int pick = s.Liveries.Count - 1;
+        s.Livery = pick;
+        var (pack, report) = s.Build();
+        Assert.Contains("livery ", report);
+        var meshes = pack.Piece.AllModels.SelectMany(m => m.Meshes).ToList();
+        Assert.Contains(meshes, m => m.Textures?.Any(t => t?.Name?.StartsWith("sticker ") == true) == true);
+        // and the GLB carries them as blended materials with their pictures
+        string dir = Path.Combine(Path.GetTempPath(), "vanta-livery-" + System.Guid.NewGuid().ToString("N"));
+        try
+        {
+            s.Export(dir);
+            var glb = Directory.GetFiles(dir, "*.glb", SearchOption.AllDirectories).Single();
+            string json = System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(glb));
+            Assert.Contains("\"name\":\"livery/", json);
+            Assert.Contains("\"game_uv\"", json);
+            Assert.Contains("BLEND", json);
+        }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+        foreach (var g in decals)
+        {
+            Assert.StartsWith("livery/", g.Name);
+            Assert.All(g.Uv0, uv => Assert.InRange(uv.X, -1e-4f, 1.0001f));
+            Assert.Equal(0, g.Indices.Length % 3);
+        }
+    }
+
+    [Fact]
+    public void Game_uv_puts_the_sticker_centre_at_half_minus_its_position()
+    {
+        var m = VehicleLivery.GameUv(0.3f, 0.6f, 2f, 4f, 30f);
+        float U = 0.5f - 0.3f, V = 0.5f - 0.6f;
+        Assert.Equal(0.5f, U * m[0] + V * m[1] + m[4], 4);
+        Assert.Equal(0.5f, U * m[2] + V * m[3] + m[5], 4);
+        // larger scale = smaller sticker: one picture width spans 1/2 of the UV range
+        var n = VehicleLivery.GameUv(0.5f, 0.5f, 2f, 2f, 0f);
+        Assert.Equal(2.5f, 1f * n[0] + 0f * n[1] + n[4], 4);
+    }
 }

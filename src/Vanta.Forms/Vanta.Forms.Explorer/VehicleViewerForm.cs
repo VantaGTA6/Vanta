@@ -459,7 +459,7 @@ public sealed class VehicleViewerForm : Form
     {
         if (_filling || _session == null) return;
         var session = _session;
-        int i = _config.SelectedIndex;
+        int i = _config.SelectedIndex - 1;
         await Run("Applying the configuration...", () =>
         {
             session.Configuration = i;

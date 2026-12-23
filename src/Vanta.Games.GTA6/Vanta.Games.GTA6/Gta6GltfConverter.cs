@@ -80,6 +80,13 @@ public static class Gta6GltfConverter
         /// colour alpha; written as COLOR_0 (linear). Null result = the geometry's usual colours.
         /// </summary>
         public Func<Gta6DecodedGeometry, Gta6EmbeddedTexture> PartColours { get; init; }
+        /// <summary>
+        /// Optional base colour per shader index: a texture hash (store or embedded) drawn blended as the material's base
+        /// colour (vehicle stickers); 0 = the material as it is.
+        /// </summary>
+        public Func<int, ulong> ShaderBaseColour { get; init; }
+        /// <summary>Optional extras per material (shader index), merged into the material's extras.</summary>
+        public Func<int, Dictionary<string, object>> MaterialExtras { get; init; }
         /// <summary>Optional extra nodes of the scene: (name, model-space position in RAGE Z-up, extras), e.g. lamps.</summary>
         public IReadOnlyList<(string Name, Vector3 Position, Dictionary<string, object> Extras)> ExtraNodes { get; init; }
     }
@@ -265,6 +272,19 @@ public static class Gta6GltfConverter
             matMap[si] = materials.Count;
             var mat = BuildMaterial(drawable, si, TextureFor, h => EnsureImage(h), opt.TexturesByHash);
             materials.Add(mat);
+            if (opt.ShaderBaseColour?.Invoke(si) is ulong bch && bch != 0 && TextureFor(bch) is int bct and >= 0
+                && mat["pbrMetallicRoughness"] is Dictionary<string, object> bpbr)
+            {
+                bpbr["baseColorTexture"] = new Dictionary<string, object> { ["index"] = bct };
+                bpbr["metallicFactor"] = 0.0f; bpbr["roughnessFactor"] = 0.45f;
+                mat["alphaMode"] = "BLEND";
+                mat.Remove("alphaCutoff");
+            }
+            if (opt.MaterialExtras?.Invoke(si) is { } mex)
+            {
+                if (mex.TryGetValue("name", out var mn) && mn is string mns) mat["name"] = mns;
+                foreach (var kv in mex) if (kv.Key != "name") ((Dictionary<string, object>)mat["extras"])[kv.Key] = kv.Value;
+            }
             // tint palette of this shader, when it is embedded in the drawable (per-vertex COLOR_0 below)
             var slotsOfMat = (List<Dictionary<string, object>>)((Dictionary<string, object>)mat["extras"])["slots"];
             foreach (var sl in slotsOfMat)

@@ -140,9 +140,10 @@ public sealed class VehicleLoader
     }
 
     /// <summary>The viewer's piece of an assembled vehicle (normal material path, bind pose).</summary>
-    public PiecePack Preview(VehicleAssemblyResult r, Func<Gta6DecodedGeometry, Gta6EmbeddedTexture?>? partLook = null)
+    public PiecePack Preview(VehicleAssemblyResult r, VehicleLook? look = null)
     {
-        var piece = Gta6DrawableDecoder.BuildPiece(r.Drawable, TextureResolver, TexturesByHash, vehiclePartLook: partLook!)
+        var piece = Gta6DrawableDecoder.BuildPiece(r.Drawable, TextureResolver, TexturesByHash,
+            vehiclePartLook: look?.PartColours!, geometryAlbedo: look?.GeometryAlbedo!)
             ?? throw new InvalidDataException("The material builder returned no piece.");
         piece.UpdateAllModels();
         piece.UpdateBounds();
@@ -152,10 +153,7 @@ public sealed class VehicleLoader
     }
 
     /// <summary>Write &lt;folder&gt;/&lt;model&gt;/&lt;model&gt;.glb (+ textures and an .assembly.txt report). Returns the report.</summary>
-    public string Export(VehicleAssemblyResult r, string model, int lod, string folder, IReadOnlyList<string> pieces,
-        Func<Gta6DecodedGeometry, Gta6EmbeddedTexture?>? partLook = null, Dictionary<string, object>? extras = null,
-        Gta6GltfConverter.GlbAnimation? animation = null,
-        IReadOnlyList<(string Name, System.Numerics.Vector3 Position, Dictionary<string, object> Extras)>? nodes = null)
+    public string Export(VehicleAssemblyResult r, string model, int lod, string folder, IReadOnlyList<string> pieces, VehicleLook? look = null)
     {
         string safe = Vanta.Games.GTA6.Export.Gta6BlenderExport.SafeName(model);
         string dir = Path.Combine(folder, safe);
@@ -163,9 +161,9 @@ public sealed class VehicleLoader
         string glb = Path.Combine(dir, safe + ".glb");
         var stats = Gta6GltfConverter.ExportGlb(r.Drawable, glb, new Gta6GltfConverter.GlbExportOptions
         {
-            Skin = true, TexturePng = TexturePng, TexturesByHash = TexturesByHash, PartColours = partLook!, Animation = animation!,
-            ExtraNodes = nodes!,
-            SceneExtras = extras == null ? Scene() : Scene().Concat(extras).GroupBy(kv => kv.Key).ToDictionary(g => g.Key, g => g.Last().Value),
+            Skin = true, TexturePng = TexturePng, TexturesByHash = TexturesByHash, PartColours = look?.PartColours!, Animation = look?.Animation!,
+            ExtraNodes = look?.Nodes!, ShaderBaseColour = look?.ShaderBaseColour!, MaterialExtras = look?.MaterialExtras!,
+            SceneExtras = look?.Extras == null ? Scene() : Scene().Concat(look.Extras).GroupBy(kv => kv.Key).ToDictionary(g => g.Key, g => g.Last().Value),
         });
         Dictionary<string, object> Scene() => new Dictionary<string, object>
             {
@@ -184,4 +182,18 @@ public sealed class VehicleLoader
         File.WriteAllText(Path.Combine(dir, safe + ".assembly.txt"), report);
         return report;
     }
+}
+
+/// <summary>What a vehicle session adds to the preview and the GLB: part colours, sticker pictures, lamps, animation.</summary>
+public sealed class VehicleLook
+{
+    public Func<Gta6DecodedGeometry, Gta6EmbeddedTexture?>? PartColours { get; init; }
+    /// <summary>Preview: a geometry's own base colour texture (sticker meshes), or null.</summary>
+    public Func<Gta6DecodedGeometry, Texture?>? GeometryAlbedo { get; init; }
+    /// <summary>GLB: a shader index's blended base colour texture hash (sticker meshes), or 0.</summary>
+    public Func<int, ulong>? ShaderBaseColour { get; init; }
+    public Func<int, Dictionary<string, object>?>? MaterialExtras { get; init; }
+    public Gta6GltfConverter.GlbAnimation? Animation { get; init; }
+    public IReadOnlyList<(string Name, System.Numerics.Vector3 Position, Dictionary<string, object> Extras)>? Nodes { get; init; }
+    public Dictionary<string, object>? Extras { get; init; }
 }

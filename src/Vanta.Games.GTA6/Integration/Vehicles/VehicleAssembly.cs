@@ -331,7 +331,7 @@ public static class VehicleAssembler
             Name = name, LodIndex = 0, NativeModelIndex = g.NativeModelIndex, NativeModelMask = g.NativeModelMask,
             NativeModelGeometryCount = g.NativeModelGeometryCount, GeomIndex = g.GeomIndex, ShaderIndex = shader,
             RenderBucket = g.RenderBucket, MinorAxis = g.MinorAxis, Positions = pos, Normals = nrm ?? Array.Empty<Vector3>(), Tangents = tan,
-            NormalsFromGame = g.NormalsFromGame, Uv0 = g.Uv0, Colors0 = g.Colors0, Colors1 = g.Colors1, Uv1 = g.Uv1, Indices = idx,
+            NormalsFromGame = g.NormalsFromGame, Uv0 = g.Uv0, Colors0 = g.Colors0, Colors1 = g.Colors1, Uv1 = g.Uv1, Uv2 = g.Uv2, Uv3 = g.Uv3, Indices = idx,
             HasSkinning = skinned, BonePalette = pal, Joints0 = j0, Weights0 = w0, Joints1 = j1, Weights1 = w1,
         };
     }
@@ -360,7 +360,7 @@ public static class VehicleAssembler
             Name = g.Name, LodIndex = g.LodIndex, NativeModelIndex = g.NativeModelIndex, NativeModelMask = g.NativeModelMask,
             NativeModelGeometryCount = g.NativeModelGeometryCount, GeomIndex = g.GeomIndex, ShaderIndex = g.ShaderIndex,
             RenderBucket = g.RenderBucket, MinorAxis = g.MinorAxis, Positions = pos, Normals = g.Normals, Tangents = g.Tangents,
-            NormalsFromGame = g.NormalsFromGame, Uv0 = g.Uv0, Colors0 = g.Colors0, Colors1 = g.Colors1, Uv1 = g.Uv1, Indices = g.Indices,
+            NormalsFromGame = g.NormalsFromGame, Uv0 = g.Uv0, Colors0 = g.Colors0, Colors1 = g.Colors1, Uv1 = g.Uv1, Uv2 = g.Uv2, Uv3 = g.Uv3, Indices = g.Indices,
             HasSkinning = g.HasSkinning, BonePalette = g.BonePalette, Joints0 = g.Joints0, Weights0 = g.Weights0, Joints1 = g.Joints1, Weights1 = g.Weights1,
         };
     }

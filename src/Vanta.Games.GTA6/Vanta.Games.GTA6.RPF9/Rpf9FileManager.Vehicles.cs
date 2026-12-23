@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Vanta.Core.Engine;
+using Vanta.Core.Utilities;
 using Vanta.Games.GTA6.Integration.Names;
 using Vanta.Games.GTA6.Integration.Ped;
 using Vanta.Games.GTA6.Integration.Toc;
@@ -67,6 +68,10 @@ public sealed partial class Gta6VehicleSession : VehicleSession
     readonly float _rampU = 0.5f;
     readonly List<VehicleColourChoice> _colours = new();
     readonly List<VehiclePaintPreset> _presets = new();
+    List<VehicleLiveryInfo> _liveries = new();
+    readonly Dictionary<ulong, Gta6EmbeddedTexture?> _baked = new();
+    readonly Dictionary<ulong, Texture> _bakedTex = new();
+    readonly Dictionary<int, (ulong Hash, LiverySticker Sticker)> _decalShaders = new();
 
     /// <summary>Why the vehicle has no game data (no metadata, no configuration), or null.</summary>
     public string? DataNote { get; }
@@ -105,6 +110,7 @@ public sealed partial class Gta6VehicleSession : VehicleSession
             BuildColours();
             _looks = _setup.Looks(null);
             if (_setup.HasData) Configuration = 0;
+            else _liveries = VehicleLivery.Liveries(_setup, null);
         }
     }
 
@@ -141,13 +147,20 @@ public sealed partial class Gta6VehicleSession : VehicleSession
     public override IReadOnlyList<string> Configurations => _setup?.Configs.Select(c => c.Label).ToList() ?? (IReadOnlyList<string>)Array.Empty<string>();
     public override IReadOnlyList<VehicleColourChoice> Colours => _colours;
     public override IReadOnlyList<VehiclePaintPreset> PaintPresets => _presets;
+    public override IReadOnlyList<string> Liveries => _liveries.Select(l => $"{l.Name} ({l.Stickers.Count})").ToList();
 
     public override int Configuration
     {
         get => _config;
         set
         {
-            if (_setup == null || value < 0 || value >= _setup.Configs.Count) { _config = -1; _fit = null; _parts = _catalogParts.ToList(); return; }
+            if (_setup == null || value < 0 || value >= _setup.Configs.Count)
+            {
+                _config = -1; _fit = null; _parts = _catalogParts.ToList();
+                if (_setup != null) { _looks = _setup.Looks(null); _liveries = VehicleLivery.Liveries(_setup, null); }
+                Livery = -1;
+                return;
+            }
             _config = value;
             var cfg = _setup.Configs[value].Config;
             _fit = _setup.Fit(cfg, h => _boneByHash.TryGetValue(h, out var n) ? n : null);
@@ -169,6 +182,8 @@ public sealed partial class Gta6VehicleSession : VehicleSession
             foreach (var p in _catalogParts) { p.Enabled = false; p.MountBone = ""; }
             _parts = fitted.Concat(_catalogParts.Where(p => !names.Contains(p.Name))).ToList();
             _looks = _setup.Looks(cfg);
+            _liveries = VehicleLivery.Liveries(_setup, _fit);
+            Livery = _liveries.Count > 0 && _liveries[0].Name == "configuration stickers" ? 0 : -1;
         }
     }
 
@@ -229,9 +244,103 @@ public sealed partial class Gta6VehicleSession : VehicleSession
         foreach (var pr in r.Parts)
             if (_parts.FirstOrDefault(x => x.Name == pr.Name) is { } view)
                 view.Notes = $"on {pr.Mount} ({pr.How}, fit {pr.Fit:0.00}){(pr.Replaces != null ? $"; replaces {pr.Replaces}" : "")}";
+        if (ShowBody && Livery >= 0 && Livery < _liveries.Count) AddStickers(r, body.Name);
         LastAssembly = r;
         return (r, pieces);
     }
+
+    /// <summary>A stable id of a baked sticker picture (its texture, kind and colours).</summary>
+    static ulong StickerHash(LiverySticker s)
+    {
+        ulong h = 0xcbf29ce484222325UL;
+        void Mix(ulong v) { for (int i = 0; i < 8; i++) { h ^= (byte)(v >> (i * 8)); h *= 0x100000001b3UL; } }
+        Mix(s.Texture); Mix(s.Mask ? 1UL : 0UL);
+        foreach (var c in s.Colours) Mix(c);
+        return h | 0x8000000000000000UL;
+    }
+
+    /// <summary>The sticker's picture baked with its colours (RGBA, at most 1024 wide), or null when it cannot be read.</summary>
+    Gta6EmbeddedTexture? Baked(LiverySticker s, ulong hash)
+    {
+        lock (_baked)
+        {
+            if (_baked.TryGetValue(hash, out var b)) return b;
+            Gta6EmbeddedTexture? outp = null;
+            try
+            {
+                if (_loader.TextureResolver?.Invoke(s.Texture) is { Depth: 1, IsCube: false } tex && tex.Width >= 8)
+                {
+                    int mip = 0, w = tex.Width, h = tex.Height;
+                    while (mip + 1 < tex.MipLevels && w > 1024) { mip++; w = Math.Max(1, w >> 1); h = Math.Max(1, h >> 1); }
+                    var bgra = DDSIO.GetPixels(tex, mip);
+                    if (bgra != null && bgra.Length == w * h * 4)
+                    {
+                        for (int i = 0; i < bgra.Length; i += 4) (bgra[i], bgra[i + 2]) = (bgra[i + 2], bgra[i]);
+                        outp = new Gta6EmbeddedTexture(hash, (ushort)w, (ushort)h, VehicleLivery.Bake(s, bgra));
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IndexOutOfRangeException or NotSupportedException) { }
+            return _baked[hash] = outp;
+        }
+    }
+
+    /// <summary>Add the chosen livery's sticker meshes to an assembly (each sticker its own material).</summary>
+    void AddStickers(VehicleAssemblyResult r, string bodyName)
+    {
+        var d = r.Drawable;
+        var stickers = _liveries[Livery].Stickers;
+        int first = (d.ShaderSamplers.Keys.Concat(d.ShaderRecords.Keys).DefaultIfEmpty(-1).Max()) + 1;
+        var shaders = new Dictionary<int, int>();
+        var usable = new List<LiverySticker>();
+        _decalShaders.Clear();
+        foreach (var s in stickers)
+        {
+            ulong h = StickerHash(s);
+            if (Baked(s, h) is not { } pic) { r.Warnings.Add($"livery: sticker {s.Name}: picture {s.Texture:x16} not found"); continue; }
+            int si = first + usable.Count;
+            d.ShaderSamplers[si] = new Dictionary<int, ulong> { [0] = h };
+            d.EmbeddedTextures[h] = pic;
+            _decalShaders[si] = (h, s);
+            shaders[usable.Count] = si;
+            usable.Add(s);
+        }
+        var notes = new List<string>();
+        var decals = VehicleLivery.Decals(d, usable, bodyName, g => VehiclePaint.IsPartColoured(d, g), n => shaders[n], notes);
+        d.Geometries.AddRange(decals);
+        r.Wheels.Add($"livery {_liveries[Livery].Name}: {usable.Count} sticker(s), {decals.Sum(g => g.Indices.Length / 3)} triangles");
+        foreach (var n in notes.Take(8)) r.Warnings.Add("livery: " + n);
+    }
+
+    VehicleLook Look(VehicleAssemblyResult r, Dictionary<string, object>? extras = null) => new()
+    {
+        PartColours = PartLooks(r),
+        GeometryAlbedo = g =>
+        {
+            if (!_decalShaders.TryGetValue(g.ShaderIndex, out var ds) || !r.Drawable.EmbeddedTextures.TryGetValue(ds.Hash, out var pic)) return null;
+            lock (_bakedTex)
+            {
+                if (_bakedTex.TryGetValue(ds.Hash, out var t)) return t;
+                var bgra = (byte[])pic.Rgba.Clone();
+                for (int i = 0; i < bgra.Length; i += 4) (bgra[i], bgra[i + 2]) = (bgra[i + 2], bgra[i]);
+                return _bakedTex[ds.Hash] = Texture.Create($"sticker {ds.Sticker.Name}", (ushort)pic.Width, (ushort)pic.Height, TextureFormat.A8R8G8B8, bgra,
+                    genmips: true, TextureSamplerPreset.AnisotropicClamp);
+            }
+        },
+        ShaderBaseColour = si => _decalShaders.TryGetValue(si, out var ds) ? ds.Hash : 0,
+        MaterialExtras = si => _decalShaders.TryGetValue(si, out var ds)
+            ? new Dictionary<string, object>
+            {
+                ["name"] = $"livery/{ds.Sticker.Name}",
+                ["livery"] = new Dictionary<string, object>
+                {
+                    ["sticker"] = ds.Sticker.Name, ["texture"] = ds.Sticker.Texture.ToString("x16"), ["mask"] = ds.Sticker.Mask,
+                    ["layer"] = ds.Sticker.Layer, ["zones"] = ds.Sticker.Zones, ["uv_set"] = ds.Sticker.UvSet, ["game_uv"] = ds.Sticker.Uv,
+                },
+            }
+            : null,
+        Extras = extras,
+    };
 
     /// <summary>The assembly of the last build or export.</summary>
     public VehicleAssemblyResult? LastAssembly { get; private set; }
@@ -248,7 +357,7 @@ public sealed partial class Gta6VehicleSession : VehicleSession
     {
         var (r, pieces) = AssembleNow();
         if (r.Drawable.Geometries.Count == 0) return (null!, VehicleAssembler.Report(r));
-        var pack = _loader.Preview(r, PartLooks(r));
+        var pack = _loader.Preview(r, Look(r));
         return (pack, "models: " + string.Join(", ", pieces) + Environment.NewLine + ConfigReport() + VehicleAssembler.Report(r));
     }
 
@@ -262,6 +371,7 @@ public sealed partial class Gta6VehicleSession : VehicleSession
         if (Paint.Secondary is { } sc) extras["paint_secondary"] = "#" + (sc & 0xffffff).ToString("x6");
         if (Paint.Pearl is { } pc) extras["paint_pearl"] = "#" + (pc & 0xffffff).ToString("x6");
         if (Paint.Wheel is { } wc) extras["paint_wheel"] = "#" + (wc & 0xffffff).ToString("x6");
-        return _loader.Export(r, _model, Lod, folder, pieces, PartLooks(r), extras);
+        if (Livery >= 0 && Livery < _liveries.Count) extras["livery"] = _liveries[Livery].Name;
+        return _loader.Export(r, _model, Lod, folder, pieces, Look(r, extras));
     }
 }

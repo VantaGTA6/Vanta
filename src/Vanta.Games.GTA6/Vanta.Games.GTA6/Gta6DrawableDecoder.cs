@@ -34,6 +34,9 @@ public sealed class Gta6DecodedGeometry
     /// <summary>Hide regions per vertex (stream 13, RGBA8; byte 0 = cross-layer region, byte 1 = own/self region), peds only.</summary>
     public uint[] Regions { get; init; }
     public Vector2[] Uv1 { get; init; }
+    /// <summary>Third and fourth UV sets (streams 14 and 15), when the model has them (vehicle sticker layouts use them).</summary>
+    public Vector2[] Uv2 { get; init; }
+    public Vector2[] Uv3 { get; init; }
     public ushort[] Indices { get; init; } = Array.Empty<ushort>();
     public bool HasSkinning { get; init; }
     public uint[] BonePalette { get; set; }
@@ -576,6 +579,8 @@ public static class Gta6DrawableDecoder
             Colors1 = colors1,
             Regions = regions,
             Uv1 = uv1,
+            Uv2 = uv1 != null ? ReadUvStream(d2, qb, vc, slots, 14) : null,
+            Uv3 = uv1 != null ? ReadUvStream(d2, qb, vc, slots, 15) : null,
             Indices = indices,
             HasSkinning = weights0 != null && joints0 != null,
             Weights0 = weights0,
@@ -1452,7 +1457,8 @@ public static class Gta6DrawableDecoder
         IReadOnlyDictionary<ulong, RPF9.Rpf9FileEntry> texturesByHash = null,
         Gta6EmbeddedTexture vehiclePreviewPalette = null,
         bool? previewTwoLayer = null, bool? previewGroundUv = null, bool? previewFourLayer = null, bool? previewGroundNormals = null, bool? previewGroundHeight = null, bool? previewGroundDecalTint = null, bool? previewPropTint = null, bool? previewGroundTint = null, bool? previewBowlingWear = null, bool? previewAlbedoSrgb = null, bool? previewStandardDirt = null, bool? previewAuthoredBump = null, bool? previewDirtRgNormals = null, bool? previewDirtProperties = null, bool? previewBatchDirt = null, bool? previewDirtSecondaryTint = null, bool? previewDirtUv = null, bool? previewDirtVertexMask = null, bool? previewAlphaCutout = null, bool? previewCutoutPassSplit = null, bool? previewDirtColorSpace = null, bool? previewCutoutSingleSampleDepth = null, bool? previewCutoutSingleSampleClip = null, bool? previewStandardPrimaryPbr = null,
-        Func<Gta6DecodedGeometry, Gta6EmbeddedTexture> vehiclePartLook = null)
+        Func<Gta6DecodedGeometry, Gta6EmbeddedTexture> vehiclePartLook = null,
+        Func<Gta6DecodedGeometry, Texture> geometryAlbedo = null)
     {
         bool allowTwoLayer = previewTwoLayer ?? (Environment.GetEnvironmentVariable("VANTA_ENABLE_TWO_LAYER") == "1"
             && Environment.GetEnvironmentVariable("VANTA_DISABLE_TWO_LAYER") != "1");
@@ -1762,6 +1768,8 @@ public static class Gta6DrawableDecoder
                     }
                 }
             }
+
+            if (geometryAlbedo?.Invoke(g) is { } ownAlbedo) { albedo = ownAlbedo; albedoFmtKind = null; }
 
             // Skip untextured water-system meshes, decals, cutouts, and non-glass alpha sheets:
             // without a base colour texture they render as flat opaque white/grey triangles (e.g. drawbridge water sheets,
