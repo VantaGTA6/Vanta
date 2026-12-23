@@ -40,7 +40,7 @@ public static class Gta6TextureDecoder
     public const uint DxgiBc7Unorm = 98u;
 
     /// <summary>
-    /// Computes initial mip count from ETPF d0 bits 28..31 and tileMode (SixNG ttpf.rs:TtpfTex::mips).
+    /// Computes initial mip count from ETPF d0 bits 28..31 and tileMode.
     /// </summary>
     public static int ComputeInitialMipCount(int width, int height, uint mipField, uint tileMode)
     {
@@ -58,7 +58,7 @@ public static class Gta6TextureDecoder
 
     public static Gta6TextureFormatInfo LookupFormat(uint formatCode, int rawLen, int width, int height)
     {
-        // Decode exact DXGI format directly from bits 3..9 of ETPF d1 (SixNG ttpf.rs: (d1 >> 3) & 0x7F).
+        // Decode exact DXGI format directly from bits 3..9 of ETPF d1 ((d1 >> 3) & 0x7F).
         // NOTE: 0x270/0x271/0x273 have dxgi=78 = BC3_UNORM_SRGB (NOT BC5 = 83!).
         uint dxgi = (formatCode >> 3) & 0x7Fu;
         switch (dxgi)
@@ -175,7 +175,7 @@ public static class Gta6TextureDecoder
 
     public static byte[] BuildDdsForFormat(int width, int height, Gta6TextureFormatInfo fmt, ReadOnlySpan<byte> linear)
     {
-        // Expand A8_UNORM (DXGI 65) to RGBA8 (255, 255, 255, a) matching SixNG texture.rs:59;
+        // Expand A8_UNORM (DXGI 65) to RGBA8 (255, 255, 255, a);
         // D3D11 samples A8_UNORM as (0, 0, 0, a) which turns any accidental albedo binding pitch black.
         if (fmt.Kind == "A8")
         {

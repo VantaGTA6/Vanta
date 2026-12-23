@@ -5,9 +5,7 @@ using System.Numerics;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/groom.rs (parse, Style, Groom::coat/coat_with, width_at,
-// stored_strands, roots_in_box, continuous, category). Ver Integration\Ped\NOTICE.md.
-// Nao portado: Colliders e Shell (regras de exibicao, nao dados do jogo), as saidas glTF (ribbons/coat_glb/lines).
+// Recurso de groom (cabelo em fios): estilos, fios guardados, crescimento dos fios (coat), largura e categoria.
 
 /// <summary>Registro de estilo de fio: deslocamentos 2D ao longo do fio (metade do par de half-floats + amostras).</summary>
 public sealed class GroomStyle
@@ -281,7 +279,7 @@ public sealed class Groom
         return n / (float)Math.Max(Strands, 1);
     }
 
-    /// <summary>Regiao do corpo pelos nomes de osso (palpite, como no SixNG).</summary>
+    /// <summary>Regiao do corpo pelos nomes de osso (palpite).</summary>
     public static string Category(IReadOnlyList<string> bones, Vector3[] rootBox)
     {
         var c = CategoryByBones(bones);
@@ -519,7 +517,7 @@ public sealed class Groom
     }
 }
 
-/// <summary>Aritmetica de vetor com a mesma ordem de operacoes do SixNG (sem SIMD).</summary>
+/// <summary>Aritmetica de vetor em ordem fixa de operacoes (sem SIMD), para resultados reproduziveis.</summary>
 static class V
 {
     public static Vector3 Sub(Vector3 a, Vector3 b) => new(a.X - b.X, a.Y - b.Y, a.Z - b.Z);

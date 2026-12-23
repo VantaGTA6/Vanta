@@ -1,4 +1,3 @@
-// Ported from OpenSix (GPL-3.0), commit 609db7b6, src/OpenSix.Core/Formats/Gta6/Gta6ScriptSyntax.cs. See NOTICE.md.
 #nullable enable
 using System;
 using System.Collections.Generic;

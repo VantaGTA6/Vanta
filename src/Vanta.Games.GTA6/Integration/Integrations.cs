@@ -1,6 +1,7 @@
 using System.IO;
 using Vanta.Games.GTA6.Integration.Ai;
 using Vanta.Games.GTA6.Integration.Anim;
+using Vanta.Games.GTA6.Integration.Index;
 using Vanta.Games.GTA6.Integration.Map;
 using Vanta.Games.GTA6.Integration.Materials;
 using Vanta.Games.GTA6.Integration.Names;
@@ -15,7 +16,7 @@ using Vanta.Games.GTA6.RPF9;
 namespace Vanta.Games.GTA6.Integration;
 
 /// <summary>
-/// Ponto unico de registro das features SixNG. Ordem fixa por dependencia: Names, Toc, Materials (usa Names), Anim, Map, Ped.
+/// Ponto unico de registro das features do GTA VI. Ordem fixa por dependencia: Names, Toc, Materials (usa Names), Anim, Map, Ped.
 /// <paramref name="dumpsDir"/> vem da Setting GTA6.SixngDumps (ver <see cref="GTA6Game.DumpsFolder"/>); pasta ausente nao lanca:
 /// cada feature fica sem dados (Dictionary/Db/Dump = null) e o Vanta segue com o comportamento anterior.
 /// </summary>
@@ -36,10 +37,12 @@ public static class Integrations
         // PopulateTree=false: o carving atual continua montando a arvore (nada muda); true troca por entradas do TOC.
         Toc = dumpsDir == null ? null : new JsonTocProvider(dumpsDir) { PopulateTree = populateTree };
         Rpf9File.TocProvider = Toc;
-        // Arvore do Explorer pelo indice do SixNG (nomes recuperados, todas as entradas); sem indice, segue o TOC/carving.
-        // VANTA_GTA6_INDEX_TREE=0 desliga (os testes de TOC/carving usam isso).
-        if (System.Environment.GetEnvironmentVariable("VANTA_GTA6_INDEX_TREE") != "0" && SixngIndexTree.FindIndexDir(dumpsDir) is { } indexDir)
-            Rpf9File.TocProvider = new SixngIndexTree(indexDir, Toc);
+        // Explorer tree from the archive indices (Vanta's own, then imported ones): every entry with its recovered
+        // name. Without an index for an archive it falls back to the TOC import and then to the quick carving.
+        // VANTA_GTA6_INDEX_TREE=0 turns it off (the TOC/carving tests use that).
+        var indexDirs = IndexStore.SearchDirs(dumpsDir);
+        if (System.Environment.GetEnvironmentVariable("VANTA_GTA6_INDEX_TREE") != "0" && indexDirs.Count > 0)
+            Rpf9File.TocProvider = new ArchiveIndexTree(indexDirs, Toc);
         new MaterialsIntegration { DumpsDir = dumpsDir }.Register(manager);
         new AnimIntegration().Register(manager);
         new MapIntegration { DumpsDir = dumpsDir }.Register(manager);

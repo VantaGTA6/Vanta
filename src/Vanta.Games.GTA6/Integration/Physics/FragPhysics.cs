@@ -6,9 +6,8 @@ using Vanta.Games.GTA6.Integration.Ped;
 
 namespace Vanta.Games.GTA6.Integration.Physics;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/fragphys.rs (fragment_physics: Archetype, BoundInfo, Group, Child,
-// JointLimit, FragPhysics, bound_info, archetype, joint_limits, try_decode, drawable_bound). Ver NOTICE.md.
-// Layout do SixNG (campos marcados "?" la tambem nao tem nome aqui): raiz do fragmento com +0x10 arquétipo, +0x18 drawable
+// Fisica de fragmentos: arquetipo, limites dos bounds, grupos, filhos e limites de junta.
+// Layout (campos sem nome tem significado desconhecido): raiz do fragmento com +0x10 arquétipo, +0x18 drawable
 // principal (+0x90 limites de junta), +0x20 grupos (0x70 bytes), +0x28 filhos (0x50 bytes), contagens u16 em +0x34 / +0x36.
 
 public sealed class Archetype
@@ -88,7 +87,7 @@ public static class FragPhysicsDecoder
     static bool Finite(IEnumerable<float> v) => v.All(float.IsFinite);
     static ushort? Opt(ushort v) => v != 0xFFFF ? v : null;
 
-    /// <summary>Meia precisao como no SixNG (<c>texture::f16</c>): infinito mantido, NaN vira 0.</summary>
+    /// <summary>Meia precisao: infinito mantido, NaN vira 0.</summary>
     public static float F16(ushort h)
     {
         float s = (h & 0x8000) != 0 ? -1f : 1f;

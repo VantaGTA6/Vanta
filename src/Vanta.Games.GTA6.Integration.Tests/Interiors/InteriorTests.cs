@@ -7,11 +7,12 @@ using Vanta.Games.GTA6.Integration.Interiors;
 using Vanta.Games.GTA6.Integration.Ped;
 using Vanta.Games.GTA6.RPF9;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Vanta.Games.GTA6.Integration.Tests.Interiors;
 
 /// <summary>Interiors: room/entity-set filtering and guides on a synthetic interior, native decoding of real interiors (game-gated).</summary>
-public class InteriorTests
+public class InteriorTests(ITestOutputHelper output)
 {
 	static MloArchetype Synthetic()
 	{
@@ -144,5 +145,22 @@ public class InteriorTests
 		var (pack, report) = session.Build();
 		Assert.NotNull(pack.Piece);
 		Assert.Contains("as markers", report);
+	}
+
+	/// <summary>With Vanta's own index of levels.rpf, most entities of a real interior get their model.</summary>
+	[SkippableFact]
+	public void Real_interior_shows_models_named_by_the_index()
+	{
+		TestEnv.RequireGame();
+		Skip.If(Vanta.Games.GTA6.Integration.Index.IndexStore.Find("levels.json") == null, "levels.rpf index not built.");
+		var manager = new Vanta.Games.GTA6.RPF9.Rpf9FileManager(new GTA6Game()) { Folder = TestEnv.GameDir };
+		manager.InitArchives(new[] { System.IO.Path.Combine(TestEnv.GameDir, "levels.rpf") });
+		var session = (Gta6InteriorSession)manager.OpenInterior(Assert.Single(manager.InteriorsAt("levels.rpf@138568010")));
+		var (pack, report) = session.Build();
+		output.WriteLine(report);
+		Assert.NotNull(pack.Piece);
+		var m = System.Text.RegularExpressions.Regex.Match(report, @"(\d+) models placed, (\d+) as markers");
+		int placed = int.Parse(m.Groups[1].Value), missing = int.Parse(m.Groups[2].Value);
+		Assert.True(placed > missing, report);
 	}
 }

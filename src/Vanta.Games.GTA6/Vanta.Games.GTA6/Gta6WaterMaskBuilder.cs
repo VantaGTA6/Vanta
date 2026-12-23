@@ -57,7 +57,7 @@ public static class Gta6WaterMaskBuilder
         string dumpsFolder,
         out string sourceDescription)
     {
-        // 1) Highest precision: SixNG WaterSystemHeightMap mosaic (4 m/px in Vice City and Keys)
+        // 1) Highest precision: an exported WaterSystemHeightMap mosaic in the dumps folder (4 m/px in Vice City and Keys)
         var patches = TryBuildFromHighResHeightPng(dumpsFolder, out string pngSource);
         if (patches != null && patches.Length > 0)
         {
@@ -403,32 +403,55 @@ public static class Gta6WaterMaskBuilder
 
         try
         {
-            var candidates = new List<(long Offset, long Stored, long Unpacked)>();
-            if (!string.IsNullOrEmpty(dumpsFolder))
+            byte[] bestData = null;
+            int bestStored = -1;
+            void Consider(byte[] raw)
             {
-                var toc = new JsonTocProvider(dumpsFolder).Get("common.rpf");
-                if (toc?.Tables != null)
+                if (raw == null || raw.Length < 0x2C)
+                    return;
+                if (raw[0] != (byte)'M' || raw[1] != (byte)'H' || raw[2] != (byte)'I' || raw[3] != (byte)'U')
+                    return;
+                int stored = CountMhiuStored(raw);
+                if (stored > bestStored)
                 {
-                    foreach (var tbl in toc.Tables)
-                    {
-                        if (tbl.Entries == null) continue;
-                        foreach (var e in tbl.Entries)
-                        {
-                            if (!e.IsProtected && e.UnpackedSize >= 1_000_000UL && e.UnpackedSize <= 8_000_000UL && e.StoredSize > 0UL)
-                                candidates.Add(((long)(tbl.Base + e.Offset), (long)e.StoredSize, (long)e.UnpackedSize));
-                        }
-                    }
+                    bestStored = stored;
+                    bestData = raw;
                 }
             }
-            // Known GTA6.Xbox.v1.0.2.1 common.rpf MHIU entries if toc_common.json is absent
-            if (candidates.Count == 0)
+
+            // The archive index lists the MHIU files by their first bytes (binary entries whose first u32 is "MHIU").
+            var index = Vanta.Games.GTA6.Integration.Index.ArchiveIndexes.Get("common.rpf", commonPath, dumpsFolder);
+            if (index != null)
             {
+                foreach (var e in index.Entries)
+                {
+                    if (e.Kind != Vanta.Games.GTA6.Integration.Index.EntryKind.Bin || e.Sub != "5549484d" || e.USize > 16_000_000)
+                        continue;
+                    try { Consider(Vanta.Games.GTA6.Integration.Index.ArchiveIndexes.Read(commonPath, e)); }
+                    catch (Exception ex) when (ex is IOException or InvalidDataException) { }
+                }
+                return bestData == null ? null : DecodeMhiuToPatches(bestData);
+            }
+
+            // Without an index: the entries of an imported table of contents of the right size.
+            var toc = string.IsNullOrEmpty(dumpsFolder) ? null : new JsonTocProvider(dumpsFolder).Get("common.rpf");
+            var candidates = new List<(long Offset, long Stored, long Unpacked)>();
+            if (toc?.Tables == null)
+            {
+                // Before the index is built: where GTA6.Xbox.v1.0.2.1 keeps them (the magic is checked below).
                 candidates.Add((1785856L, 334288L, 2369981L));
                 candidates.Add((1327104L, 171792L, 1189171L));
             }
+            else foreach (var tbl in toc.Tables)
+            {
+                if (tbl.Entries == null) continue;
+                foreach (var e in tbl.Entries)
+                {
+                    if (!e.IsProtected && e.UnpackedSize >= 1_000_000UL && e.UnpackedSize <= 8_000_000UL && e.StoredSize > 0UL)
+                        candidates.Add(((long)(tbl.Base + e.Offset), (long)e.StoredSize, (long)e.UnpackedSize));
+                }
+            }
 
-            byte[] bestData = null;
-            int bestStored = -1;
             using var fs = new FileStream(commonPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             foreach (var c in candidates)
             {
@@ -438,18 +461,7 @@ public static class Gta6WaterMaskBuilder
                 var comp = new byte[c.Stored];
                 fs.ReadExactly(comp);
 
-                byte[] raw = TryDecompressZlibOrRaw(comp, (int)c.Unpacked);
-                if (raw == null || raw.Length < 0x2C)
-                    continue;
-                if (raw[0] != (byte)'M' || raw[1] != (byte)'H' || raw[2] != (byte)'I' || raw[3] != (byte)'U')
-                    continue;
-
-                int stored = CountMhiuStored(raw);
-                if (stored > bestStored)
-                {
-                    bestStored = stored;
-                    bestData = raw;
-                }
+                Consider(TryDecompressZlibOrRaw(comp, (int)c.Unpacked));
             }
 
             if (bestData == null)

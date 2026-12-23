@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Hair-curve building adapted from SixNG scripts/blender_hair_curves.py
-# (https://github.com/holdmysocks/SixNG, GPL-3.0), commit 074b4e0 (Blender 5.3 input names).
 """Importar GTA6 do Vanta: Blender add-on for the files Vanta's "Exportar para Blender" writes.
 
 - <name>.glb from Vanta (object: mesh + armature + PNG textures, material slots in extras)
-- <model>.glb + <model>.hair.glb from the ped export (SixNG `outfit --hair`)
+- <model>.glb + <model>.hair.glb from the ped export (strand hair)
 
 File > Import > GTA6 do Vanta (.glb). Imports the glTF with Blender's own importer, then
 1. builds the material node trees from the glTF material extras (every texture slot as an image
@@ -31,7 +29,7 @@ bl_info = {
     "version": (1, 1, 0),
     "blender": (4, 2, 0),
     "location": "File > Import/Export > GTA6 do Vanta / Cena do Vanta; 3D View > Sidebar > Vanta",
-    "description": "Import GTA VI models exported by Vanta (objects) or by the Vanta ped export (SixNG), with materials and strand hair; round-trip World Editor scenes",
+    "description": "Import GTA VI models exported by Vanta (objects) or by the Vanta ped export, with materials and strand hair; round-trip World Editor scenes",
     "category": "Import-Export",
 }
 
@@ -80,7 +78,7 @@ ROLE_ORDER = ("Albedo", "Normal", "Specular", "Roughness", "Sss", "Emissive", "T
 
 
 def material_slots(mat_json, glb_dir, glb_stem):
-    """[(role, param, image path or None)] for one glTF material, Vanta or SixNG extras."""
+    """[(role, param, image path or None)] for one glTF material, Vanta extras (object or ped export layout)."""
     ex = mat_json.get("extras") or {}
     out = []
     if isinstance(ex.get("slots"), list):  # Vanta
@@ -88,7 +86,7 @@ def material_slots(mat_json, glb_dir, glb_stem):
         for s in ex["slots"]:
             p = os.path.join(folder, f"{s.get('hash')}.png")
             out.append((s.get("role") or "Unknown", s.get("param") or f"slot{s.get('slot')}", p if os.path.isfile(p) else None))
-    elif isinstance(ex.get("textures"), list):  # SixNG
+    elif isinstance(ex.get("textures"), list):  # ped export layout
         for t in ex["textures"]:
             role = {"base_color": "Albedo", "normal": "Normal"}.get(t.get("role_guess"), None)
             param = t.get("param_name") or f"0x{t.get('param_hash', '?')}"
@@ -198,7 +196,7 @@ def apply_materials(doc, glb_path, new_mats):
     return stats
 
 
-# --------------------------------------------------------------------------- hair (from SixNG)
+# --------------------------------------------------------------------------- hair
 
 def add_attr(curves, name, kind, domain, values):
     at = curves.attributes.get(name) or curves.attributes.new(name, kind, domain)

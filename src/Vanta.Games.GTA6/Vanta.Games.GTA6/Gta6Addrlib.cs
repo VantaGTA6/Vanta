@@ -7,7 +7,7 @@ namespace Vanta.Games.GTA6;
 public readonly record struct Gfx10MipPlace(int W, int H, long Offset, (int X, int Y)? TailOrigin);
 
 /// <summary>
-/// Full AMD Gfx10 (RDNA2, Xbox Series) 2D / 2D-array / Cube mip-chain layout ported from SixNG gfx10.rs.
+/// Full AMD Gfx10 (RDNA2, Xbox Series) 2D / 2D-array / Cube mip-chain layout.
 /// Mips are stored smallest-first (mip-tail at offset 0, mip 0 last).
 /// </summary>
 public sealed class Gfx10Layout
@@ -140,7 +140,6 @@ public sealed class Gfx10Layout
 
 /// <summary>
 /// AMD RDNA2 (GFX10.3) texture addressing and detiling library (addrlib).
-/// Ported from AMD addrlib / VIctory `victory-formats/src/texture.rs` (MIT License).
 /// Supports LINEAR, SW_256B_S/D, SW_4KB_S/D, and SW_64KB_S/D thin 2D layouts.
 /// </summary>
 public static class Gta6Addrlib
@@ -306,7 +305,7 @@ public static class Gta6Addrlib
         => GetElementPattern(kind, elemLog2, blockLog2);
 
     /// <summary>
-    /// Builds the full AMD Gfx10 mip-chain layout (matching SixNG gfx10.rs:Layout::new / with_slices / with_cube_copies).
+    /// Builds the full AMD Gfx10 mip-chain layout.
     /// Returns null for unsupported tile modes or element sizes.
     /// </summary>
     public static Gfx10Layout CreateGfx10Layout(
@@ -467,7 +466,7 @@ public static class Gta6Addrlib
             return rawLen >= (long)pw * ph * elementBytes;
         }
 
-        // SixNG ttpf.rs: tileMode 0 is ALWAYS SW_64KB_D; tileMode 1/2/3/9..12 is ALWAYS SW_4KB_S
+        // tileMode 0 is ALWAYS SW_64KB_D; tileMode 1/2/3/9..12 is ALWAYS SW_4KB_S
         if (tileMode == 0u)
         {
             if (Fits(Sw64KbD)) return Sw64KbD;

@@ -10,7 +10,7 @@ namespace Vanta.Games.GTA6.Integration.Anim;
 /// <summary>
 /// Player API for native clips. The caller always names the target (skeleton or piece); nothing here picks a model
 /// for a clip. Bone tracks bind by the 32-bit bone id = joaat(lowercase bone name), which is the skeleton's stored
-/// bone hash (SixNG anim.rs, Leonida Forge docs; verified there, not re-verified here on every skeleton).
+/// bone hash (not checked on every skeleton).
 /// Track values are absolute local values that replace the rest pose; bones without a track keep their rest pose.
 /// The mover (root motion) is sampled by <see cref="ClipPlayer"/> but not applied to the entity.
 /// </summary>

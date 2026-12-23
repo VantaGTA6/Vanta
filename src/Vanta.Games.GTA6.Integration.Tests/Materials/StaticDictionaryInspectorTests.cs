@@ -17,8 +17,7 @@ public class StaticDictionaryInspectorTests
     [InlineData(0xfb7be3010L,"s17_w12_064_lod")]
     public void NamedDictionaryInspector_MatchesIndependentMemberDecode(long offset,string alias)
     {
-        TestEnv.RequireGame();TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         var levels=TestEnv.OpenArchive("levels.rpf");
         var(s,g)=levels.LoadResourceSegments(offset);
         var members=Gta6DrawableDecoder.FindDictionaryMembers(s);
@@ -55,8 +54,7 @@ public class StaticDictionaryInspectorTests
     [SkippableFact]
     public void StructuredStaticInspector_RetainsSingleDrawableSemantics()
     {
-        TestEnv.RequireGame();TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         var levels=TestEnv.OpenArchive("levels.rpf");
         var manager=new Rpf9FileManager(new GTA6Game());
         var entry=new Rpf9FileEntry{Archive=levels,Name="prop_am_bowling_ball_01a.ydr",Offset=0x104a6d6010UL,IsResource=true};

@@ -12,7 +12,8 @@ meta), plain files (XML) and nested archives. Vanta opens RPF9 read-only to find
 | `src/Vanta.Games.GTA6/Vanta.Games.GTA6.RPF9/Rpf9File.cs` | `Rpf9File`: magic check, payload carving, resource loading, RDS5 texture stores |
 | `src/Vanta.Games.GTA6/Vanta.Games.GTA6.RPF9/Rpf9Entries.cs` | `Rpf9FileEntry`, `Rpf9DirectoryEntry` |
 | `src/Vanta.Games.GTA6/Vanta.Games.GTA6.RPF9/Rpf9FileManager.cs` | Archive manager used by the Explorer |
-| `src/Vanta.Games.GTA6/Integration/Toc/JsonTocProvider.cs`, `TocModels.cs`, `SixngIndexTree.cs` | Reads an archive listing produced by an external tool |
+| `src/Vanta.Games.GTA6/Integration/Toc/JsonTocProvider.cs`, `TocModels.cs` | Reads an optional archive listing (`toc_*.json`) from an imported dumps folder |
+| `src/Vanta.Games.GTA6/Integration/Index/` | Builds Vanta's own index of each archive by carving the zlib streams |
 | `tools/gta6/rpf9.py` | Python mirror (magic, resource chunks, texture stores) |
 
 ## Structure as Vanta reads it
@@ -30,10 +31,13 @@ here because their meaning was not established from game files.
 
 ### Table of contents
 
-Encrypted; Vanta does not decrypt this and relies on external tools.
+The archive's table of contents is encrypted and Vanta does not decrypt it. The exact file listing
+(`toc_*.json`) therefore comes only from an optional imported dumps folder. Without it, Vanta builds its
+own index by carving the zlib streams (`src/Vanta.Games.GTA6/Integration/Index`).
 
-`Rpf9File.TocProvider` (`IRpf9TocProvider`) is the hook. `JsonTocProvider` fills the tree from a
-listing that SixNG produces, and the Explorer, text, timecycle, water and animation features need it.
+`Rpf9File.TocProvider` (`IRpf9TocProvider`) is the hook. `JsonTocProvider` fills the tree from an
+imported listing when one is present. Without it the Explorer and the text, timecycle, water and animation
+features use the carved index.
 
 ### Fallback: zlib payload carving
 
@@ -69,14 +73,8 @@ that base to entry offsets and does not parse nested headers itself.
 
 ## Not decoded yet
 
-- The TOC (see above), so file names, sizes and flags come only from the external listing.
+- The TOC (see above), so file names, sizes and flags come only from an imported listing, when one exists.
 - The meaning of the other header fields.
 - Writing: `Rpf9FileManager` throws `NotSupportedException` for create, rename, delete and defragment.
   Vanta cannot repack an archive or write edits back into the game.
 - Entries that the listing marks as protected are skipped by the features that read them.
-
-## Credits
-
-- The TOC listing format read by `Integration/Toc/` is SixNG's (`sixng toc --files`). SixNG's cipher is
-  not ported (see `Integration/Toc/NOTICE.md`).
-- Carving and stream-end detection are Vanta's own code. The raw 64 KiB run limit follows SixNG.

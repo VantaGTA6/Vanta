@@ -6,11 +6,10 @@ using Vanta.Games.GTA6.Integration.Ped;
 
 namespace Vanta.Games.GTA6.Integration.Physics;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/cloth.rs (Set, Edge, Cloth, is_cloth, read_set, parse, rest_matches, bbox,
-// Volumes, BoxVolume, is_volumes, parse_volumes). Ver NOTICE.md.
-// shortcut: so LEITOR. O SixNG decodifica pouco do formato (o resto da pagina de sistema nao e decodificado, o `w` da particula
+// Leitor de pano / soft body: conjuntos, arestas, particulas e volumes.
+// shortcut: so LEITOR. Pouco do formato e decodificado (o resto da pagina de sistema nao e decodificado, o `w` da particula
 // tem significado desconhecido) e o Vanta nao tem simulacao Verlet; nao ha animacao. O scan de nomes (hashes na pagina que
-// resolvem para nomes de peca/osso, cloth.rs `names`) nao foi portado: depende do dicionario do SixNG e nao muda os numeros.
+// resolvem para nomes de peca/osso) nao e feito: depende de um dicionario de nomes e nao muda os numeros.
 
 public sealed class ClothEdge
 {

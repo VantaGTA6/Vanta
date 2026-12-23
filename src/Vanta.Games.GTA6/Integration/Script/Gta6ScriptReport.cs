@@ -12,7 +12,7 @@ using Vanta.Core.Engine;
 namespace Vanta.Games.GTA6.Integration.Script;
 
 /// <summary>
-/// Builds the Script Viewer's <see cref="ScriptDocument"/> from a GTA VI script (Vanta code over the ported reader):
+/// Builds the Script Viewer's <see cref="ScriptDocument"/> from a GTA VI script (Vanta code over the script reader):
 /// header fields, imports, entry points, types and methods, string literals, the engine functions and built-in methods
 /// it calls, the disassembly and a lazy decompilation.
 /// </summary>

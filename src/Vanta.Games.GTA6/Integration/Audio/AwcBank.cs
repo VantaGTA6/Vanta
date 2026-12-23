@@ -6,10 +6,8 @@ using Vanta.Games.GTA6.Integration.Names;
 
 namespace Vanta.Games.GTA6.Integration.Audio;
 
-// Port of SixNG (GPL-3.0), commit fe174a96: crates/sixng-core/src/audio.rs (parse_header, read_formats,
-// embedded_name, packets, music_channels, packet_samples, packet_channels). The 2 KiB packet framing and the
-// optional header tables are also described by rpf9-audio (MIT), commit 33c08397: docs/FORMAT.md, awc.py.
-// See Integration\Audio\NOTICE.md.
+// AWC bank reader: header, stream formats, embedded names, 2 KiB packet framing, optional header tables and music
+// channels. See docs/formats/audio-banks.md.
 
 /// <summary>How a stream's data is laid out, and therefore what Vanta can do with it.</summary>
 public enum AwcLayout

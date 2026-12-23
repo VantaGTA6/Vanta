@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Vanta.Games.GTA6.Integration.Tests.Meta;
 
-/// <summary>RBF0 binary XML to XML, on files built in the test (adapted from OpenSix's RbfFileTests, GPL-3.0).</summary>
+/// <summary>RBF0 binary XML to XML, on files built in the test.</summary>
 public class RbfFileTests
 {
     [Fact]

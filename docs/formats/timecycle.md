@@ -18,8 +18,8 @@ library: Vanta's renderer has its own atmosphere and does not consume these valu
 ## Structure as Vanta reads it
 
 **Verified** (`TimecycleTests`: file list, modifier and cycle counts, time samples, sampled modifiers
-and one full cycle match SixNG's output on the same archive. An optional test compares everything with
-a complete SixNG dump. Synthetic tests cover the XML reader and file naming).
+and one full cycle match a reference export of the same archive. An optional test compares everything with
+a complete reference dump. Synthetic tests cover the XML reader and file naming).
 
 ### Container
 
@@ -55,16 +55,11 @@ times come from the `time_data` document.
 Modifier documents carry no file name. The content change set lists the names, and the archive packs
 files in case-insensitive name order, so the documents in offset order are a subsequence of the sorted
 list. Vanta aligns them by how well modifier names match each listed name (area code prefix or word
-overlap). **Provisional**: a heuristic from SixNG.
+overlap). **Provisional**: a heuristic.
 
 ## Not decoded yet
 
 - How the game interpolates between samples and applies modifiers.
-- Derived daylight and lighting values (SixNG `daylight.rs` is not ported).
-- The full variable catalogue (`timecycle::variables` is not ported). Variable meanings follow their
+- Derived daylight and lighting values (not implemented).
+- The full variable catalogue (not implemented). Variable meanings follow their
   names only.
-
-## Credits
-
-Ported from SixNG `timecycle.rs` (`Node`, `parse_xml`, `modifiers`, `cycle`, `time_samples`,
-`key_tokens`, `fit`, `name_files`, `decode`, `select`); see `Integration/World/NOTICE.md`.

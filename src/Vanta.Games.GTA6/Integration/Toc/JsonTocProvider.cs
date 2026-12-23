@@ -10,7 +10,7 @@ using Vanta.Games.GTA6.RPF9;
 namespace Vanta.Games.GTA6.Integration.Toc;
 
 /// <summary>
-/// Le toc_&lt;archive&gt;.json (saida de `sixng toc --files`) e expoe as entradas do TOC.
+/// Le toc_&lt;archive&gt;.json (listagem importada) e expoe as entradas do TOC.
 /// Como IRpf9TocProvider so lista: por padrao TryReadToc devolve false e o carving atual de Rpf9File continua
 /// montando a arvore e lendo os dados. Com <see cref="PopulateTree"/> = true, as entradas da tabela raiz entram em
 /// root.Files (sem dados extraiveis alem do que Rpf9File ja le por offset) e o carving e pulado.
@@ -81,7 +81,7 @@ public sealed class JsonTocProvider : IRpf9TocProvider
         return true;
     }
 
-    /// <summary>Le o arquivo como UTF-8. Os dumps do SixNG gerados no Windows podem vir em UTF-16 LE com BOM.</summary>
+    /// <summary>Le o arquivo como UTF-8. Os dumps gerados no Windows podem vir em UTF-16 LE com BOM.</summary>
     public static byte[] ReadUtf8(string path)
     {
         var b = File.ReadAllBytes(path);

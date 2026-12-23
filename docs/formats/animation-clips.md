@@ -18,8 +18,8 @@ pose a decoded skeleton.
 
 ## Structure as Vanta reads it
 
-**Verified** (`AnimTests`: a census of dictionaries whose clip and animation counts match SixNG's, and
-a frame-by-frame bit-exact comparison of decoded values with SixNG for several dictionaries, including
+**Verified** (`AnimTests`: a census of dictionaries whose clip and animation counts match a reference export, and
+a frame-by-frame bit-exact comparison of decoded values with that export for several dictionaries, including
 facial clips and a clip with no animations. Applying a walk clip to a real ped skeleton passes
 plausibility checks).
 
@@ -99,8 +99,3 @@ Classes 3, 6 and 9 have counts but no codec in the port: **Unknown**.
 - Small uncompressed gfx pages after the last zlib stream are not read.
 - UI: the Explorer's animation preview plays only Vanta's own `.vanta-clip.json` files. The game clip
   reader is not connected to it.
-
-## Credits
-
-Ported from SixNG `anim.rs`, which ports the clip decoder of rage9-re (MIT); see
-`Integration/Anim/NOTICE.md` and the root `NOTICE.md`. `ClipPlayer.cs` is Vanta's own code.

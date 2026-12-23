@@ -7,8 +7,6 @@ using Vanta.Games.GTA6.Integration.Timecycle;
 
 namespace Vanta.Games.GTA6.Integration.Water;
 
-// Port de SixNG (GPL-3.0), commit 9a248114: crates/sixng-core/src/water.rs (Grid, string_order, height_m, shore_b, HEIGHT_*). Ver Integration\World\NOTICE.md.
-
 /// <summary>
 /// Um documento `GridAtlasInfo` do common.rpf. As quatro grades (`waterfogatlas`, `waterfogatlas2`, `WaterSystemHeightMap`, `shorelinegrid1`) dividem a mesma caixa:
 /// `origin` e o CENTRO de uma caixa width x height (16384 x 33792 m em torno de (-5120, 7680): x -13312..3072, y -9216..24576), cortada em celulas de `tileSize` (512 m):

@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using Vanta.Core.Engine;
 using Vanta.Games.GTA6.Integration.Ped;
-using Vanta.Games.GTA6.Integration.Toc;
+using Vanta.Games.GTA6.Integration.Index;
 using Vanta.Games.GTA6.Integration.Vehicles;
 
 namespace Vanta.Games.GTA6.RPF9;
@@ -22,9 +22,7 @@ public partial class Rpf9FileManager : IVehicleProvider
         lock (_vehicleLock)
         {
             if (_vehicleLoader != null || _vehicleUnavailable != null) return _vehicleLoader;
-            string? index = PedIntegration.Instance?.IndexDir;
-            if (string.IsNullOrEmpty(index) || !File.Exists(Path.Combine(index, "levels.json")))
-                index = Environment.GetEnvironmentVariable("SIXNG_INDEX") is { Length: > 0 } e ? e : SixngIndexTree.FindIndexDir(GTA6Game.DumpsFolder);
+            string? index = IndexStore.FindDir(GTA6Game.DumpsFolder, "levels.json");
             var levels = AllArchives.OfType<Rpf9File>().FirstOrDefault(a => string.Equals(Path.GetFileName(a.Path), "levels.rpf", StringComparison.OrdinalIgnoreCase));
             _vehicleLoader = VehicleLoader.TryCreate(Folder, index, levels, out var why,
                 TexturesByHash.Count > 0 ? TryLoadTextureByHash : null, TexturesByHash.Count > 0 ? TryGetTexturePng : null, TexturesByHash);

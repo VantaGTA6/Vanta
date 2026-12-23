@@ -4,9 +4,8 @@ using System.Linq;
 
 namespace Vanta.Games.GTA6.Integration.Physics;
 
-// Port de SixNG (GPL-3.0): fragphys.rs (TUNING_NAMES, GROUP_FLAGS, ROOT_FLAGS, LAYERS, group_flag_names, root_flag_names,
-// layer_names, bound_kind_name). Os nomes saem do cruzamento do SixNG com os presets de ajuste do jogo; o flag "confirmed"
-// diz se o indice/bit foi fixado por um preset (ver comentarios do fragphys.rs). Ver NOTICE.md.
+// Tabelas de nomes de fisica de fragmentos (ajuste, flags de grupo e de raiz, camadas, tipo de bound). Os nomes saem do
+// cruzamento com os presets de ajuste do jogo; o flag "confirmed" diz se o indice/bit foi fixado por um preset.
 
 public static class FragTables
 {

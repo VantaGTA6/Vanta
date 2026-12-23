@@ -59,7 +59,7 @@ public sealed class ClipPlayer
     public int RotationTracks { get; }
     public int TranslationTracks { get; }
     public int ScaleTracks { get; }
-    /// <summary>Tipos de track que o clipe tem e que nao sao aplicados (o SixNG tambem os ignora), por hash do tipo.</summary>
+    /// <summary>Tipos de track que o clipe tem e que nao sao aplicados, por hash do tipo.</summary>
     public IReadOnlyDictionary<uint, int> SkippedKinds { get; }
 
     public ClipPlayer(ClipDictionary dict, Clip clip, Gta6DecodedSkeleton skeleton)
@@ -73,7 +73,7 @@ public sealed class ClipPlayer
         var bones = new HashSet<uint>();
         var matched = new HashSet<uint>();
         var skipped = new Dictionary<uint, int>();
-        // Como o SixNG (outfit.rs, clip_channels): so os tipos bonerotation, bonetranslation e bonescale viram movimento de osso.
+        // So os tipos bonerotation, bonetranslation e bonescale viram movimento de osso.
         foreach (var t in ClipSampling.GetClipTracks(dict, clip))
         {
             ClipTrack[] slot = t.Kind == TrackKind.Rotation ? _rot : t.Kind == TrackKind.Translation ? _pos : t.Kind == ScaleKind ? _scl : null;

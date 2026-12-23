@@ -26,7 +26,7 @@ leaves placements out.
 
 ### What Vanta reads instead: external dumps
 
-Vanta reads the output of SixNG (`sixng placements`, `interiors`, `lod-links`, `sector-grid`). These
+Vanta reads external dumps of placements, interiors, LOD links and the sector grid. These
 are derived from a game installation and are not distributed. The fields below describe what Vanta
 consumes from that output, not the game's binary layout.
 
@@ -40,7 +40,7 @@ consumes from that output, not the game's binary layout.
 | `batch_grass_aux.bin` (optional) | 3 bytes per grass record (u8, u16), kept as source data |
 | `interiors.jsonl` | Interior instances with world transform and entity indices |
 | `lod_parents.jsonl`, `archetype_lod.jsonl` | LOD parent links and per-archetype LOD distances |
-| `sector_grid.json` | Streaming grid. Cell = `floor(world / cell size)`. SixNG measured the cell size; it is not stored in the game |
+| `sector_grid.json` | Streaming grid. Cell = `floor(world / cell size)`. the cell size was measured, it is not stored in the game |
 
 Conventions: RAGE coordinates, Z up, right-handed, metres. Interior files use interior-local space.
 Model ids have the form `<archive>@<hex offset>`, where the offset is the resource offset that
@@ -54,9 +54,3 @@ binary format.
 - Occluders, lights, car generators, timecycle boxes and other extensions on entities.
 - Writing placements back to the game. Edits are saved only to Vanta's project file or exported as a
   SixM world package (adds only).
-
-## Credits
-
-The dump formats and their field meanings are SixNG's (`export.rs`, `batches.rs`, `lodlinks.rs`,
-`interiorents.rs`, `sectorgrid.rs`); see `Integration/Map/NOTICE.md`. `MapStreamer.cs` and the editor are
-Vanta's own code.

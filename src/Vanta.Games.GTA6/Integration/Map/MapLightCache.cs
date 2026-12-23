@@ -7,7 +7,7 @@ using System.Text;
 namespace Vanta.Games.GTA6.Integration.Map;
 
 /// <summary>
-/// Binary copy of the lights read from SixNG's world.jsonl (gigabytes of JSON), so the World Editor does
+/// Binary copy of the lights read from world.jsonl (gigabytes of JSON), so the World Editor does
 /// not parse it at every start. Like the TOC cache it lives in the user's local application data (never in
 /// the game or dump folder), is keyed by the JSON's full path, size and modification time, and stores only
 /// the fields <see cref="MapLightGrid.Parse"/> reads. A cache that cannot be read is ignored and rewritten.

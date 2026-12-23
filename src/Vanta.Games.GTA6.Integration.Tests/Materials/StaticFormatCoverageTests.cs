@@ -20,8 +20,7 @@ public class StaticFormatCoverageTests
     [InlineData(0xfb7be3010L,"s17_w12_055_lod","s17_w12_056_lod")]
     public void DictionaryAllMembers_ExplorerPack(long offset,string known1,string known2)
     {
-        TestEnv.RequireGame();TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         var levels=TestEnv.OpenArchive("levels.rpf");
         var (s,g)=levels.LoadResourceSegments(offset);
         var members=Gta6DrawableDecoder.FindDictionaryMembers(s);

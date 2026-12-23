@@ -17,10 +17,10 @@ public class GroomTests
         return Groom.Parse(r.Sys, r.Gfx);
     }
 
-    // ---- sem jogo: aritmetica de hairgen.rs (vetores do proprio SixNG) ----
+    // ---- sem jogo: aritmetica do hairgen (vetores de referencia) ----
 
     [Fact]
-    public void HairGen_TrianglePick_MatchesSixng()
+    public void HairGen_TrianglePick_MatchesReference()
     {
         var density = new byte[] { 10, 200, 0, 255, 90, 30, 60 };
         var want = new (uint s, int tri, uint v20)[] { (0, 5, 10186703), (1, 3, 5667830), (2, 3, 2705055), (77, 1, 8628155), (1000, 3, 2750504), (123456, 6, 6949998) };
@@ -29,7 +29,7 @@ public class GroomTests
     }
 
     [Fact]
-    public void HairGen_SeedAndDraws_MatchSixng()
+    public void HairGen_SeedAndDraws_MatchReference()
     {
         var cases = new (uint tri, uint gs, uint v20, uint seed, float[] w, float[] d)[]
         {
@@ -81,7 +81,7 @@ public class GroomTests
         Assert.True(MathF.Abs(mid.X - 0.5f) < 1e-5f && MathF.Abs(mid.Z - 0.5f) < 1e-3f);
     }
 
-    // ---- contra o jogo e o SixNG ----
+    // ---- contra o jogo e a referencia ----
 
     [SkippableFact]
     public void Lucia_HasEightHairPieces_And27268Strands()
@@ -107,7 +107,7 @@ public class GroomTests
     }
 
     [SkippableFact]
-    public void Lucia_Grooms_MatchTheSixngIndex_RootsAndBones()
+    public void Lucia_Grooms_MatchTheReferenceIndex_RootsAndBones()
     {
         PedRef.Require("outfit.log");
         var index = PedRef.GroomIndex();

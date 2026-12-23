@@ -28,8 +28,7 @@ public class StandardDirtPropertyPreviewTests
     public void RealPrimarySpecular_OnlyBoundToOptInSecondaryParamsSlot()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        new MaterialsIntegration { DumpsDir=TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         using var probe=new TextureUploadInspection(DriverType.Warp);
         var (s,g)=TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(0x105acc2010L);
         var d=Gta6DrawableDecoder.DecodeDrawable(s,g,"prop_am_electricbox_18a");

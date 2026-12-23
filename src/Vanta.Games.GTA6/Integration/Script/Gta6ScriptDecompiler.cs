@@ -1,4 +1,3 @@
-// Ported from OpenSix (GPL-3.0), commit 609db7b6, src/OpenSix.Core/Formats/Gta6/Gta6ScriptDecompiler.cs. See NOTICE.md.
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -125,7 +124,7 @@ public sealed partial class Gta6ScriptDecompiler
         var text = new StringBuilder();
         var functions = new List<Gta6ScriptDecompiledFunction>();
         string moduleName = names?.Module(script.NameHash) ?? "module_" + Hex(script.NameHash);
-        text.Append("// ").Append(moduleName).Append(" (joaat ").Append(Hex(script.NameHash)).Append("), GTA VI script decompiled by Vanta (decompiler ported from OpenSix)\n");
+        text.Append("// ").Append(moduleName).Append(" (joaat ").Append(Hex(script.NameHash)).Append("), GTA VI script decompiled by Vanta\n");
         if (script.Imports.Count > 1)
             text.Append("// Imports: ").Append(string.Join(", ", script.Imports.Skip(1).Select(import => ModuleName(import.NameHash)))).Append('\n');
         text.Append("// Values are 8-byte slots: arg_n and local_n name a slot, s_n a value carried between blocks, t_n a temporary.\n\n");

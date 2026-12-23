@@ -1,4 +1,4 @@
-"""Prepare selected SixNG world collision GLBs for Vanta's regional collision preview."""
+"""Prepare selected world collision GLBs (exported per levels.rpf resource by an external tool) for Vanta's optional regional collision preview."""
 
 import argparse
 import json
@@ -137,7 +137,7 @@ def load_meshes(path, surfaces=None):
             if part.get("mode", 4) != 4:
                 raise ValueError("Expected indexed triangles in collision GLB")
             positions = accessor(model, data, part["attributes"]["POSITION"], "VEC3", {5126: "<3f"})
-            # SixNG writes glTF coordinates as (RAGE x, RAGE z, -RAGE y).
+            # The export writes glTF coordinates as (RAGE x, RAGE z, -RAGE y).
             points = [(x, -z, y) for x, y, z in positions]
             if not all(math.isfinite(value) and abs(value) <= 100000 for p in points for value in p):
                 raise ValueError("Invalid collision vertex position")
@@ -174,7 +174,7 @@ def write_tile(meshes, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("index", type=Path, help="SixNG collision/levels/index.jsonl")
+    parser.add_argument("index", type=Path, help="collision/levels/index.jsonl of the collision export")
     parser.add_argument("output", type=Path)
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--id", action="append", help="Exact reviewed levels.rpf@offset. Repeat for each resource.")

@@ -8,12 +8,12 @@ using Vanta.Games.GTA6.Integration.Map;
 
 namespace Vanta.Games.GTA6;
 
-// Map lights from SixNG's `sixng lights` export (see Integration/Map/MapLights.cs). PROVISIONAL:
+// Map lights from lights/levels/world.jsonl (see Integration/Map/MapLights.cs). PROVISIONAL:
 // intensity units and cone angles are not verified, so the feature is off by default.
 public partial class GTA6Map
 {
 	public static Setting MapLightsSetting = Settings.Register("GTA6Map.MapLights", SettingType.Bool, false,
-		"Show placed map lights from SixNG's lights/levels/world.jsonl (provisional: intensity and cone units unverified)");
+		"Show placed map lights from lights/levels/world.jsonl (provisional: intensity and cone units unverified)");
 
 	public static Setting MapLightsDistanceSetting = Settings.Register("GTA6Map.MapLightsDistance", SettingType.Float, 120f,
 		"Metres around the camera in which map lights are placed");
@@ -43,7 +43,7 @@ public partial class GTA6Map
 			if (path == null)
 			{
 				_mapLightsLoad = Task.FromResult<MapLightGrid>(null);
-				Console.Write("GTA6Map", "Map lights: no lights/levels/world.jsonl next to the dumps (run `sixng lights levels`).");
+				Console.Write("GTA6Map", "Map lights: no lights/levels/world.jsonl next to the map data (build the index in the setup).");
 				return;
 			}
 			_mapLightsLoad = Task.Run(() =>
@@ -145,7 +145,7 @@ public partial class GTA6Map
 				break;
 			}
 			default:
-				return null; // other types (SixNG "32 rare") are not mapped
+				return null; // other types ("32", rare) are not mapped
 		}
 		light.Name = "map_light";
 		return light;

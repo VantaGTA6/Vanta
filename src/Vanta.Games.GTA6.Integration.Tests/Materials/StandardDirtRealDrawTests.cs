@@ -57,8 +57,7 @@ public class StandardDirtRealDrawTests
     private static void CompareModel(string name,long offset,(string Store,ulong Hash)[] resources,bool strict,bool batch=false,bool palette=false,bool secondaryTint=false)
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        new MaterialsIntegration { DumpsDir=TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var (s,g)=TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(offset);
         var d=Gta6DrawableDecoder.DecodeDrawable(s,g,name);
         var index=new Dictionary<ulong,Rpf9FileEntry>();

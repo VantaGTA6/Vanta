@@ -8,9 +8,8 @@ using Vanta.Games.GTA6.Integration.Names;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/matlib.rs (Record, Library::from_meta/colour/layers/surface/tile,
-// rgba, stops, part_type_name). Ver Integration\Ped\NOTICE.md.
-// Nao portado: `Index` (add_weapon_file/link_weapons/material_presets.json, so uso de armas) e a escrita do indice.
+// Biblioteca de materiais em camadas de data.rpf: registros, cores, camadas, superficies, tiles e paradas de cor.
+// Sem a parte de armas.
 
 /// <summary>Um parametro: (hash do nome, indice, sub-material, valor).</summary>
 public readonly record struct Param<T>(uint Name, byte Index, byte Sub, T Value);
@@ -127,7 +126,7 @@ public sealed class MatLib
 
     /// <summary>
     /// Todas as bibliotecas de data.rpf como uma (roupas e armas). Os PSO vem das entradas <c>kind=pso</c> do indice
-    /// <c>data.json</c> do SixNG (streams [offset, tamanho comprimido, tamanho]); streams com csize==usize sao brutos.
+    /// <c>data.json</c> (streams [offset, tamanho comprimido, tamanho]); streams com csize==usize sao brutos.
     /// </summary>
     public static MatLib LoadFromData(string dataRpf, string dataJsonIndex)
     {

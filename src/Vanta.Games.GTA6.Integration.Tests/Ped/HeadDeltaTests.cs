@@ -45,9 +45,9 @@ public class HeadDeltaTests
         Assert.Equal(new Vector3(1.5f, 1, 0), applied[0]);
     }
 
-    /// <summary>Todos os deltas LOD0 e uma amostra dos outros LODs que o `sixng head-deltas` listou: mesmo recurso, vertices e hash da cabeca-base.</summary>
+    /// <summary>Todos os deltas LOD0 e uma amostra dos outros LODs que a exportacao de referencia listou: mesmo recurso, vertices e hash da cabeca-base.</summary>
     [SkippableFact]
-    public void SixngIndex_Deltas_AreRecognisedAndDecode()
+    public void ReferenceIndex_Deltas_AreRecognisedAndDecode()
     {
         PedRef.Require("outfit.log");
         var index = Path.Combine(PedRef.Dir, "hd", "head_deltas", "packs", "index.jsonl");
@@ -71,7 +71,7 @@ public class HeadDeltaTests
             if (r.GetProperty("lod").GetInt32() == 0)
             {
                 lod0++;
-                // o hash da base na pagina de sistema e o joaat do nome da cabeca-base que o SixNG listou
+                // o hash da base na pagina de sistema e o joaat do nome da cabeca-base que a referencia listou
                 Assert.True(HeadDelta.BaseHash(res) == NameHash.Joaat(r.GetProperty("base").GetString()!), $"{off:x}: hash da base");
                 baseOk++;
             }

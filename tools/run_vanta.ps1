@@ -7,7 +7,6 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $src  = "$repo\src"
 $bin  = "$src\Vanta\bin\Debug\net10.0-windows7.0"
-$dumps = "$repo\export\sixng_dumps"
 
 if ($Build -or $Restart) {
     Stop-Process -Name Vanta -Force -ErrorAction SilentlyContinue
@@ -29,7 +28,6 @@ if (-not $p) {
     $psi = [System.Diagnostics.ProcessStartInfo]::new("$bin\Vanta.exe")
     $psi.WorkingDirectory = $bin
     $psi.UseShellExecute = $false
-    $psi.Environment["SIXNG_DUMPS"] = $dumps
     $p = [System.Diagnostics.Process]::Start($psi)
     Start-Sleep -Seconds 6
     $p.Refresh()

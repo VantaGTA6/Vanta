@@ -19,7 +19,7 @@ public interface ICutsceneProvider
 	/// <summary>Where the cutscene list comes from, or why there is none.</summary>
 	string CutsceneCatalogStatus { get; }
 
-	/// <summary>The catalog file in use; set it to read another one (a SixNG <c>*.cutscenes.json</c>).</summary>
+	/// <summary>The catalog file in use; set it to read another one (a <c>*.cutscenes.json</c>).</summary>
 	string CutsceneCatalogPath { get; set; }
 
 	IReadOnlyList<CutsceneSummary> ListCutscenes();

@@ -4,8 +4,6 @@ using System.Linq;
 
 namespace Vanta.Games.GTA6.Integration.Anim;
 
-// Portado de SixNG 9a248114, crates/sixng-core/src/anim.rs (clip_tracks, window_keys, clip_mover, mover_at, all_tracks). GPL-3.0, ver NOTICE.md.
-
 public static class ClipSampling
 {
     static readonly float[] Identity = { 0f, 0f, 0f, 1f };

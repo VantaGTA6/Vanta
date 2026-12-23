@@ -15,7 +15,7 @@ public class TocTests
     readonly ITestOutputHelper _out;
     public TocTests(ITestOutputHelper o) => _out = o;
 
-    // Somas dos cabecalhos "files"/"protected" por tabela nos dumps (contadas com o SixNG 9a248114).
+    // Somas dos cabecalhos "files"/"protected" por tabela nos dumps (contadas na referencia).
     // archive: (tabelas, arquivos total, protegidos total, arquivos na raiz, protegidos na raiz)
     public static TheoryData<string, int, int, int, int, int> Expected => new()
     {

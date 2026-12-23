@@ -1,4 +1,3 @@
-// Ported from OpenSix (GPL-3.0), commit 609db7b6, src/OpenSix.Core/Formats/Gta6/Gta6ScriptNames.cs. See NOTICE.md.
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -12,7 +11,7 @@ namespace Vanta.Games.GTA6.Integration.Script;
 /// <summary>
 /// Names for the hashes in GTA VI scripts. A script module is named by joaat of its name, which is also its archive
 /// entry's path (<c>minigolf</c>, <c>shared</c>, <c>gamemodes.story000</c>), so module names come from the archive
-/// paths OpenSix has found, and from an optional list of the user's own (<see cref="ModulesFile"/>, one name a line).
+/// paths that are known, and from an optional list of the user's own (<see cref="ModulesFile"/>, one name a line).
 /// Method names are case-sensitive joaat (<c>.ctor</c>, <c>ToString</c>); the VM's built-in classes are .NET types,
 /// hashed as the low half of MurmurHash3 x64 of the full name (<c>System.Object</c>).
 /// </summary>
@@ -68,7 +67,7 @@ public sealed class Gta6ScriptNames
     /// <summary>Adds a module name; false when its hash already has one.</summary>
     public bool AddModule(string name) => name.Length > 0 && modules.TryAdd(NameHash.Joaat(name), name.ToLowerInvariant());
 
-    // Vanta: after the script's own sources, fall back to Vanta's name sources (SixNG names.json and the local
+    // Vanta: after the script's own sources, fall back to Vanta's name sources (imported name dumps and the local
     // learned-name cache), which hold archive paths and identifiers in lower case (modules) or exact case (methods).
     public string? Module(uint hash) => modules.GetValueOrDefault(hash) ?? Fallback?.Invoke(hash, false);
 

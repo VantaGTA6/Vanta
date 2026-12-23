@@ -9,8 +9,7 @@ using Xunit;
 namespace Vanta.Games.GTA6.Integration.Tests.Ped;
 
 /// <summary>
-/// Referencia gerada pelo SixNG (<c>sixng outfit player_story000_00 --look 0 --hair</c>, <c>sixng ped-look</c>,
-/// <c>sixng ped-variations</c>) em <c>SIXNG_DUMPS\ped_ref</c>. Sem esses arquivos os testes viram Skip.
+/// Referencia gerada externamente (outfit, ped-look e ped-variations) em <c>SIXNG_DUMPS\ped_ref</c>. Sem esses arquivos os testes viram Skip.
 /// </summary>
 public static class PedRef
 {
@@ -28,14 +27,14 @@ public static class PedRef
     {
         Require(name);
         var text = File.ReadAllText(Path_(name));
-        // a saida do sixng pode ter linhas de progresso antes do JSON
+        // a saida da exportacao pode ter linhas de progresso antes do JSON
         var line = text.Split('\n').Select(l => l.Trim().TrimStart('\uFEFF')).FirstOrDefault(l => l.StartsWith("{") || l.StartsWith("[")) ?? text;
         return JsonDocument.Parse(line);
     }
 
     public sealed record HairPiece(string Name, long Offset, int Guides, int PointsPerStrand, int Stored, int Written, string Slot);
 
-    /// <summary>As pecas de cabelo que o SixNG escreveu para a Lucia (nome <c>slot_&lt;offset hex&gt;</c>).</summary>
+    /// <summary>As pecas de cabelo que a referencia escreveu para a Lucia (nome <c>slot_&lt;offset hex&gt;</c>).</summary>
     public static List<HairPiece> LuciaHair()
     {
         using var d = Json("outfit.log");
@@ -49,16 +48,16 @@ public static class PedRef
         }).ToList();
     }
 
-    /// <summary>Entradas de <c>grooms_packs.json</c> (indice do SixNG) por offset.</summary>
+    /// <summary>Entradas de <c>grooms_packs.json</c> (indice da referencia) por offset.</summary>
     public static Dictionary<long, JsonElement> GroomIndex()
     {
         var path = Path.Combine(TestEnv.DumpsDir, "..", "..", "tools", "SixNG", "work", "index", "grooms_packs.json");
-        Skip.IfNot(File.Exists(path), $"Indice do SixNG ausente: {path}");
+        Skip.IfNot(File.Exists(path), $"Indice importado ausente: {path}");
         var doc = JsonDocument.Parse(File.ReadAllBytes(path));
         return doc.RootElement.EnumerateArray().ToDictionary(e => e.GetProperty("off").GetInt64(), e => e);
     }
 
-    /// <summary>Nomes de drawable (entradas rageobj com nome) do indice <c>packs.json</c> do SixNG.</summary>
+    /// <summary>Nomes de drawable (entradas rageobj com nome) do indice <c>packs.json</c> da referencia.</summary>
     public static List<string> PackDrawableNames(string packsJson)
     {
         using var doc = JsonDocument.Parse(File.ReadAllBytes(packsJson));

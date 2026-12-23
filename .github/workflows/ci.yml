@@ -44,7 +44,7 @@ jobs:
         run: dotnet build src/Vanta/Vanta.csproj -c Release
       - name: Build Explorer
         run: dotnet build src/Vanta.Explorer/Vanta.Explorer.csproj -c Release
-      # No game folder, SixNG dumps or fixtures exist on the runner: every test that needs them skips.
+      # No game folder, data dumps or fixtures exist on the runner: every test that needs them skips.
       - name: Test
         run: >
           dotnet test src/Vanta.Games.GTA6.Integration.Tests/Vanta.Games.GTA6.Integration.Tests.csproj

@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Vanta.Games.GTA6.Integration.Tests.Ped;
 
-/// <summary>Compara os fios gerados em C# com o <c>lucia.hair.glb</c> que o SixNG escreveu (line strips; posicoes em glTF Y-up: x, z, -y).</summary>
+/// <summary>Compara os fios gerados em C# com o <c>lucia.hair.glb</c> que a referencia escreveu (line strips; posicoes em glTF Y-up: x, z, -y).</summary>
 public class GroomGlbTests
 {
     sealed record Prim(string Name, Vector3[] Pos, int Count);
@@ -49,7 +49,7 @@ public class GroomGlbTests
     }
 
     [SkippableFact]
-    public void Lucia_GrownStrands_MatchTheSixngHairGlb()
+    public void Lucia_GrownStrands_MatchTheReferenceHairGlb()
     {
         PedRef.Require("outfit.log");
         var glbPath = PedRef.Path_("lucia.hair.glb");
@@ -65,7 +65,7 @@ public class GroomGlbTests
             var g = Groom.Parse(res.Sys, res.Gfx);
             var coat = g.Coat(1f);
             Assert.Equal(piece.Written, coat.Strands);
-            // o SixNG escreve os mesmos pontos (sem reamostrar: --hair-points 0), um fio apos o outro
+            // a referencia escreve os mesmos pontos (sem reamostrar: --hair-points 0), um fio apos o outro
             Assert.Equal(coat.Points.Count, prim!.Count);
             for (int i = 0; i < coat.Points.Count; i++)
             {

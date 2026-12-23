@@ -33,7 +33,7 @@ public sealed class WeaponAssemblyResult
 }
 
 /// <summary>
-/// Builds a GTA VI weapon from its base model and part models (approach of SixNG weaponexport.rs / openrage guns.rs):
+/// Builds a GTA VI weapon from its base model and part models:
 /// every part has a root bone <c>AAP_&lt;slot&gt;</c> and is mounted so that root lands on a socket bone <c>WAP_&lt;slot&gt;</c>
 /// of a model already in place (the base exposes <c>WAP_Receiver</c> / <c>WAP_Frame</c>, the receiver exposes
 /// <c>WAP_Barrel</c>, <c>WAP_Mag</c>, <c>WAP_Stock</c> ..., the barrel <c>WAP_Muzzle</c> ...); a few slots go on another socket

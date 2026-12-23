@@ -27,8 +27,7 @@ public class StandardDirtSecondaryControlTests
     [SkippableFact]
     public void RealContainer_SecondaryControlBoundOnlyWhenEligible()
     {
-        TestEnv.RequireGame();TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         var (s,g)=TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(0x1077708010L);
         var d=Gta6DrawableDecoder.DecodeDrawable(s,g,"prop_am_container_flatrack_lowered");
         var index=new Dictionary<ulong,Rpf9FileEntry>();var textures=new Dictionary<ulong,Texture>();
@@ -62,8 +61,7 @@ public class StandardDirtSecondaryControlTests
     public void NativeSecondaryControlSamples()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        ShaderEffectsFile.Register();
         var samples=new[]{
             ("prop_am_billboard_pontoon_adverts_01a",0x104efcf010L,"ttdb_maps_4_7",0x6BBB4B969B4DB004UL),
             ("prop_am_chair_stadium_nm38_01c",0x100b010010L,"ttdb_props_3_3",0xFF8BD6278A5F871BUL),

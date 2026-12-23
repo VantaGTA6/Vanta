@@ -5,11 +5,8 @@ using System.Linq;
 namespace Vanta.Games.GTA6.Integration.Ped;
 
 // Body parts and garments hidden under other garments.
-// Ported from SixNG (GPL-3.0, read at commit cee1b17a): pedlook.rs `hidden_masks_for_lod_split` / `hidden_masks_for_lod`
-// (which masks reach a part), `cull_twins` (the `_cull_00` / `_undertshirt` twin of a covered garment), and the triangle
-// cull in outfit.rs `export_outfit_lod_complete_with_baked_skins` (a triangle goes only when its three vertices are hidden;
-// region 0 is never hidden). Not ported: `cull_footwear_masks` (needs PartLayer.feet_masks) and `hide_inserts` (CoverGrid).
-// See Integration\Ped\NOTICE.md.
+// Which masks reach a part, the `_cull_00` / `_undertshirt` twin of a covered garment, and the triangle cull (a triangle
+// goes only when its three vertices are hidden; region 0 is never hidden). Footwear masks and insert hiding are not done.
 
 /// <summary>The hide masks that reach one part: cross-layer masks (vertex region byte 0) and its own self masks (byte 1).</summary>
 public sealed record PedHideMasks(IReadOnlyList<string> Cross, IReadOnlyList<string> Self)

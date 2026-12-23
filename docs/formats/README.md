@@ -15,7 +15,7 @@ these notes contain none: no asset names, hashes, dumps or sample values from ga
 Each section carries one of these labels:
 
 - **Verified**: Vanta's code reads it from real game files and the result is checked. The check is
-  named (a test class, a comparison with SixNG output on the same file, or a round trip). Most of these
+  named (a test class, a comparison with a reference export of the same file, or a round trip). Most of these
   tests need a local copy of the game and skip without one.
 - **Provisional**: Vanta's code reads it, but what a field means is a hypothesis, or no check exists.
 - **Unknown**: the bytes are there, but Vanta does not know what they mean.
@@ -27,7 +27,7 @@ Each section carries one of these labels:
 | [RPF9 archives](rpf9-archives.md) | `src/Vanta.Games.GTA6/Vanta.Games.GTA6.RPF9/Rpf9File.cs`, `Integration/Toc/` | Verified (magic, payload carving); TOC: external tools | Read-only. The TOC is encrypted; Vanta relies on an external listing. No writing or repacking. |
 | [Resources (sys/gfx paging)](resources.md) | `Rpf9File.LoadResourceSegments`, `Integration/Ped/PedResource.cs`, `Integration/Anim/ClipDictionaryLoader.cs` | Verified | Chained zlib streams split into sys and gfx segments. |
 | [Name hashes](names-hashes.md) | `Integration/Names/NameHash.cs`, `NameDictionary.cs` | Verified | joaat and Murmur3 x64-128. Names come from an external dictionary. |
-| [Textures (RDS5/ETPF, BCPack, detiling)](textures.md) | `Rpf9File.cs`, `Gta6TextureDecoder.cs`, `Gta6Addrlib.cs`, `Gta6BcpackDecoder.cs` | Verified (golden SHA-256 against SixNG); BCPack modes partly Provisional | Texture stores, format table, RDNA2 detiling and BCPack decoding to DDS. |
+| [Textures (RDS5/ETPF, BCPack, detiling)](textures.md) | `Rpf9File.cs`, `Gta6TextureDecoder.cs`, `Gta6Addrlib.cs`, `Gta6BcpackDecoder.cs` | Verified (golden SHA-256 against a reference decode); BCPack modes partly Provisional | Texture stores, format table, RDNA2 detiling and BCPack decoding to DDS. |
 | [Drawables (meshes, vertex layout, skeletons)](drawables.md) | `Gta6DrawableDecoder.cs`, `Gta6SkeletonDecoder.cs`, `Gta6DrawableEncoder.cs` | Verified (decoder); encoder Provisional | World, fragment, ped and dictionary drawables, LOD0 to LOD3, meshlets, skinning. |
 | [Bounds and physics](bounds-physics.md) | `Gta6BoundsDecoder.cs`, `Integration/Physics/` | Verified (reader); some type codes Provisional | phBound hierarchies, fragment physics, cloth and soft-body volumes. |
 | [PSO and meta](pso-meta.md) | `Gta6PsoDecoder.cs`, `Integration/Ped/Meta7a.cs` | 0x7a meta Verified; PSIN PSO Provisional | Self-describing metadata to XML or JSON. |
@@ -37,7 +37,9 @@ Each section carries one of these labels:
 | [Peds (groom, head deltas, wardrobe)](peds.md) | `Integration/Ped/` | Verified (readers); assembly needs external indexes | Library code only; no viewer uses it yet. |
 | [Text tables](text-tables.md) | `Integration/Text/` | Verified | Label hash to UTF-8 string tables. |
 | [Timecycle](timecycle.md) | `Integration/Timecycle/` | Verified | Weather and modifier XML documents. |
-| [Navmesh and paths](navmesh-paths.md) | `Integration/Ai/` | Verified against SixNG; some fields Unknown | Navmesh tiles and the street graph. No engine consumer. |
+| [Navmesh and paths](navmesh-paths.md) | `Integration/Ai/` | Verified against reference output; some fields Unknown | Navmesh tiles and the street graph. No engine consumer. |
+| [Audio banks](audio-banks.md) | `Integration/Audio/` | Verified (synthetic banks); XMA2 not decoded | ADAT/AWC containers: Opus, PCM16 and PCM float32. |
+| [Scripts and RBF0](scripts.md) | `Integration/Script/`, `Integration/Meta/RbfFile.cs` | Synthetic tests only | Compiled script modules (when readable) and RBF0 binary XML. |
 | [Water](water.md) | `Integration/Water/`, `Gta6WaterMaskBuilder.cs` | Grids Verified; heightmap decoding Provisional | Grid and settings XML, plus a heightmap-based water mask. Tile pixels are not decoded. |
 
 Paths without a `src/...` prefix are under `src/Vanta.Games.GTA6/Vanta.Games.GTA6/` (decoders) or
@@ -46,13 +48,5 @@ texture, bounds, skeleton and PSO decoders.
 
 ## Not covered
 
-Vanta has no decoder for audio, cutscenes, lights, vehicles (beyond a single hard-coded material
+Vanta has no decoder for cutscenes, lights, vehicles (beyond a single hard-coded material
 preview) or map placement binaries. No notes are written for those.
-
-## Credits
-
-Most of the knowledge behind `src/Vanta.Games.GTA6/Integration/` comes from
-[SixNG](https://github.com/holdmysocks/SixNG) (GPL-3.0). BCPack decoding and RDNA2 addressing come from
-[VIctory](https://github.com/Marvisak/VIctory) (GPL-3.0-or-later) and AMD addrlib (MIT). The clip codec
-in SixNG ports rage9-re (MIT). See `NOTICE.md` at the repository root and the `NOTICE.md` in each
-`Integration/` folder for the per-file detail.

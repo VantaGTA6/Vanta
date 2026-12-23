@@ -17,7 +17,7 @@ using Xunit.Abstractions;
 namespace Vanta.Games.GTA6.Integration.Tests.Water;
 
 /// <summary>
-/// Feature World/Water (leitor de grade e posicionamento por celulas, sem pixels) contra o SixNG (9a248114, `sixng water`).
+/// Feature World/Water (leitor de grade e posicionamento por celulas, sem pixels) contra a referencia.
 /// Referencias pequenas em Data\; o dump inteiro fica fora do repositorio (variavel WATER_DUMP, ou a mesma chave em TestEnv.local.json).
 /// </summary>
 [Trait("Category", "World")]
@@ -26,7 +26,7 @@ public class WaterTests
     readonly ITestOutputHelper _out;
     public WaterTests(ITestOutputHelper o) => _out = o;
 
-    /// <summary>Piso estatistico do posicionamento: o proprio SixNG so garante 98,6% das costuras da nevoa (water.rs, cabecalho).</summary>
+    /// <summary>Piso estatistico do posicionamento: a propria referencia so garante 98,6% das costuras da nevoa.</summary>
     const double PlacementFloor = 0.98;
 
     static string DataDir([CallerFilePath] string p = "") => TestEnv.FixtureDir(p);
@@ -37,7 +37,7 @@ public class WaterTests
 
     static WaterGrid Grid() => WaterGrid.FromNode(XmlReaderLite.Parse(GridXml)!)!;
 
-    // ---- sem jogo: portados de water.rs:1256-1330 ----
+    // ---- sem jogo: vetores fixos ----
 
     [Fact]
     public void GridGeometry()
@@ -115,7 +115,7 @@ public class WaterTests
         Assert.True(WaterData.IsMonotoneInStringOrder(g, new[] { new WaterTile(0, "a", 1000), new WaterTile(1, "x", null), new WaterTile(2, "c", 1001) }));
     }
 
-    // ---- posicionamento por celulas contra o SixNG (referencia commitada, sem jogo) ----
+    // ---- posicionamento por celulas contra a referencia (referencia commitada, sem jogo) ----
 
     static List<WaterTile> Layer(string key) => WaterData.ParseTiles(new JsonArray(Ref("placement_ref.json")[key]!.AsArray().Select(t =>
         (JsonNode?)new JsonObject { ["stored_index"] = (long)t![0]!, ["entry"] = (string)t[1]!, ["cell"] = t[2] == null ? null : (long)t[2]! }).ToArray()));
@@ -174,9 +174,8 @@ public class WaterTests
     static List<(string, byte[])>? _entries;
     static WaterData Data()
     {
-        var (a, t) = Common();
         if (_data != null) return _data;
-        _entries = TimecycleIntegration.ReadXmlEntries(a, t).Select(x => (x.Id, x.Data)).ToList();
+        _entries = TimecycleTests.CommonXml().Select(x => (x.Id, x.Data)).ToList();
         var w = WaterData.FromDocs(WaterData.XmlDocs(_entries));
         w.Keys = WaterData.TimecycleKeys(TimecycleDecoder.Decode(_entries));
         return _data = w;
@@ -237,7 +236,7 @@ public class WaterTests
         Assert.Equal(((JsonArray)r["hours"]!).Count, k["hours"]!.AsArray().Count);
     }
 
-    /// <summary>Todas as celulas das quatro grades: a caixa de cada celula do SixNG (fog/cells.json, 2.112 celulas) sai igual de CellBox e CellAt devolve a celula.</summary>
+    /// <summary>Todas as celulas das quatro grades: a caixa de cada celula da referencia (fog/cells.json, 2.112 celulas) sai igual de CellBox e CellAt devolve a celula.</summary>
     [SkippableFact]
     public void AllCells_BoxesMatchSixngDump()
     {
@@ -255,7 +254,7 @@ public class WaterTests
             Assert.Equal((int)(long)c["row"]!, g.ColRow(n).Row);
             Assert.Equal(n, g.CellAt((want[0] + want[2]) / 2, (want[1] + want[3]) / 2));
         }
-        _out.WriteLine($"{cells.Count} celulas iguais ao SixNG");
+        _out.WriteLine($"{cells.Count} celulas iguais a referencia");
     }
 
     /// <summary>Ajustes de costa (2,5 MB) e as chaves de agua inteiras contra o dump em E:.</summary>
@@ -273,7 +272,7 @@ public class WaterTests
         Assert.True(d2 == null, d2);
     }
 
-    /// <summary>Os dicionarios de tile do SixNG existem como recursos do TOC (textures.rpf: nevoa; levels.rpf: altura e costa).</summary>
+    /// <summary>Os dicionarios de tile da referencia existem como recursos do TOC (textures.rpf: nevoa; levels.rpf: altura e costa).</summary>
     [SkippableFact]
     public void TileEntries_ExistInToc()
     {
@@ -296,6 +295,19 @@ public class WaterTests
                 }
         }
         _out.WriteLine($"{total} entradas de tile achadas no TOC");
+    }
+
+    /// <summary>The whole-world MHIU height map of common.rpf is found from the archive index (no dumps folder).</summary>
+    [SkippableFact]
+    public void WaterMask_MhiuFromArchiveIndex()
+    {
+        TestEnv.RequireGame();
+        var common = Path.Combine(TestEnv.GameDir, "common.rpf");
+        Skip.If(Vanta.Games.GTA6.Integration.Index.ArchiveIndexes.Get("common.rpf", common) == null, "No archive index of common.rpf");
+        var patches = Gta6WaterMaskBuilder.BuildMaskedPatches(null, true, TestEnv.GameDir, null, out var source);
+        _out.WriteLine($"{source}: {patches?.Length} patches");
+        Assert.Equal("common.rpf MHIU heightmap", source);
+        Assert.InRange(patches!.Length, 1, 15000);
     }
 
     /// <summary>Fiacao: o gerenciador sai de GTA6Game.CreateFileManager e a feature se registra nele.</summary>

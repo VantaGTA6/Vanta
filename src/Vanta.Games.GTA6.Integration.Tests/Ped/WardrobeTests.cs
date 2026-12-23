@@ -11,7 +11,7 @@ namespace Vanta.Games.GTA6.Integration.Tests.Ped;
 
 public class WardrobeTests
 {
-    // ---- sem jogo: vetores dos testes do proprio SixNG (wardrobe.rs / pedtint.rs) ----
+    // ---- sem jogo: vetores dos testes da propria referencia ----
 
     [Fact]
     public void MaskHas_ReadsRegionBits()
@@ -113,7 +113,7 @@ public class WardrobeTests
         Assert.Equal(("tanktopcasual_fr1_028", "tanktopcasual_fr1_028_disheveled_un_full"), m[NameHash.JoaatExact("tanktopcasual_fr1_028")]);
     }
 
-    // ---- contra o jogo e o SixNG: guarda-roupa da Lucia (packs.rpf@63b7010) ----
+    // ---- contra o jogo e a referencia: guarda-roupa da Lucia (packs.rpf@63b7010) ----
 
     static string? S(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
@@ -125,10 +125,10 @@ public class WardrobeTests
         var res = PedResource.Load(Path.Combine(TestEnv.GameDir, "packs.rpf"), 0x63b7010);
         var meta = Meta7a.Parse(res);
         Assert.NotNull(meta);
-        var work = Path.Combine(TestEnv.DumpsDir, "..", "..", "tools", "SixNG", "work", "index");
-        var tuPath = Path.Combine(work, "texture_users.jsonl.gz");
-        var packs = Path.Combine(work, "packs.json");
-        Skip.IfNot(File.Exists(tuPath) && File.Exists(packs), "Indices do SixNG (texture_users, packs.json) ausentes");
+        var work = Vanta.Games.GTA6.Integration.Index.IndexStore.FindDir(TestEnv.DumpsDir, "texture_users.jsonl.gz", "packs.json");
+        Skip.If(work is null, "texture_users.jsonl.gz and packs.json not in any index folder");
+        var tuPath = Path.Combine(work!, "texture_users.jsonl.gz");
+        var packs = Path.Combine(work!, "packs.json");
         var tu = TexUsers.Load(tuPath);
         var pre = Wardrobe.Prefixes(PedRef.PackDrawableNames(packs));
         var doc = JsonDocument.Parse(File.ReadAllText(PedRef.Path_("ped_variations.json")).TrimStart('\uFEFF'));
@@ -137,7 +137,7 @@ public class WardrobeTests
     }
 
     [SkippableFact]
-    public void Lucia_Variations_MatchSixngPedVariations()
+    public void Lucia_Variations_MatchReferencePedVariations()
     {
         var vs = LuciaVariations(out var reference);
         var refVars = reference.EnumerateArray().ToList();
@@ -201,7 +201,7 @@ public class WardrobeTests
     }
 
     [SkippableFact]
-    public void Lucia_Outfit_CountAndFirstOutfit_MatchSixngPedLook()
+    public void Lucia_Outfit_CountAndFirstOutfit_MatchReferencePedLook()
     {
         var vs = LuciaVariations(out var reference);
         using var look = PedRef.Json("ped_look.json");

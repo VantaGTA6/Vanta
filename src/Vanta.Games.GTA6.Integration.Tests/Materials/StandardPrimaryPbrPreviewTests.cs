@@ -16,8 +16,7 @@ public class StandardPrimaryPbrPreviewTests
     [InlineData("prop_am_shelf_plastic_02b",0x107b105010L,"ttdb_props_3_3",0xC3CFF4B42708454BUL,"ttdb_props_1_3",0xC5C2D5DC8C5CF81DUL,"ttdb_props_1_3",0x85545ECF10B028B5UL)]
     public void RealControl_AllLodsAndMissingSource(string name,long offset,string albStore,ulong alb,string normStore,ulong norm,string propStore,ulong prop)
     {
-        TestEnv.RequireGame();TestEnv.RequireDumps();
-        new MaterialsIntegration{DumpsDir=TestEnv.DumpsDir}.Register(null);
+        TestEnv.RequireGame();        ShaderEffectsFile.Register();
         var(s,g)=TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(offset);
         var d=Gta6DrawableDecoder.DecodeDrawable(s,g,name);
         Assert.NotEmpty(d.StandardPrimaryPbrControls);

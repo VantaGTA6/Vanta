@@ -137,7 +137,7 @@ public class CutsceneViewerForm : Form
 	{
 		var provider = Providers().Select(x => x.Provider).FirstOrDefault();
 		if (provider == null) { report.Text = "Load the game archives first."; return; }
-		using var dialog = new OpenFileDialog { Filter = "SixNG cutscene catalog (*.cutscenes.json)|*.cutscenes.json|JSON (*.json)|*.json",
+		using var dialog = new OpenFileDialog { Filter = "Cutscene catalog (*.cutscenes.json)|*.cutscenes.json|JSON (*.json)|*.json",
 			Title = "Choose a cutscene catalog", CheckFileExists = true };
 		if (dialog.ShowDialog(this) != DialogResult.OK) return;
 		provider.CutsceneCatalogPath = dialog.FileName;

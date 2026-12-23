@@ -39,8 +39,7 @@ public class StandardDirtPreviewTests
     public void RealMaterials_IndependentUvAndPreservedPrimary()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        new MaterialsIntegration { DumpsDir=TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         using var probe=new TextureUploadInspection(DriverType.Warp);
         var samples=new (string Name,long Offset,string PrimaryStore,ulong Primary,string SecondaryStore,ulong Secondary)[]
         {

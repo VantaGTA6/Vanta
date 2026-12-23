@@ -90,7 +90,7 @@ public partial class Rpf9FileManager
 		}
 	}
 
-	/// <summary>A whole resource (every zlib chunk) of an archive entry: at the entry offset (SixNG index tree) or 0x10 after it (TOC tree).</summary>
+	/// <summary>A whole resource (every zlib chunk) of an archive entry: at the entry offset (index tree) or 0x10 after it (TOC tree).</summary>
 	static byte[] ReadResource(GameArchiveFileInfo file)
 	{
 		if (file is not Rpf9FileEntry entry || entry.Archive is not Rpf9File archive)

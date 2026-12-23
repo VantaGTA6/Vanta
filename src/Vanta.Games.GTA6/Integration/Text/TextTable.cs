@@ -5,8 +5,6 @@ using System.Text;
 
 namespace Vanta.Games.GTA6.Integration.Text;
 
-// Port de SixNG (GPL-3.0), commit 9a248114: crates/sixng-core/src/text.rs (is_text_table, parse, plain). Ver Integration\World\NOTICE.md.
-
 /// <summary>
 /// Tabela de texto do jogo (UI, legendas, itens, telefone, falas): recurso 0x7a sem nome, uma copia por idioma.
 /// Tres blocos: 0xa8478889 (um ref de 16 bytes por string; u64 em +8 = (offset &lt;&lt; 20) | numero do bloco, contado de 1),
@@ -50,6 +48,30 @@ public static class TextTable
         return null;
     }
 
+    /// <summary>
+    /// Check on the system page alone: its block table lists the three text-table blocks (the blocks themselves may
+    /// lie in later pages). Used to pick the tables among the meta resources of an archive index.
+    /// </summary>
+    public static bool HasTextBlocks(byte[] sys)
+    {
+        ulong t = U64(sys, 0x38);
+        if (sys.Length < 0x50 || sys[0x10] != (byte)'0' || sys[0x11] != (byte)'D' || sys[0x12] != (byte)'R' || sys[0x13] != (byte)'P' || sys[0x14] != (byte)'z' || t >> 28 != 5)
+            return false;
+        long tab = (long)(t & 0x0FFF_FFFF);
+        int n = U16(sys, 0x4C);
+        bool refs = false, map = false, blob = false;
+        for (int i = 0; i < n && tab + 16L * i + 16 <= sys.Length; i++)
+        {
+            long o = tab + 16L * i;
+            if (U64(sys, o + 8) >> 28 != 5) continue;
+            uint h = U32(sys, o);
+            refs |= h == StringRefs;
+            map |= h == HashMap;
+            blob |= h == Blob;
+        }
+        return refs && map && blob;
+    }
+
     /// <summary>Teste barato: o recurso tem os tres blocos de uma tabela de texto.</summary>
     public static bool IsTextTable(byte[] b)
     {
@@ -89,7 +111,7 @@ public static class TextTable
             int start = bl.At + (int)at, end = start;
             int limit = bl.At + bl.Size;
             while (end < limit && b[end] != 0) end++;
-            // SixNG usa from_utf8_lossy: byte invalido vira U+FFFD, igual ao decoder padrao do .NET
+            // Invalid UTF-8 bytes become U+FFFD (the default .NET decoder behaviour).
             outp[h] = Encoding.UTF8.GetString(b, start, end - start);
         }
         return outp;

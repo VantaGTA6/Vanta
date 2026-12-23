@@ -13,7 +13,7 @@ namespace Vanta.Games.GTA6.Export;
 /// Object: native (decoder -> Gta6GltfConverter): one .glb with the drawable's own skeleton as armature,
 /// PNG textures in &lt;name&gt;_tex and material roles in the material extras.
 /// Ped: the whole character (body, head, outfit, helper bones, strand hair) is assembled in-process by
-/// <see cref="NativePedLoader"/> (ported from SixNG outfit/pedskel/export/hairlink/gltf; no external tool).
+/// <see cref="NativePedLoader"/> (no external tool).
 /// The Blender add-on in tools/vanta_gta6_blender imports both.
 /// </summary>
 public static class Gta6BlenderExport

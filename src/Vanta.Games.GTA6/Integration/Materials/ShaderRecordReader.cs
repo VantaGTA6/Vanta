@@ -8,7 +8,7 @@ namespace Vanta.Games.GTA6.Integration.Materials;
 public sealed record ShaderRecord(int Offset, uint EffectHash, uint[] ParamHashes);
 
 /// <summary>
-/// Le o registro de shader do segmento virtual de um drawable (port de drawable.rs::shaders_at, SixNG 9a248114).
+/// Le o registro de shader do segmento virtual de um drawable.
 /// Layout: u32 hash do effect em +0; "atem" em +4; ponteiro para a lista de texturas em +0x10;
 /// ponteiro para a tabela de parametros em +0x20 (byte 1 = quantidade; hash do parametro i em +8+8*i).
 /// O "effectId" 0x401/0x601/0x701 que o decoder atual le em *(+0x20) e o cabecalho dessa tabela (tipo 1, N parametros),

@@ -15,7 +15,7 @@ namespace Vanta.Games.GTA6.Integration.Tests.Ped;
 /// <summary>
 /// The completed native ped viewer: hide masks (parts under clothes), hair colour presets, hair in the preview,
 /// variation picker and export with the chosen variation. The first tests are offline; the last ones need the game
-/// and the SixNG index (skipped without them).
+/// and the imported index (skipped without them).
 /// </summary>
 public class NativePedCompleteTests
 {
@@ -29,7 +29,7 @@ public class NativePedCompleteTests
         HidesSub = (sub ?? Array.Empty<(string, uint, string)>()).Select(h => (h.Item1, h.Item2, h.Item3)).ToList(),
     };
 
-    // the case of SixNG pedlook.rs `hidden_masks_and_cull_twins` test
+    // the hidden-masks and cull-twins case of the reference
     static List<LookPart> Outfit() => new()
     {
         Part("tshirt_mr1_000_full", "15793985", Array.Empty<(string, string)>()),
@@ -39,7 +39,7 @@ public class NativePedCompleteTests
     };
 
     [Fact]
-    public void Hides_MasksAndTwins_AsSixng()
+    public void Hides_MasksAndTwins_AsReference()
     {
         var parts = Outfit();
         var twins = PedHides.CullTwins(parts, n => n.EndsWith("_cull_00"));
@@ -182,8 +182,8 @@ public class NativePedCompleteTests
     static NativePedLoader Loader()
     {
         TestEnv.RequireGame();
-        var idx = Vanta.Games.GTA6.Integration.Toc.SixngIndexTree.FindIndexDir(TestEnv.DumpsDir);
-        Skip.If(idx == null, "SixNG index not found");
+        var idx = Vanta.Games.GTA6.Integration.Index.IndexStore.FindDir(TestEnv.DumpsDir, "packs.json");
+        Skip.If(idx == null, "archive index not built");
         var loader = NativePedLoader.TryCreate(TestEnv.GameDir, idx, TestEnv.OpenArchive("packs.rpf"), out var why);
         Skip.If(loader == null, why);
         return loader!;
@@ -224,7 +224,7 @@ public class NativePedCompleteTests
         Assert.NotNull(hair);
         Assert.NotNull(hair!.PointColours);
         Assert.StartsWith("hair preset", hair.ColourSource);
-        // stored hair colours are dark (SixNG hairtone: brown about 19, 13, 10)
+        // stored hair colours are dark (hair tone: brown about 19, 13, 10)
         Assert.True(hair.PointColours![0].X < 0.5f);
 
         var r = loader.Assemble(look.Model, look.Fit, comps);

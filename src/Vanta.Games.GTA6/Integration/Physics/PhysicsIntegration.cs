@@ -9,7 +9,7 @@ using Vanta.Games.GTA6.RPF9;
 namespace Vanta.Games.GTA6.Integration.Physics;
 
 /// <summary>
-/// Feature 08 (fisica): leitor de fisica de fragmentos (fragphys) e de pano / soft body (cloth) do SixNG. Nao ha consumidor no
+/// Feature 08 (fisica): leitor de fisica de fragmentos (fragphys) e de pano / soft body (cloth). Nao ha consumidor no
 /// motor do Vanta (nao existe fisica la); o registro so guarda o gerenciador.
 /// </summary>
 public sealed class PhysicsIntegration : IGta6Integration
@@ -33,7 +33,7 @@ public sealed class PhysicsIntegration : IGta6Integration
         return ClothDecoder.Parse(res, out error);
     }
 
-    /// <summary>Nome do grupo = osso cujo joaat e o hash do grupo (so se bater, como no SixNG).</summary>
+    /// <summary>Nome do grupo = osso cujo joaat e o hash do grupo (so se bater).</summary>
     public static string? GroupName(Group g, IReadOnlyList<string> bones)
     {
         if (g.Bone >= bones.Count) return null;

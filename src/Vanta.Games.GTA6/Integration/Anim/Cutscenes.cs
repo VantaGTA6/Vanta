@@ -23,9 +23,9 @@ public sealed record CutsceneActor(CutsceneActorKind Kind, string Model, bool Fa
 public readonly record struct CutsceneCameraKey(float Time, Vector3 Position, Quaternion Rotation, float FieldOfView);
 
 /// <summary>
-/// Story cutscenes. The catalog is the one SixNG writes for the story pack (<c>pack_story000_story000.cutscenes.json</c>:
+/// Story cutscenes. The catalog of the story pack (<c>pack__story000__story000.cutscenes.json</c>, see <see cref="CutsceneCatalog"/>:
 /// base dictionaries with their section ids); a scene plays after its section dictionaries are joined to the base one
-/// (<see cref="ClipDictionary.Join"/>). Actor kinds follow OpenSix's reading of the animation names
+/// (<see cref="ClipDictionary.Join"/>). Actor kinds are read from the animation names
 /// (<c>&lt;set&gt;_q&lt;bits&gt;@&lt;actor&gt;@&lt;n&gt;@&lt;fps&gt;_&lt;k&gt;</c>).
 /// </summary>
 public static class Cutscenes
@@ -47,7 +47,7 @@ public static class Cutscenes
         return null;
     }
 
-    /// <summary>Reads a SixNG cutscene catalog (dicts: name, id <c>archive@hexoffset</c>, clips, section_ids).</summary>
+    /// <summary>Reads a cutscene catalog (dicts: name, id <c>archive@hexoffset</c>, clips, section_ids).</summary>
     public static List<CutsceneEntry> LoadCatalog(string path)
     {
         using var doc = JsonDocument.Parse(Toc.JsonTocProvider.ReadUtf8(path));
@@ -117,7 +117,7 @@ public static class Cutscenes
         return Actor(animation.Name);
     }
 
-    /// <summary>What a cutscene animation animates, from its name (OpenSix).</summary>
+    /// <summary>What a cutscene animation animates, from its name.</summary>
     public static CutsceneActor Actor(string animationName)
     {
         string n = animationName ?? "";

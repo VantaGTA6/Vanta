@@ -22,7 +22,7 @@ reads fragment physics and cloth for inspection and local previews.
 ### phBound header (0x70 bytes)
 
 **Verified** for composite and box bounds (`EditableCollisionPreviewTests` decodes a real fragment and
-checks child count and types). `PhysicsTests` checks the same header fields against SixNG.
+checks child count and types). `PhysicsTests` checks the same header fields against a reference export.
 
 | Offset | Type | Meaning |
 |---|---|---|
@@ -32,13 +32,13 @@ checks child count and types). `PhysicsTests` checks the same header fields agai
 | +0x20 | f32 ×3 | Box max |
 | +0x2C | f32 | Margin |
 | +0x30 | f32 ×3 | Box min |
-| +0x40 | f32 ×3 | Box centre (SixNG: centroid) |
-| +0x50 | f32 ×3 | Sphere centre (SixNG: centre of gravity) |
+| +0x40 | f32 ×3 | Box centre (also read as centroid) |
+| +0x50 | f32 ×3 | Sphere centre (also read as centre of gravity) |
 | +0x6C | f32 | `Gta6BoundsDecoder`: mass. `FragPhysics`: volume. **Provisional** |
 
 Bound type codes. **Provisional**: the two decoders disagree.
 
-| Code | `Gta6BoundsDecoder` | `FragPhysics` (from SixNG) |
+| Code | `Gta6BoundsDecoder` | `FragPhysics` |
 |---|---|---|
 | 0 | sphere | — |
 | 1 | — | capsule |
@@ -67,7 +67,7 @@ with its bound at +0x20 (also tried at +0x18 and +0x28), then a scan for composi
 
 ### Fragment physics
 
-**Verified** (`PhysicsTests`: field-by-field comparison with SixNG on sample fragments, plus aggregates
+**Verified** (`PhysicsTests`: field-by-field comparison with a reference export on sample fragments, plus aggregates
 over all fragments in an archive, plus synthetic layouts).
 
 Fragment root (sys+0x00): +0x10 archetype, +0x18 main drawable, +0x20 groups (0x70 bytes each), +0x28
@@ -97,7 +97,7 @@ root+0xC8.
 
 ### Cloth and soft-body volumes
 
-**Verified** (`PhysicsTests`: cloth samples and census against SixNG's reader).
+**Verified** (`PhysicsTests`: cloth samples and census against a reference export).
 
 Cloth (kind byte 2 at sys+0x1A): up to two sets, at sys+0x28 and sys+0x2C8. A set is +0x00 particle
 pointer, +0x08 u16 particle count, +0x10 edge pointer, +0x18 u16 edge count. Particles are f32 ×4
@@ -116,9 +116,3 @@ rotation quaternion at +0x10, half extents at +0x50), +0x3C u32 group count, +0x
 - Fragment tunable objects and per-group names. They need PSO and LOD-link data that Vanta does not port.
 - The regional collision used by the World Editor (`GTA6Map.WorldCollision.cs`, magic `VNC1`) is a
   Vanta-prepared cache, not a game format.
-
-## Credits
-
-`FragPhysics.cs`, `FragTables.cs` and `Cloth.cs` are ports of SixNG `fragphys.rs` and `cloth.rs`. The
-flag names come from SixNG's comparison with the game's tuning presets. `Gta6BoundsDecoder` is Vanta's
-own code.

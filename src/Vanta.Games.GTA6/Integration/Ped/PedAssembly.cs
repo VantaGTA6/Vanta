@@ -8,10 +8,9 @@ using Vanta.Games.GTA6.Integration.Names;
 namespace Vanta.Games.GTA6.Integration.Ped;
 
 // Native ped assembly: one rigged character from the decoded drawables of its outfit parts.
-// Ported from SixNG (GPL-3.0, read at commit cee1b17a): outfit.rs `merge_skeletons` (bones shared by name + parent +
-// bind, else renamed `name.N`), export.rs `ped_skin` (a part's own bones hang from the master bone named by the root's
-// parent hash, bind = parent bind x stored local), outfit.rs `rank_entries_lods` (same-name entries ranked as LODs).
-// Result layout as SixNG exports it: one skin, `<part>/geomNN` meshes. See Integration\Ped\NOTICE.md. The rules for what is
+// Skeletons merge across parts (bones shared by name + parent + bind, else renamed `name.N`); a part's own bones hang
+// from the master bone named by the root's parent hash (bind = parent bind x stored local); same-name entries are
+// ranked as LODs. Result layout: one skin, `<part>/geomNN` meshes. The rules for what is
 // "confirmed" versus "provisional" follow the project's identity policy: a heuristic choice is never presented as proof.
 
 /// <summary>How a part of an outfit was identified.</summary>
@@ -43,7 +42,7 @@ public sealed class PedComponent
     /// <summary>Why the loader picked <see cref="Chosen"/> among same-name entries (e.g. "most triangles of 3 same-name entries"); null when it did not.</summary>
     public string? RankedBy { get; private set; }
     public bool Enabled { get; set; } = true;
-    /// <summary>Tint palette row to show (row 0 is the default tint, as SixNG exports it); -1 = default.</summary>
+    /// <summary>Tint palette row to show (row 0 is the default tint); -1 = default.</summary>
     public int TintRow { get; set; } = -1;
     public string? Note { get; set; }
     /// <summary>The covered twin drawn in place of the part (`_cull_00`, `_undertshirt`) when other worn parts hide its layer; null otherwise.</summary>
@@ -160,11 +159,11 @@ public static class PedAssembler
 
     /// <summary>
     /// Merge the enabled parts into one rigged drawable.
-    /// Skeleton: the <paramref name="master"/> ped skeleton (body fragment, SixNG pedskel rule), then each part's own bones.
-    /// Helper-bone attach (SixNG export.rs ped_skin): an own root names its shared parent by joaat (parent_hash); the root
+    /// Skeleton: the <paramref name="master"/> ped skeleton (body fragment), then each part's own bones.
+    /// Helper-bone attach: an own root names its shared parent by joaat (parent_hash); the root
     /// is parented to that master bone and every own bone of that tree gets bind = parentBind * storedBind (column vectors;
     /// here local * parentBind with row vectors). Own trees whose parent_hash is unknown keep their stored bind (unattached).
-    /// Across parts (SixNG outfit.rs merge_skeletons) a bone is shared when name, parent name and bind (1e-4) agree,
+    /// Across parts a bone is shared when name, parent name and bind (1e-4) agree,
     /// otherwise it is added again as "name.partIndex".
     /// Palettes are rewritten to joaat(union bone name): master bone first, then the part's own bone, else 0 (unresolved).
     /// </summary>

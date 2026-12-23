@@ -11,10 +11,10 @@ using Xunit;
 namespace Vanta.Games.GTA6.Integration.Tests.Ai;
 
 /// <summary>
-/// Feature 08 (navmesh). O SixNG nao tem testes de navmesh (0 #[test] em navmesh.rs) e o formato tem campos desconhecidos:
-/// comparar com o SixNG prova a portagem, nao o formato. Por isso ha dois tipos de teste:
+/// Feature 08 (navmesh). Nao ha testes independentes de navmesh e o formato tem campos desconhecidos:
+/// comparar com a referencia prova a decodificacao, nao o formato. Por isso ha dois tipos de teste:
 /// (1) referencia gerada pelo binario Rust: Data\navmesh_ref.jsonl, ver Data\README.md (linha de comando);
-/// (2) invariantes que nao dependem do SixNG (indices &lt; vertices, vertices dentro da caixa do tile).
+/// (2) invariantes que nao dependem da referencia (indices &lt; vertices, vertices dentro da caixa do tile).
 /// </summary>
 [Collection("Ai")] // AiIntegration guarda estado estatico: nao roda em paralelo
 public class NavMeshTests
@@ -52,7 +52,7 @@ public class NavMeshTests
     }
 
     [SkippableFact]
-    public void Tiles_MatchSixngReference()
+    public void Tiles_MatchReference()
     {
         foreach (var r in Refs())
         {
@@ -69,7 +69,7 @@ public class NavMeshTests
         }
     }
 
-    /// <summary>Invariantes sem SixNG: indices dentro dos vertices, 3..15 indices por poligono, vertices dentro do bbox (+ folga de 1 mm de quantizacao).</summary>
+    /// <summary>Invariantes sem a referencia: indices dentro dos vertices, 3..15 indices por poligono, vertices dentro do bbox (+ folga de 1 mm de quantizacao).</summary>
     [SkippableFact]
     public void Tiles_SatisfyInvariants()
     {
@@ -93,7 +93,7 @@ public class NavMeshTests
         }
     }
 
-    /// <summary>O TOC de navmeshes.rpf (dump do SixNG) tem uma entrada de recurso em offset+0x10 de cada tile da referencia.</summary>
+    /// <summary>O TOC de navmeshes.rpf (dump da referencia) tem uma entrada de recurso em offset+0x10 de cada tile da referencia.</summary>
     [SkippableFact]
     public void Tiles_AreListedByTheToc()
     {

@@ -9,7 +9,7 @@ using System.Text.Json;
 namespace Vanta.Games.GTA6.Integration.Script;
 
 /// <summary>
-/// Native names from catalogs the user already has on disk (Vanta code, not ported): a JSON catalog with
+/// Native names from catalogs the user already has on disk (Vanta code): a JSON catalog with
 /// <c>natives</c> or <c>signatures</c> entries of <c>{hash, name, rva[, sig]}</c> (the layout of the Vanta Natives
 /// catalog), or the tab-separated table <see cref="AddNatives"/> reads. Vanta ships no catalog: the paths the user
 /// picks are listed, one a line, in <see cref="SourcesFile"/>.

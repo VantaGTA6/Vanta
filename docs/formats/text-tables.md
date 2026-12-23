@@ -17,7 +17,7 @@ UI uses them yet.
 ## Structure as Vanta reads it
 
 **Verified** (`TextTests`: for every table, the string count and a SHA-256 over `hash=text` lines in
-hash order match SixNG's output, plus sampled strings. Totals over all tables match too. Synthetic
+hash order match a reference export, plus sampled strings. Totals over all tables match too. Synthetic
 tests cover multi-page blobs and markup stripping).
 
 ### Resource header
@@ -47,8 +47,3 @@ whitespace is collapsed. An unmatched `~` is kept. The meaning of individual cod
 - Which language a table belongs to: **Unknown** from the resource alone.
 - Label names: only hashes are stored. Names need the external dictionary.
 - Encrypted entries are not read (none were found among text tables).
-
-## Credits
-
-Ported from SixNG `text.rs` (`is_text_table`, `parse`, `plain`, `read_all`); see
-`Integration/World/NOTICE.md`.

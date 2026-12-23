@@ -13,8 +13,10 @@ namespace Vanta.Games.GTA6;
 
 /// <summary>
 /// Native ped data path: list (catalog), look (wardrobe outfits), parts (archive entries, LOD ranking, own bones),
-/// assembly, preview and in-process export (GLB + strand hair GLB). Needs the game's packs.rpf and the SixNG index
-/// (packs.json, ped_models.json, texture_users, data.json; hair_links.json for strand hair).
+/// assembly, preview and in-process export (GLB + strand hair GLB). Needs the game's packs.rpf and Vanta's index
+/// (packs.json, data.json and the ped tables ped_models.json, texture_users.jsonl.gz, asset_drawables.json, built by
+/// the setup's Build index). Strand hair also needs hair_links.json, which only an imported dumps index has: the exact
+/// asset -> groom links come from the archive's encrypted table of contents.
 /// </summary>
 public sealed class NativePedLoader
 {
@@ -38,7 +40,7 @@ public sealed class NativePedLoader
         Packs = packs; Ped = ped; Index = index; Hair = hair;
     }
 
-    /// <summary>The loader, or null with the reason (no game folder, no SixNG index ...).</summary>
+    /// <summary>The loader, or null with the reason (no game folder, no archive index ...).</summary>
     public static NativePedLoader? TryCreate(string? gameDir, string? indexDir, Rpf9File? packs, out string reason,
         Func<ulong, Texture>? textures = null, Func<ulong, byte[]>? png = null, IReadOnlyDictionary<ulong, Rpf9FileEntry>? byHash = null)
     {
@@ -48,9 +50,12 @@ public sealed class NativePedLoader
             reason = "packs.rpf not found in the game folder.";
             return null;
         }
-        if (string.IsNullOrEmpty(indexDir) || !File.Exists(Path.Combine(indexDir, "packs.json")) || !File.Exists(Path.Combine(indexDir, "ped_models.json")))
+        var ped = new PedIntegration { GameDir = gameDir, IndexDir = indexDir };
+        string? packsJson = ped.IndexFile("packs.json"), models = ped.IndexFile("ped_models.json");
+        if (packsJson is null || models is null)
         {
-            reason = "The SixNG index (work\\index: packs.json, ped_models.json) was not found. Set SIXNG_INDEX, or GTA6.SixngDumps next to tools\\SixNG.";
+            reason = "The ped index is not built yet (" + (packsJson is null ? "packs.rpf index" : "ped model table") +
+                " missing). Open the setup (start Vanta with --setup) and click Build index.";
             return null;
         }
         if (packs is null)
@@ -58,16 +63,15 @@ public sealed class NativePedLoader
             packs = new Rpf9File(Path.Combine(gameDir, "packs.rpf"), "packs.rpf") { IsConsoleTiled = true };
             packs.ReadStructure();
         }
-        var ped = new PedIntegration { GameDir = gameDir, IndexDir = indexDir };
-        var hl = Path.Combine(indexDir, "hair_links.json");
-        return new NativePedLoader(packs, ped, PedPackIndex.Load(Path.Combine(indexDir, "packs.json")), File.Exists(hl) ? HairLinks.Load(hl) : null)
+        var hl = ped.IndexFile("hair_links.json");
+        return new NativePedLoader(packs, ped, PedPackIndex.Load(packsJson), hl is not null ? HairLinks.Load(hl) : null)
         {
             TextureResolver = textures, TexturePng = png, TexturesByHash = byHash,
         };
     }
 
     public List<PedCatalogEntry> Catalog() =>
-        _catalog ??= PedCatalog.Build(Index.DrawableNames, PedLook.LoadModels(Path.Combine(Ped.IndexDir!, "ped_models.json")));
+        _catalog ??= PedCatalog.Build(Index.DrawableNames, PedLook.LoadModels(Ped.IndexFile("ped_models.json")!));
 
     public Look LoadLook(string model) => Ped.LoadLook(model);
 
@@ -80,7 +84,7 @@ public sealed class NativePedLoader
         return _decoded[offset] = (d, own);
     }
 
-    /// <summary>The master skeleton for a body fit (largest copy of the body fragment, as SixNG pedskel does).</summary>
+    /// <summary>The master skeleton for a body fit (largest copy of the body fragment).</summary>
     public (Gta6DecodedSkeleton? Skeleton, string Source) Master(string? fit)
     {
         var body = PedSkeletonSource.BodyFor(fit);
@@ -96,8 +100,8 @@ public sealed class NativePedLoader
 
     /// <summary>
     /// Components of an outfit: each part's same-name archive entries. With several entries (packs ped parts normally have
-    /// three: LOD high/mid/low) they are ranked by vertex count, then index count, then size, then offset (SixNG
-    /// rank_entries_lods); outside strict mode the entry at rank <paramref name="lod"/> is chosen and the part is Provisional.
+    /// three: LOD high/mid/low) they are ranked by vertex count, then index count, then size, then offset;
+    /// outside strict mode the entry at rank <paramref name="lod"/> is chosen and the part is Provisional.
     /// </summary>
     public List<PedComponent> Components(LookOutfit outfit, int lod, bool strict)
     {
@@ -121,7 +125,7 @@ public sealed class NativePedLoader
         c.ChooseByRank(ranked[at].Entry, $"LOD rank {at + 1} of {ranked.Count} same-name entries by vertex count ({ranked[at].Vertices} vertices)");
     }
 
-    /// <summary>Same-name entries ranked as LODs (SixNG rank_entries_lods): vertices, indices, size, offset.</summary>
+    /// <summary>Same-name entries ranked as LODs: vertices, indices, size, offset.</summary>
     List<(PedPartCandidate Entry, long Vertices)> Rank(IReadOnlyList<PedPartCandidate> cands, string name) =>
         cands.Select(x =>
         {
@@ -170,8 +174,8 @@ public sealed class NativePedLoader
         try
         {
             var data = Path.Combine(Ped.GameDir!, "data.rpf");
-            var index = Path.Combine(Ped.IndexDir!, "data.json");
-            if (!File.Exists(data) || !File.Exists(index)) { _hairPresetsError = "data.rpf or the SixNG data.json index not found"; return null; }
+            var index = Ped.IndexFile("data.json");
+            if (!File.Exists(data) || index is null) { _hairPresetsError = "data.rpf or its archive index not found"; return null; }
             _hairPresets = HairPresets.LoadFromData(data, index);
             if (_hairPresets.Presets.Count == 0) { _hairPresetsError = "no hair colour preset found in data.rpf"; _hairPresets = null; }
         }
@@ -190,7 +194,7 @@ public sealed class NativePedLoader
     {
         var pieces = new List<HairPiece>();
         var report = new List<string>();
-        if (Hair is null) { report.Add("hair_links.json not in the SixNG index: no strand hair"); return (pieces, report); }
+        if (Hair is null) { report.Add("no strand hair: the hair links (hair_links.json) need the encrypted archive table and can only come from an imported dumps index"); return (pieces, report); }
         var seen = new HashSet<long>();
         var presets = components.Any(x => x.Part.Strands && x.Enabled) ? HairColours() : null;
         if (presets is null && components.Any(x => x.Part.Strands && x.Enabled)) report.Add($"hair colour: stand-in ({HairPresetsError})");

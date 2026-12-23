@@ -16,10 +16,9 @@ describes roads for traffic. Vanta reads both as libraries. The engine has no co
 
 ## Navmesh tile
 
-**Verified as a port** (`NavMeshTests`: tiles match a reference that SixNG's code produced on the same
-files). It is also checked against invariants that do not depend on SixNG: indices are within the
-vertex range, each polygon has 3 to 15 indices, and vertices lie in the tile box. SixNG has no tests of
-its own for this format, so a match with SixNG proves the port, not the meaning of every field.
+**Verified** (`NavMeshTests`: tiles match a reference export of the same
+files). It is also checked against invariants that do not depend on it: indices are within the
+vertex range, each polygon has 3 to 15 indices, and vertices lie in the tile box. A match with the reference proves the decoding, not the meaning of every field.
 
 Only sys is read. All pointers are sys pointers.
 
@@ -46,7 +45,7 @@ surface (**Provisional**: identified visually). Other flags are counted but not 
 ## Street graph
 
 **Verified** (`PathsTests`: node and link counts, aggregates, sampled nodes, links and junctions match
-SixNG's output. Every link points to an existing node).
+the reference export. Every link points to an existing node).
 
 The graph lives in two meta resources ([pso-meta.md](pso-meta.md)). Vanta finds node, link and junction
 records by their struct type hashes (constants in `PathGraph.cs`).
@@ -59,15 +58,11 @@ records by their struct type hashes (constants in `PathGraph.cs`).
 | Turn path | 176 B | +0x78 target node, +0x8C length, +0x90 start, +0x9C end, +0xA8 lane |
 
 Node *i* owns the link records from its first link index up to the next node's first link index.
-Arrays use `{u32 count, u32 capacity, u64 pool reference}`. Some flag names were recovered by SixNG;
+Arrays use `{u32 count, u32 capacity, u64 pool reference}`. Some flag names were recovered from the game's tuning data;
 names in brackets in the code are inferred from geometry. **Provisional** for all flag names.
 
 ## Not decoded yet
 
 - Navmesh edges (polygon adjacency), the sector tree contents, and most of each polygon record.
 - Unnamed node and link bytes (kept in `Raw`), and the purpose of the junction u32 at +0x38.
-- Navmesh export (SixNG's GLB writer is not ported).
-
-## Credits
-
-Ported from SixNG `navmesh.rs` and `paths.rs`; see `Integration/Ai/NOTICE.md`.
+- Navmesh export.

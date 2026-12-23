@@ -57,8 +57,6 @@ Actual application captures from the Vanta community showcase.
 - Windows 10 or 11, x64, with a Direct3D 11 GPU
 - [.NET 10 SDK](https://dotnet.microsoft.com/)
 - Your own copy of GTA VI (Xbox v1.0.2.1 file layout)
-- Optional: [SixNG](https://github.com/holdmysocks/SixNG) built locally, for the features that read its dumps
-  (names, materials, map, animation and ped data)
 - Optional: Blender 5.x for the add-on
 
 ## Install a release
@@ -70,16 +68,18 @@ Download `Vanta-Explorer-<version>-win-x64.zip` or `Vanta-WorldEditor-<version>-
 
 ## First run
 
-On the first start a setup window asks for:
+On the first start a setup window asks for the **game folder**: the folder of your copy of GTA VI that holds the
+`.rpf` archives, such as `common.rpf`. Then click **Build index** once. Vanta reads the archives itself and keeps the
+result (archive indices, asset names, ped, map, cutscene and shader tables) in `%LOCALAPPDATA%\Vanta\GTA6\index`.
+The first build takes a while and needs about 10 GB of free disk space; it can be stopped and continues where it stopped. Without it the archives still open,
+but names, peds, vehicles, cutscenes, text tables and the map are limited, and the windows say what is missing.
 
-1. **Game folder** (required): the folder of your copy of GTA VI that holds the `.rpf` archives, such as `common.rpf`.
-2. **SixNG dumps folder** (optional): the JSON files SixNG writes from your game copy. They give real asset names,
-   materials, map placements and ped data.
-3. **sixng.exe** (optional): your own SixNG build, used for whole-character export to Blender and the archive tree.
+Under advanced options you can also point to a folder of dumps exported by another tool. It is never required: Vanta
+uses it only for what its own index cannot build (see [Game data](#game-data)).
 
-Each entry is checked as you type and explained in the window. The choices are saved in `Vanta.Settings.ini` next to
-the `.exe`. Start the app with `--setup` to open the window again. The environment variables `GTA6_GAME_DIR`,
-`SIXNG_DUMPS` and `SIXNG_EXE` still work and take precedence when they point to something that exists.
+The choices are saved in `Vanta.Settings.ini` next to the `.exe`. Start the app with `--setup` to open the window
+again. The environment variables `GTA6_GAME_DIR` and `SIXNG_DUMPS` (imported dumps folder) still work and take
+precedence when they point to something that exists. `VANTA_GTA6_INDEX` moves the index folder.
 
 ## Build and run
 
@@ -91,8 +91,7 @@ dotnet build src\Vanta.Explorer\Vanta.Explorer.csproj
 & ".\src\Vanta.Explorer\bin\Debug\net10.0-windows7.0\Vanta.Explorer.exe"
 ```
 
-The `export\` folder at the repository root is git-ignored: keep dumps and exports there. The setup window finds
-`export\sixng_dumps` and `tools\SixNG\target\release\sixng.exe` on its own when they exist.
+The `export\` folder at the repository root is git-ignored: keep dumps and exports there.
 
 To build the release zips (Release build, PDBs without local paths, checked for game data and local paths, plus
 `SHA256SUMS.txt`) into `export\release`:
@@ -136,7 +135,7 @@ imported with it.
 powershell -File tools\verify.ps1
 ```
 
-Tests that need the game, SixNG dumps or reference fixtures are skipped when those are missing. Set the paths with
+Tests that need the game, imported dumps or reference fixtures are skipped when those are missing. Set the paths with
 environment variables (`GTA6_GAME_DIR`, `SIXNG_DUMPS`, `VANTA_TEST_FIXTURES` and others named in the skip
 messages), or put the same keys in a git-ignored `src/Vanta.Games.GTA6.Integration.Tests/TestEnv.local.json`:
 
@@ -152,10 +151,20 @@ test folder's `Data\` (git-ignored) or into `VANTA_TEST_FIXTURES\<Feature>\`.
 Issues and pull requests are welcome. Keep game files, dumps, extracted data and private logs out of them.
 By contributing you agree that your work is licensed under GPL-3.0.
 
-## Credits and licence
+## Game data
+
+Vanta reads files from a copy of the game that you own. Data generated from those files (the index in
+`%LOCALAPPDATA%\Vanta`, TOC dumps, `names.json`, `shader_effects*.json`, map and ped tables, test reference fixtures,
+the hash-name strings file and the learned-name cache `names.local.json`) is not part of this repository and must not
+be distributed.
+
+Vanta does not decrypt the game's encrypted archive tables. A few things exist only there and come only from an
+imported dumps folder when one is set: the exact archive file names (`toc_*.json`), the exact strand-hair links of
+peds, and the story mission and arc names.
+
+## Licence
 
 - **Vanta**: zking0d
-- **SixNG** (holdmysocks, GPL-3.0) and **VIctory** (Marvisak, GPL-3.0): GTA VI formats. See [`NOTICE.md`](NOTICE.md).
 
 Vanta is licensed under the [GNU General Public License v3.0](LICENSE). It is a fan project, not affiliated with or
 endorsed by Rockstar Games or Take-Two Interactive.
@@ -172,7 +181,8 @@ modelos, texturas, materiais, animações e física, edita o mapa e exporta para
 - O repositório não contém arquivos do jogo. Use a sua própria cópia e nunca publique arquivos do jogo, dumps ou
   dados extraídos deles em issues, PRs ou releases.
 - Compile com `dotnet build src\Vanta\Vanta.csproj` (requer Windows x64 e .NET 10 SDK). Na primeira execução uma
-  janela pede a pasta do jogo e, se quiser, a pasta de dumps do SixNG e o `sixng.exe`; abra-a de novo com `--setup`.
+  janela pede a pasta do jogo; clique em **Build index** uma vez (o índice fica em `%LOCALAPPDATA%\Vanta`). Uma
+  pasta de dumps importados é opcional. Abra a janela de novo com `--setup`.
 - Rode os testes com `tools\verify.ps1`. Os testes que dependem do jogo ou de fixtures locais são pulados quando
   esses arquivos não existem.
-- Licença GPL-3.0. Créditos ao SixNG e ao VIctory em [`NOTICE.md`](NOTICE.md).
+- Licença GPL-3.0.

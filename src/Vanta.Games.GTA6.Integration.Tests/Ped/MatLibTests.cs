@@ -13,7 +13,7 @@ public class MatLibTests
 {
     static string Work => Path.Combine(TestEnv.DumpsDir, "..", "..", "tools", "SixNG", "work", "index");
 
-    // ---- sem jogo (vetores de matlib.rs) ----
+    // ---- sem jogo (vetores fixos) ----
 
     [Fact]
     public void Rgba_IsLittleEndianAbgr()
@@ -39,7 +39,7 @@ public class MatLibTests
         Assert.Null(MatLib.PartTypeName("00000001"));
     }
 
-    // ---- contra o jogo e o SixNG: material_presets.json (gerado por `sixng materials`) ----
+    // ---- contra o jogo e a referencia: material_presets.json (gerado pela exportacao de referencia) ----
 
     static MatLib? _lib;
     internal static MatLib Lib()
@@ -47,12 +47,12 @@ public class MatLibTests
         TestEnv.RequireGame();
         new NamesIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null!);
         var idx = Path.Combine(Work, "data.json");
-        Skip.IfNot(File.Exists(idx) && File.Exists(Path.Combine(Work, "material_presets.json")), "Indices do SixNG (data.json, material_presets.json) ausentes");
+        Skip.IfNot(File.Exists(idx) && File.Exists(Path.Combine(Work, "material_presets.json")), "Indices importados (data.json, material_presets.json) ausentes");
         return _lib ??= MatLib.LoadFromData(Path.Combine(TestEnv.GameDir, "data.rpf"), idx);
     }
 
     [SkippableFact]
-    public void Library_LoadsThePresetsTheSixngIndexListed()
+    public void Library_LoadsThePresetsTheReferenceIndexListed()
     {
         var lib = Lib();
         using var doc = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Work, "material_presets.json")));
@@ -60,12 +60,12 @@ public class MatLibTests
         int n = presets.EnumerateObject().Count();
         Assert.True(lib.Presets.Count >= n, $"presets {lib.Presets.Count} x indice {n}");
         Assert.True(lib.Base.Count > 5000);
-        // bibliotecas lidas: roupas (7.994 base / 13.071 presets) + armas (556 / 2.635), segundo o proprio SixNG
+        // bibliotecas lidas: roupas (7.994 base / 13.071 presets) + armas (556 / 2.635), segundo a propria referencia
         Assert.Equal(n, lib.Presets.Count);
     }
 
     [SkippableFact]
-    public void Colours_Surfaces_AndTiles_MatchSixngForEveryPreset()
+    public void Colours_Surfaces_AndTiles_MatchReferenceForEveryPreset()
     {
         var lib = Lib();
         using var doc = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Work, "material_presets.json")));
@@ -117,7 +117,7 @@ public class MatLibTests
     }
 
     [SkippableFact]
-    public void Lucia_PresetColours_MatchSixngPedLook()
+    public void Lucia_PresetColours_MatchReferencePedLook()
     {
         var lib = Lib();
         using var look = PedRef.Json("ped_look.json");

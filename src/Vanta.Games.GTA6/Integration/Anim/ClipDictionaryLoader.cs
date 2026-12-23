@@ -10,7 +10,7 @@ using Vanta.Games.GTA6.RPF9;
 
 namespace Vanta.Games.GTA6.Integration.Anim;
 
-/// <summary>Um dicionario de clipes dentro de um archive: nome e offset do recurso (o mesmo "anim.rpf@&lt;offset hex&gt;" do SixNG).</summary>
+/// <summary>Um dicionario de clipes dentro de um archive: nome e offset do recurso (id "anim.rpf@&lt;offset hex&gt;").</summary>
 public sealed record ClipDictionaryEntry(string Name, long Offset)
 {
     public string Id(string archiveStem = "anim") => $"{archiveStem}.rpf@{Offset:x}";
@@ -18,9 +18,9 @@ public sealed record ClipDictionaryEntry(string Name, long Offset)
 
 /// <summary>
 /// Le os bytes de um recurso crClipDictionary de um RPF9 (cadeia de streams zlib alinhados a 16 bytes a partir do offset do
-/// recurso; sistema e graficos colados, como <c>dictionary_bytes</c> do SixNG) e lista os dicionarios de um archive pelo TOC.
+/// recurso; sistema e graficos colados) e lista os dicionarios de um archive pelo TOC.
 /// shortcut: so streams zlib; uma pagina grafica pequena guardada sem compressao depois do ultimo stream nao e lida
-/// (o SixNG tambem so le os streams do indice). Subir para a leitura de paginas do TOC se aparecer um dicionario assim.
+/// Subir para a leitura de paginas do TOC se aparecer um dicionario assim.
 /// </summary>
 public static class ClipDictionaryLoader
 {
@@ -129,7 +129,7 @@ public static class ClipDictionaryLoader
     }
 
     /// <summary>
-    /// Dicionarios entre as entradas de recurso do TOC (offset do recurso = offset da entrada + 0x10, como nos ids do SixNG).
+    /// Dicionarios entre as entradas de recurso do TOC (offset do recurso = offset da entrada + 0x10).
     /// <paramref name="take"/> &gt; 0 limita quantas entradas olhar (a partir de <paramref name="skip"/>).
     /// </summary>
     public static List<ClipDictionaryEntry> List(string archivePath, TocArchive toc, int skip = 0, int take = 0)

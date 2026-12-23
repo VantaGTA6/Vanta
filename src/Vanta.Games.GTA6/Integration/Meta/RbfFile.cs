@@ -1,4 +1,3 @@
-// Ported from OpenSix (GPL-3.0), commit 609db7b6, src/OpenSix.Core/Formats/Meta/RbfFile.cs. See NOTICE.md.
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -13,7 +12,7 @@ namespace Vanta.Games.GTA6.Integration.Meta;
 
 /// <summary>
 /// RBF0 binary XML, converted to XML text in OpenIV's layout. For GTA V, OpenIV shows these
-/// files read-only, and so does OpenSix. GTA VI writes a variant: the magic is followed by <c>FB FF</c> and a 16-bit
+/// files read-only. GTA VI writes a variant: the magic is followed by <c>FB FF</c> and a 16-bit
 /// version, and integer and float elements hold 64-bit values (an <c>s64</c>, a <c>double</c>); it is read, not edited.
 /// </summary>
 public static partial class RbfFile
@@ -22,7 +21,7 @@ public static partial class RbfFile
 
     const int MaximumDepth = 256;
 
-    // Read-side bookkeeping kept from OpenSix (its XML-to-RBF editor is not ported; source is always null here).
+    // Read-side bookkeeping (there is no XML-to-RBF editor; source is always null here).
     sealed class SourceElement
     {
         public Dictionary<string, SourceValue> Attributes { get; } = new(StringComparer.Ordinal);

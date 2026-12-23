@@ -107,14 +107,96 @@ public class CutsceneTests
         Assert.Empty(Cutscenes.SampleCamera(d, c));
     }
 
+    [Theory]
+    [InlineData("cin@air_beach_ext_p1_t05_x1-3", "air_beach_ext_p1_t05_x1", 3)]
+    [InlineData("cin@air_beach_ext_p1_t05", "air_beach_ext_p1_t05", null)]
+    [InlineData("cine@cine@crowd_a-12", "cine@crowd_a", 12)]
+    [InlineData("cin@scene-", "scene-", null)]
+    public void DictName_SplitsSceneAndSection(string name, string scene, int? section)
+    {
+        var p = CutsceneCatalog.ParseDictName(name);
+        Assert.NotNull(p);
+        Assert.Equal(scene, p!.Value.Scene);
+        Assert.Equal(section, p.Value.Section);
+    }
+
+    [Theory]
+    [InlineData("cin@")]
+    [InlineData("amb@walk")]
+    [InlineData(null)]
+    public void DictName_RejectsOtherNames(string name) => Assert.Null(CutsceneCatalog.ParseDictName(name));
+
+    static string _builtCatalog;
+
+    /// <summary>The catalog built from the archive index of the story pack (built once per run into a temp file).</summary>
+    internal static string BuiltCatalog()
+    {
+        TestEnv.RequireGame();
+        if (_builtCatalog != null && File.Exists(_builtCatalog)) return _builtCatalog;
+        string archive = Path.Combine(TestEnv.GameDir, "pack", "story000", "story000.rpf");
+        Skip.IfNot(File.Exists(archive), "story pack not present");
+        var ix = Vanta.Games.GTA6.Integration.Index.ArchiveIndexes.Get(CutsceneCatalog.StoryArchive, archive);
+        Skip.If(ix == null, "No archive index of pack/story000/story000.rpf");
+        var dicts = CutsceneCatalog.Scan(archive, ix);
+        string path = Path.Combine(Path.GetTempPath(), $"vanta_{Guid.NewGuid():N}_{CutsceneCatalog.FileName()}");
+        CutsceneCatalog.Save(path, CutsceneCatalog.StoryArchive, dicts);
+        return _builtCatalog = path;
+    }
+
+    /// <summary>The catalog built from the archive index has the reference catalog's dictionaries, clips and sections.</summary>
+    [SkippableFact]
+    public void Game_CatalogFromIndex_MatchesReference()
+    {
+        string reference = TestEnv.Setting("SIXNG_CUTSCENES");
+        Skip.If(reference.Length == 0 || !File.Exists(reference), "No reference cutscene catalog (set SIXNG_CUTSCENES).");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        string built = BuiltCatalog();
+        _out.WriteLine($"built in {sw.Elapsed.TotalSeconds:F0} s: {built}");
+        using var a = JsonDocument.Parse(File.ReadAllBytes(reference));
+        using var b = JsonDocument.Parse(File.ReadAllBytes(built));
+        var want = a.RootElement.GetProperty("dicts").EnumerateArray().ToList();
+        var got = b.RootElement.GetProperty("dicts").EnumerateArray().ToList();
+        _out.WriteLine($"reference {want.Count} dictionaries, built {got.Count}");
+        Assert.Equal(want.Count, got.Count);
+        string[] Arr(JsonElement e, string p) => e.TryGetProperty(p, out var v) ? v.EnumerateArray().Select(x => x.GetString()).ToArray() : Array.Empty<string>();
+        int diffs = 0;
+        for (int i = 0; i < want.Count; i++)
+        {
+            var w = want[i]; var g = got[i];
+            foreach (var p in new[] { "name", "id" })
+                if (w.GetProperty(p).GetString() != g.GetProperty(p).GetString() && diffs++ < 10) _out.WriteLine($"{i} {p}: {w.GetProperty(p)} != {g.GetProperty(p)}");
+            foreach (var p in new[] { "clips", "section_ids", "streamed", "unjoined" })
+                if (!Arr(w, p).SequenceEqual(Arr(g, p)) && diffs++ < 10) _out.WriteLine($"{w.GetProperty("name")} {p} differ");
+            foreach (var p in new[] { "adopted_sections", "windows_streamed", "windows_missing" })
+                if (w.GetProperty(p).GetInt32() != g.GetProperty(p).GetInt32() && diffs++ < 10) _out.WriteLine($"{w.GetProperty("name")} {p}: {w.GetProperty(p)} != {g.GetProperty(p)}");
+        }
+        Assert.Equal(0, diffs);
+        Assert.Equal(want.Count, Cutscenes.LoadCatalog(built).Count);
+    }
+
     // ---- game files: one story cutscene with its sections joined ----
+
+    /// <summary>The Explorer's Cutscenes section: filled from Vanta's own index, scenes open.</summary>
+    [SkippableFact]
+    public void Game_SectionListsScenesOfVantasIndex()
+    {
+        TestEnv.RequireGame();
+        string own = Path.Combine(Vanta.Games.GTA6.Integration.Index.IndexStore.Folder, CutsceneCatalog.FileName());
+        Skip.IfNot(File.Exists(own), "cutscene catalog not built");
+        var manager = new Vanta.Games.GTA6.RPF9.Rpf9FileManager(new GTA6Game()) { Folder = TestEnv.GameDir };
+        manager.InitArchives(new[] { Path.Combine(TestEnv.GameDir, "pack", "story000", "story000.rpf") });
+        manager.CutsceneCatalogPath = own;
+        var list = manager.ListCutscenes();
+        _out.WriteLine(manager.CutsceneCatalogStatus);
+        Assert.True(list.Count > 1000);
+        Assert.NotEmpty(manager.ReadCutscene("cin@air_beach_ext_p1_t05").Actors);
+    }
 
     [SkippableFact]
     public void Game_SceneJoinsSectionsAndHasActorsAndCamera()
     {
         TestEnv.RequireGame();
-        string catalog = TestEnv.Setting("SIXNG_CUTSCENES");
-        Skip.If(catalog.Length == 0 || !File.Exists(catalog), "No cutscene catalog (set SIXNG_CUTSCENES).");
+        string catalog = BuiltCatalog();
         var list = Cutscenes.LoadCatalog(catalog);
         Assert.True(list.Count > 100);
         var e = list.FirstOrDefault(x => x.Name == "cin@air_beach_ext_p1_t05") ?? list.First(x => x.Sections.Count > 0 && x.Clips.Any(c => c.StartsWith("rs_camera")));
@@ -156,8 +238,7 @@ public class CutsceneTests
     public void Game_ProviderListsReadsAndExportsCamera()
     {
         TestEnv.RequireGame();
-        string catalog = TestEnv.Setting("SIXNG_CUTSCENES");
-        Skip.If(catalog.Length == 0 || !File.Exists(catalog), "No cutscene catalog (set SIXNG_CUTSCENES).");
+        string catalog = BuiltCatalog();
         var manager = new RPF9.Rpf9FileManager(new GTA6Game()) { Folder = TestEnv.GameDir };
         manager.InitArchives(new[] { Path.Combine(TestEnv.GameDir, "levels.rpf") });
         Vanta.Core.Engine.ICutsceneProvider provider = manager;

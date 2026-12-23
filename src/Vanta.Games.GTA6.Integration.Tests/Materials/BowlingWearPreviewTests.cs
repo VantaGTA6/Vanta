@@ -15,8 +15,7 @@ public class BowlingWearPreviewTests
     public void RealSecondaryTexture_OptInPreservesTintAndUsesSecondUv()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        new MaterialsIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var (s,g)=TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(0x104a6d6010L);
         var d=Gta6DrawableDecoder.DecodeDrawable(s,g,"prop_am_bowling_ball_01a");
         var archive=TestEnv.OpenArchive(TestEnv.FindTtpf("ttdb_props_1_3"));

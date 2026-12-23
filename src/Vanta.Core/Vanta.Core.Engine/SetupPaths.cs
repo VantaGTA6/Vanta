@@ -6,10 +6,11 @@ using System.Linq;
 namespace Vanta.Core.Engine;
 
 /// <summary>
-/// The external folders and tools Vanta needs, shared by Vanta.exe and Vanta.Explorer.exe: the game folder
-/// (kept by each <see cref="Game"/>), the SixNG dumps folder and sixng.exe. Values come from the first-run
-/// setup window and are saved in Vanta.Settings.ini; the environment variables GTA6_GAME_DIR, SIXNG_DUMPS
-/// and SIXNG_EXE still take precedence when they point to something that exists.
+/// The folders Vanta needs, shared by Vanta.exe and Vanta.Explorer.exe: the game folder (kept by each
+/// <see cref="Game"/>) and, optionally, a folder of imported dumps (data built by another tool; Vanta builds its own
+/// index from the game files, see <see cref="GameIndexer"/>, and reads imported dumps only for what it cannot build).
+/// Values come from the setup window and are saved in Vanta.Settings.ini; the environment variables GTA6_GAME_DIR and
+/// SIXNG_DUMPS still take precedence when they point to something that exists.
 /// <para>
 /// The integrations read those environment variables, so <see cref="ApplyToEnvironment"/> publishes the saved
 /// values as process-level variables at startup. This class has no UI: the window is Vanta.Forms.SetupWizard.
@@ -21,14 +22,8 @@ public static class SetupPaths
 
 	public const string DumpsVariable = "SIXNG_DUMPS";
 
-	public const string SixngExeVariable = "SIXNG_EXE";
-
-	public const string SixngDirVariable = "SIXNG_DIR";
-
 	/// <summary>Same key as GTA6Game.DumpsFolderSetting, so existing settings files keep working.</summary>
 	public static readonly Setting DumpsFolderSetting = Settings.Register("GTA6.SixngDumps", SettingType.String, string.Empty);
-
-	public static readonly Setting SixngExeSetting = Settings.Register("GTA6.SixngExe", SettingType.String, string.Empty);
 
 	/// <summary>True once the setup window was completed (or dismissed with a valid game folder).</summary>
 	public static readonly Setting SetupDoneSetting = Settings.Register("Vanta.SetupDone", SettingType.Bool, false);
@@ -42,8 +37,6 @@ public static class SetupPaths
 	}
 
 	public static string DumpsFolder => Clean(DumpsFolderSetting.GetString());
-
-	public static string SixngExe => Clean(SixngExeSetting.GetString());
 
 	public static bool SetupDone => SetupDoneSetting.GetBool();
 
@@ -63,7 +56,7 @@ public static class SetupPaths
 	}
 
 	/// <summary>
-	/// A SixNG dumps folder holds at least one of: names.json, toc_*.json, shader_effects.json or a map folder.
+	/// An imported dumps folder holds at least one of: names.json, toc_*.json, shader_effects.json, an index folder or a map folder.
 	/// </summary>
 	public static Status CheckDumpsFolder(string folder, out string detail)
 	{
@@ -83,92 +76,24 @@ public static class SetupPaths
 		int tocs = SafeCount(folder, "toc_*.json");
 		if (tocs > 0) found.Add(tocs == 1 ? "1 TOC file" : tocs + " TOC files");
 		if (File.Exists(Path.Combine(folder, "shader_effects.json"))) found.Add("shader_effects.json");
+		if (Directory.Exists(Path.Combine(folder, "index"))) found.Add("index");
 		if (Directory.Exists(Path.Combine(folder, "map"))) found.Add("map");
 		if (found.Count == 0)
 		{
-			detail = "No SixNG dump files here (expected names.json, toc_*.json, shader_effects.json or a map folder).";
+			detail = "No dump files here (expected names.json, toc_*.json, shader_effects.json, an index or a map folder).";
 			return Status.Invalid;
 		}
 		detail = "Found " + string.Join(", ", found) + ".";
 		return Status.Ok;
 	}
 
-	/// <summary>sixng.exe must exist and be named sixng.exe. Reports whether a SixNG index (work\index) sits next to it.</summary>
-	public static Status CheckSixngExe(string path, out string detail)
-	{
-		path = Clean(path);
-		if (path.Length == 0)
-		{
-			detail = "Not set (optional).";
-			return Status.Missing;
-		}
-		if (Directory.Exists(path))
-		{
-			detail = "This is a folder: pick the sixng.exe file itself (usually target\\release\\sixng.exe).";
-			return Status.Invalid;
-		}
-		if (!File.Exists(path))
-		{
-			detail = "File not found.";
-			return Status.Invalid;
-		}
-		if (!string.Equals(Path.GetFileName(path), "sixng.exe", StringComparison.OrdinalIgnoreCase))
-		{
-			detail = "This is not sixng.exe.";
-			return Status.Invalid;
-		}
-		detail = FindIndexNear(path) != null
-			? "Found, with a SixNG index (work\\index)."
-			: "Found. No work\\index next to it yet: run `sixng index` once to enable the archive tree by name.";
-		return Status.Ok;
-	}
-
-	/// <summary>First parent folder of sixng.exe that holds work\index, like SixngIndexTree.FindIndexDir.</summary>
-	public static string FindIndexNear(string sixngExe)
-	{
-		string dir = Path.GetDirectoryName(Clean(sixngExe));
-		for (var d = string.IsNullOrEmpty(dir) ? null : new DirectoryInfo(dir); d != null; d = d.Parent)
-		{
-			string p = Path.Combine(d.FullName, "work", "index");
-			if (Directory.Exists(p)) return p;
-		}
-		return null;
-	}
-
-	/// <summary>Best guess for the dumps folder: SIXNG_DUMPS, the saved setting, else an export\sixng_dumps above the app.</summary>
-	public static string DetectDumpsFolder(string startDir = null)
+	/// <summary>The imported dumps folder when one is configured: SIXNG_DUMPS, else the saved setting. Never guessed.</summary>
+	public static string DetectDumpsFolder()
 	{
 		string env = Clean(Environment.GetEnvironmentVariable(DumpsVariable));
 		if (CheckDumpsFolder(env, out _) == Status.Ok) return env;
 		if (CheckDumpsFolder(DumpsFolder, out _) == Status.Ok) return DumpsFolder;
-		for (var dir = new DirectoryInfo(startDir ?? AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-		{
-			string dumps = Path.Combine(dir.FullName, "export", "sixng_dumps");
-			if (CheckDumpsFolder(dumps, out _) == Status.Ok) return dumps;
-		}
 		return null;
-	}
-
-	/// <summary>Best guess for sixng.exe: SIXNG_EXE, the saved setting, SIXNG_DIR\target\release, else tools\SixNG next to the dumps.</summary>
-	public static string DetectSixngExe(string dumpsFolder = null)
-	{
-		var candidates = new List<string>
-		{
-			Clean(Environment.GetEnvironmentVariable(SixngExeVariable)),
-			SixngExe,
-		};
-		string sixngDir = Clean(Environment.GetEnvironmentVariable(SixngDirVariable));
-		if (sixngDir.Length > 0) candidates.Add(Path.Combine(sixngDir, "target", "release", "sixng.exe"));
-		dumpsFolder = Clean(dumpsFolder);
-		if (dumpsFolder.Length > 0)
-		{
-			try
-			{
-				candidates.Add(Path.GetFullPath(Path.Combine(dumpsFolder, "..", "..", "tools", "SixNG", "target", "release", "sixng.exe")));
-			}
-			catch (Exception) { }
-		}
-		return candidates.FirstOrDefault(c => CheckSixngExe(c, out _) == Status.Ok);
 	}
 
 	/// <summary>
@@ -181,7 +106,6 @@ public static class SetupPaths
 		var applied = new List<string>();
 		Publish(GameDirVariable, Clean(gameFolder), Directory.Exists, applied);
 		Publish(DumpsVariable, DumpsFolder, d => CheckDumpsFolder(d, out _) == Status.Ok, applied);
-		Publish(SixngExeVariable, SixngExe, e => CheckSixngExe(e, out _) == Status.Ok, applied);
 		return applied;
 	}
 

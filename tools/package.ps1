@@ -7,8 +7,8 @@
   - Builds with `dotnet build` (not `dotnet publish`, which once dropped the GTA VI plugin) into a
     clean, git-ignored folder under export\package, with deterministic, path-mapped output: PDBs and
     DLLs carry /_/ instead of the local checkout path.
-  - Copies only an allow-list of files (exe, dll, pdb, deps.json, runtimeconfig.json) plus LICENSE,
-    NOTICE.md and a short README.txt. Settings, logs, font caches, the hash-name strings file and any
+  - Copies only an allow-list of files (exe, dll, pdb, deps.json, runtimeconfig.json) plus LICENSE
+    and a short README.txt. Settings, logs, font caches, the hash-name strings file and any
     other local or game-derived file are never packed.
   - Verifies every zip after writing it: lists each entry, refuses game-data or local-file names and
     refuses any entry whose bytes contain the checkout path, the user profile path or the user name.
@@ -152,7 +152,6 @@ foreach ($app in $apps) {
         Get-ChildItem -LiteralPath $bin -Filter $pat -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $stage }
     }
     Copy-Item -LiteralPath (Join-Path $root "LICENSE") -Destination $stage
-    Copy-Item -LiteralPath (Join-Path $root "NOTICE.md") -Destination $stage
     $readme = @"
 $($app.Title) $Version (win-x64)
 Built from commit $commit of https://github.com/VantaGTA6/Vanta
@@ -163,15 +162,14 @@ Requirements
 - Your own copy of GTA VI. Vanta ships no game files.
 
 First run
-Start $($app.Exe). The setup window asks for:
-1. the game folder (the folder with the game's .rpf files, such as common.rpf) - required;
-2. the SixNG dumps folder - optional, enables names, materials, map and ped data;
-3. sixng.exe - optional, enables whole-character export to Blender.
+Start $($app.Exe). The setup window asks for the game folder (the folder with the game's .rpf files,
+such as common.rpf), then click Build index once: Vanta reads the archives and keeps the index in
+%LOCALAPPDATA%\Vanta (it takes a while the first time; it can be stopped and continued).
 The choices are saved in Vanta.Settings.ini next to the .exe. Start $($app.Exe) --setup to change them later.
-The environment variables GTA6_GAME_DIR, SIXNG_DUMPS and SIXNG_EXE, when set, still take precedence.
+The environment variable GTA6_GAME_DIR, when set, still takes precedence.
 
 Never share game files, dumps or data generated from them.
-Licence: GPL-3.0, see LICENSE. Credits: NOTICE.md.
+Licence: GPL-3.0, see LICENSE.
 "@
     [IO.File]::WriteAllText((Join-Path $stage "README.txt"), $readme.Replace("`r`n", "`n").Replace("`n", "`r`n"), (New-Object Text.UTF8Encoding($false)))
 

@@ -6,10 +6,6 @@ using Vanta.Games.GTA6.Integration.Names;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/meta7a.rs (Meta::parse, objects, ptr, value, object, field_name,
-// asset_id via NameHash.AssetId). Ver Integration\Ped\NOTICE.md.
-// Nao portado: placements/entidades de mapa, schema/dump, mapas PSO 0x75 alem do basico.
-
 /// <summary>Recurso de metadados auto-descritivo (PRD0, tipo 0x7a): esquema proprio + blocos de instancias.</summary>
 public sealed class Meta7a
 {
@@ -18,7 +14,11 @@ public sealed class Meta7a
 
     readonly PedResource _r;
     bool _pso;
+    /// <summary>The bytes the schema and blocks refer to (system page, with the graphics pages appended when present).</summary>
+    public PedResource Resource => _r;
     public Dictionary<uint, StructDef> Structs { get; } = new();
+    /// <summary>PSO only: the full 64-bit schema hash of each struct (keyed by its low 32 bits, the key of <see cref="Structs"/>).</summary>
+    public Dictionary<uint, ulong> PsoHashes { get; } = new();
     /// <summary>(hash da struct, tamanho em bytes, offset em sys; -1 = bloco fora das paginas lidas)</summary>
     public List<(uint Hash, uint Size, int Off)> Blocks { get; } = new();
     /// <summary>Paginas graficas anexadas a sys neste offset (0 = nenhuma).</summary>
@@ -27,7 +27,7 @@ public sealed class Meta7a
     static readonly string[] Known = { "name", "position", "rotation", "flags", "extensions", "entities", "parent", "block", "guid", "scale", "instances", "archetypes", "archetype" };
     static Dictionary<uint, string>? _known, _derived, _lower;
 
-    /// <summary>Nome por hash para valores de tag: dicionario de nomes, depois as listas embutidas do SixNG (DERIVED_EXACT e DERIVED); null sem nome.</summary>
+    /// <summary>Nome por hash para valores de tag: dicionario de nomes, depois as listas embutidas (nomes exatos e em minusculas); null sem nome.</summary>
     public static string? LookupName(uint h)
     {
         var n = NamesIntegration.Dictionary?.Lookup(h, NameContext.Field);
@@ -108,7 +108,11 @@ public sealed class Meta7a
         return off < size && o != -1 ? (h, o + (int)off) : null;
     }
 
-    (uint, int)? Ptr(ulong v)
+    /// <summary>
+    /// A pointer field: a pool reference (1-based block index in bits 0..11, byte offset from bit 20) first, else a
+    /// real system / graphics pointer. Returns (struct hash of the block, 0 for a real pointer; offset).
+    /// </summary>
+    public (uint, int)? Ptr(ulong v)
     {
         if (PoolRef(v) is { } p) return p;
         if (!_pso && MetaOff(v) is int o) return (0, o);
@@ -320,7 +324,7 @@ public sealed class Meta7a
 
     public static bool IsPso(byte[] d) => d.Length >= 4 && d[0] == 'P' && d[1] == 'S' && d[2] == 'I' && d[3] == 'N';
 
-    /// <summary>Le um arquivo PSO (port de pso.rs::parse): esquema LSCH, blocos PSIN; ponteiros sao so referencias de pool.</summary>
+    /// <summary>Le um arquivo PSO : esquema LSCH, blocos PSIN; ponteiros sao so referencias de pool.</summary>
     public static Meta7a? ParsePso(byte[] d)
     {
         var sec = PsoSections(d);
@@ -347,6 +351,7 @@ public sealed class Meta7a
             k += 16 * mc;
             uint h32 = (uint)h;
             m.Structs[h32] = new StructDef(h32, size, members);
+            m.PsoHashes[h32] = h;
         }
         var tab = new List<(uint, uint)>();
         int o = 8;

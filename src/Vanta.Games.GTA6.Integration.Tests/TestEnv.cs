@@ -49,7 +49,7 @@ public static class TestEnv
         Xunit.Skip.IfNot(HasGame, "Game folder not found (set GTA6_GAME_DIR).");
 
     public static void RequireDumps() =>
-        Xunit.Skip.IfNot(DumpsDir.Length > 0 && Directory.Exists(DumpsDir), "SixNG dumps not found (set SIXNG_DUMPS).");
+        Xunit.Skip.IfNot(DumpsDir.Length > 0 && Directory.Exists(DumpsDir), "Imported dumps not found (set SIXNG_DUMPS).");
 
     /// <summary>
     /// Folder of the reference fixtures for the test file that calls it. These fixtures hold data generated from the

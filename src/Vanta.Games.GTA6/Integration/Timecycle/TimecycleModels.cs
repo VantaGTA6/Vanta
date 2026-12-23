@@ -8,8 +8,6 @@ using System.Text.Json.Nodes;
 
 namespace Vanta.Games.GTA6.Integration.Timecycle;
 
-// Port de SixNG (GPL-3.0), commit 9a248114: crates/sixng-core/src/timecycle.rs (DocKind, Modifier, Axis, Cycle, time_samples, to_json). Ver Integration\World\NOTICE.md.
-
 public enum DocKind { Modifiers, Cycle, TimeSamples, Weather, CustomClouds, FileList }
 
 /// <summary>Variavel -> numeros do registro, em ordem de arquivo.</summary>

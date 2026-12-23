@@ -14,7 +14,7 @@ public class PaletteTests
     {
         TestEnv.RequireGame();
         var work = Path.GetFullPath(Path.Combine(TestEnv.DumpsDir, "..", "..", "tools", "SixNG", "work", "index"));
-        Skip.IfNot(File.Exists(Path.Combine(work, "textures.json")), "textures.json do SixNG ausente");
+        Skip.IfNot(File.Exists(Path.Combine(work, "textures.json")), "textures.json importado ausente");
         return _p ??= PedPalettes.Load(Path.Combine(TestEnv.GameDir, "textures.rpf"), Path.Combine(work, "textures.json"));
     }
 
@@ -24,8 +24,8 @@ public class PaletteTests
         var ps = Palettes();
         Assert.True(ps.Count >= 20, $"paletas: {ps.Count}");
         Assert.True(ps.ContainsKey(NameHash.Joaat(PedTint.DefaultPalette)));
-        // Sem o SixNG para comparar a paleta, o teste e de layout: com o untile errado, texels vizinhos de uma linha seriam
-        // ruido; com o certo, cada linha e uma rampa lisa do escuro ao claro nos texels 2..55 (pedtint.rs).
+        // Sem a referencia para comparar a paleta, o teste e de layout: com o untile errado, texels vizinhos de uma linha seriam
+        // ruido; com o certo, cada linha e uma rampa lisa do escuro ao claro nos texels 2..55.
         var bad = new System.Collections.Generic.List<string>();
         int ped = 0;
         foreach (var (h, p) in ps)
@@ -59,7 +59,7 @@ public class PaletteTests
         for (byte row = 0; row < 255; row++) if (L(pal.Sample(row, 0)) <= L(pal.Sample(row, 255))) ok++;
         Assert.True(ok > 240, $"linhas escuro->claro: {ok}/255");
 
-        // o proprio SixNG mediu: a linha tint 0 no tom medio concorda com a tag de cor em ~61% (vstation_generic 68%)
+        // a propria referencia mediu: a linha tint 0 no tom medio concorda com a tag de cor em ~61% (vstation_generic 68%)
         using var look = PedRef.Json("ped_look.json");
         int tagged = 0, agree = 0;
         foreach (var o in look.RootElement.GetProperty("look").GetProperty("outfits").EnumerateArray())
@@ -72,7 +72,7 @@ public class PaletteTests
                 if (PedTint.NearestWord(pp.Sample(spec.Rows[0], 128)) == ct.GetString()) agree++;
             }
         Assert.True(tagged > 100, $"pecas com tint e tag: {tagged}");
-        // shortcut: o SixNG mediu 61% (vstation_generic 68%) em 48 mil itens com tag; nas pecas da Lucia (tints reais) a concordancia e menor
+        // shortcut: a referencia mediu 61% (vstation_generic 68%) em 48 mil itens com tag; nas pecas da Lucia (tints reais) a concordancia e menor
         // (preto/branco caem em "grey" no tom medio). Aqui so se checa que a paleta decodificada da sinal de cor, nao ruido.
         Assert.True(agree / (double)tagged > 0.2, $"concordancia {agree}/{tagged}");
         Assert.Equal(92, agree);

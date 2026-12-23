@@ -12,7 +12,10 @@ public class GTA6Game : Game, ILocalPedWardrobeProvider, ILocalParticlePreviewPr
 
 	public static Setting TocTreeSetting = Settings.Register("GTA6.TocTree", SettingType.Bool, false);
 
-	/// <summary>Pasta dos dumps do SixNG: a variavel SIXNG_DUMPS vence a Setting.</summary>
+	/// <summary>
+	/// Optional folder of imported dumps (data built outside Vanta, only used where Vanta cannot build it itself):
+	/// SIXNG_DUMPS wins over the setting. Null or empty when none is configured.
+	/// </summary>
 	public static string DumpsFolder
 	{
 		get
@@ -20,15 +23,11 @@ public class GTA6Game : Game, ILocalPedWardrobeProvider, ILocalParticlePreviewPr
 			string env = System.Environment.GetEnvironmentVariable("SIXNG_DUMPS");
 			if (Directory.Exists(env)) return env;
 			string configured = DumpsFolderSetting.GetString();
-			if (Directory.Exists(configured)) return configured;
-			for (var dir = new DirectoryInfo(System.AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-			{
-				string dumps = Path.Combine(dir.FullName, "export", "sixng_dumps");
-				if (Directory.Exists(dumps)) return dumps;
-			}
-			return configured;
+			return Directory.Exists(configured) ? configured : null;
 		}
 	}
+
+	public override GameIndexer Indexer { get; } = new Integration.Index.Gta6Indexer();
 
 	public static Setting GameEnabledSetting = Settings.Register("GTA6.Enabled", SettingType.Bool, true);
 

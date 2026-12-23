@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using Vanta.Core.Engine;
 using Vanta.Core.Utilities;
+using Vanta.Games.GTA6.Integration.Index;
 using Vanta.Games.GTA6.Integration.Interiors;
 using Vanta.Games.GTA6.Integration.Names;
 using Vanta.Games.GTA6.Integration.Ped;
@@ -18,6 +19,7 @@ public partial class Rpf9FileManager : IInteriorProvider
 {
 	Dictionary<uint, Rpf9FileEntry>? _modelsByName;
 	Dictionary<ulong, Rpf9FileEntry>? _modelsById;
+	Dictionary<uint, (string Name, string Id)>? _indexModels;
 	readonly object _interiorLock = new();
 
 	public string? InteriorsUnavailableReason =>
@@ -61,7 +63,10 @@ public partial class Rpf9FileManager : IInteriorProvider
 	public InteriorSession OpenInterior(InteriorListItem item) =>
 		new Gta6InteriorSession((MloArchetype)item.Handle, ResolveInteriorModel, TryLoadTextureByHash, TexturesByHash);
 
-	/// <summary>The drawable of an entity's model: by the archive entry's file id, else by joaat of the entry name.</summary>
+	/// <summary>
+	/// The drawable of an entity's model: by the archive entry's file id, else by joaat of the model name, first in
+	/// Vanta's own index of levels.rpf (which also names the members of drawable dictionaries), then in the loaded trees.
+	/// </summary>
 	Gta6DecodedDrawable? ResolveInteriorModel(uint archetype, ulong assetId)
 	{
 		lock (_interiorLock)
@@ -78,14 +83,44 @@ public partial class Rpf9FileManager : IInteriorProvider
 						_modelsByName.TryAdd(NameHash.Joaat(n[..^4]), e);
 						if (e.FileId64 != 0) _modelsById.TryAdd(e.FileId64, e);
 					}
+				_indexModels = ReadIndexModels();
 			}
 		}
 		Rpf9FileEntry? hit = null;
 		if (assetId != 0) _modelsById!.TryGetValue(assetId, out hit);
+		if (hit == null && _indexModels!.TryGetValue(archetype, out var known) && DecodeModel(known.Name, known.Id) is { } indexed) return indexed;
 		if (hit == null) _modelsByName!.TryGetValue(archetype, out hit);
 		if (hit?.Archive is not Rpf9File rpf) return null;
 		var (d1, d2) = rpf.LoadResourceSegments((long)hit.Offset);
 		return d1.Length == 0 ? null : Gta6DrawableDecoder.DecodeDrawable(d1, d2, Path.GetFileNameWithoutExtension(hit.Name));
+	}
+
+	/// <summary>joaat(model name) to the models of levels.rpf in the archive index; empty when the index is not built.</summary>
+	static Dictionary<uint, (string Name, string Id)> ReadIndexModels()
+	{
+		const string levels = Integration.Map.Build.MapDataStep.ArchiveId;
+		try
+		{
+			// Loaded directly, not through ArchiveIndexes: only the names are kept, not the half million entries.
+			if (IndexStore.Find(IndexStore.Stem(levels) + ".json") is { } path)
+				return Integration.Map.Build.MapDataStep.ModelNames(ArchiveIndex.Load(path));
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
+		return new();
+	}
+
+	/// <summary>Decodes a model by its id ("levels.rpf@offset" or "levels.rpf@offset#member"); null when its archive is not loaded.</summary>
+	Gta6DecodedDrawable? DecodeModel(string name, string id)
+	{
+		if (!GTA6MapFileCache.TryParseModelId(id, out string archive, out long offset, out string member)) return null;
+		var rpf = (AllArchives ?? new List<GameArchive>()).OfType<Rpf9File>()
+			.FirstOrDefault(a => string.Equals(Path.GetFileName(a.Path), archive, StringComparison.OrdinalIgnoreCase));
+		if (rpf == null) return null;
+		var (d1, d2) = rpf.LoadResourceSegments(offset);
+		if (d1.Length == 0) return null;
+		return string.IsNullOrEmpty(member)
+			? Gta6DrawableDecoder.DecodeDrawable(d1, d2, name)
+			: Gta6DrawableDecoder.DecodeDrawable(d1, d2, name, member, Gta6DrawableDecoder.FindDictionaryMembers(d1));
 	}
 }
 

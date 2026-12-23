@@ -8,10 +8,10 @@ using Vanta.Games.GTA6.RPF9;
 namespace Vanta.Games.GTA6.Integration.Ped;
 
 /// <summary>
-/// Feature 04: personagem completo (outfits, tints, materiais em camadas, cabelo em fios, deltas de cabeca).
-/// Precisa dos indices do SixNG (`sixng index packs data textures`, `texture-users`, `materials`) em <see cref="IndexDir"/>
-/// (padrao: variavel SIXNG_INDEX, senao `&lt;SIXNG_DUMPS&gt;\..\..\tools\SixNG\work\index`) e do jogo em <see cref="GameDir"/>
-/// (variavel GTA6_GAME_DIR). Sem eles os metodos <c>Look*</c> lancam; <see cref="Register"/> nao falha.
+/// Full characters (outfits, tints, layered materials, strand hair, head deltas). Needs the archive indices of
+/// packs.rpf and data.rpf and the ped tables built from them (see <see cref="Index.IndexBuilder"/>), found with
+/// <see cref="IndexFile"/>: <see cref="IndexDir"/> when set, else Vanta's index folder, else an imported one; and the
+/// game in <see cref="GameDir"/> (GTA6_GAME_DIR). Without them the <c>Look*</c> methods throw; <see cref="Register"/> does not.
 /// </summary>
 public sealed class PedIntegration : IGta6Integration
 {
@@ -19,7 +19,8 @@ public sealed class PedIntegration : IGta6Integration
 
     public string? GameDir { get; set; } = Environment.GetEnvironmentVariable("GTA6_GAME_DIR");
     public string? DumpsDir { get; set; } = Environment.GetEnvironmentVariable("SIXNG_DUMPS");
-    public string? IndexDir { get; set; } = Environment.GetEnvironmentVariable("SIXNG_INDEX");
+    /// <summary>Optional folder that wins over the normal index search (tests use it).</summary>
+    public string? IndexDir { get; set; }
 
     public static PedIntegration? Instance { get; private set; }
 
@@ -31,17 +32,18 @@ public sealed class PedIntegration : IGta6Integration
 
     public void Register(Rpf9FileManager manager)
     {
-        if (string.IsNullOrEmpty(IndexDir) && !string.IsNullOrEmpty(DumpsDir))
-            IndexDir = Path.GetFullPath(Path.Combine(DumpsDir, "..", "..", "tools", "SixNG", "work", "index"));
         Instance = this;
     }
 
-    string Idx(string f)
+    /// <summary>An index file: in <see cref="IndexDir"/> when set and present, else the first search folder that has it; null if none.</summary>
+    public string? IndexFile(string f)
     {
-        if (string.IsNullOrEmpty(IndexDir)) throw new InvalidOperationException("IndexDir (SIXNG_INDEX) nao definido");
-        var p = Path.Combine(IndexDir, f);
-        return File.Exists(p) ? p : throw new FileNotFoundException($"indice do SixNG ausente: {p}");
+        if (!string.IsNullOrEmpty(IndexDir) && File.Exists(Path.Combine(IndexDir, f))) return Path.Combine(IndexDir, f);
+        return Index.IndexStore.Find(f, DumpsDir);
     }
+
+    string Idx(string f) => IndexFile(f) ?? throw new FileNotFoundException(
+        $"{f} is not in the archive index: build it in the setup (Build index) or start Vanta with --setup.");
 
     string Game(string f) => Path.Combine(GameDir ?? throw new InvalidOperationException("GameDir (GTA6_GAME_DIR) nao definido"), f);
 
@@ -59,9 +61,10 @@ public sealed class PedIntegration : IGta6Integration
         if (!_models.TryGetValue(NameHash.Joaat(model.ToLowerInvariant()), out var row))
             throw new KeyNotFoundException($"{model} nao esta na lista de outfits (ped_models.json)");
         _names ??= PedLook.LoadPackNames(Idx("packs.json"));
-        _tu ??= TexUsers.Load(Idx("texture_users.jsonl.gz"));
+        // without the texture users an item is found only by its name tags and asset GUID (no texture match, no texture remap)
+        if (_tu is null && IndexFile("texture_users.jsonl.gz") is { } tu) _tu = TexUsers.Load(tu);
         _lib ??= MatLib.LoadFromData(Game("data.rpf"), Idx("data.json"));
-        if (_assets is null && File.Exists(Path.Combine(IndexDir!, "asset_drawables.json"))) _assets = AssetDrawables.Load(Idx("asset_drawables.json"));
+        if (_assets is null && IndexFile("asset_drawables.json") is { } ad) _assets = AssetDrawables.Load(ad);
         var res = PedResource.Load(Game("packs.rpf"), (long)row.Resource);
         var meta = Meta7a.Parse(res) ?? throw new InvalidDataException("recurso do guarda-roupa nao e meta7a");
         var vars = Wardrobe.Variations(meta, Wardrobe.Prefixes(_names.Value.RageObj), _tu, "packs.rpf");

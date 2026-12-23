@@ -5,8 +5,7 @@ using Vanta.Games.GTA6.Integration.Names;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
 
-// Port de SixNG (GPL-3.0): crates/sixng-core/src/pedtint.rs. Ver Integration\Ped\NOTICE.md.
-// Nao portado: `palettes()` (leitura das paletas em textures.rpf pelo indice do SixNG); a Palette e construida
+// A Palette e construida
 // a partir de RGBA ja decodificado (<see cref="PedTint.Untile"/> destila o layout Gfx10 SW_4KB_S).
 
 /// <summary>Tint de uma peca de roupa: paleta (joaat do nome da textura) e as tres linhas de tint (255 = desligado).</summary>

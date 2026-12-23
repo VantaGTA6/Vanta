@@ -41,8 +41,7 @@ public class AlbedoColorSpacePreviewTests
     public void RealStandardMaterials_CompareBaselineAndOptIn()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        new MaterialsIntegration { DumpsDir=TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         using var probe = new TextureUploadInspection(DriverType.Warp);
         var samples = new (string Name,long Offset,string Store,ulong Hash,TextureFormat Expected)[]
         {

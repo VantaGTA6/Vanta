@@ -7,9 +7,8 @@ using Concentus;
 
 namespace Vanta.Games.GTA6.Integration.Audio;
 
-// Port of SixNG (GPL-3.0), commit fe174a96: crates/sixng-core/src/audio.rs (decode, wav, pcm_wav, ogg_crc, ogg_page,
-// ogg_opus, xma2_frames, xma2_riff, pre_skip). Opus is decoded by Concentus (BSD-3-Clause, managed C# port of libopus).
-// See Integration\Audio\NOTICE.md.
+// AWC decoding and container output: PCM, WAV, Ogg Opus and XMA2 (RIFF). Opus is decoded by a managed decoder.
+// See docs/formats/audio-banks.md.
 
 /// <summary>Decoded audio: interleaved signed 16-bit samples.</summary>
 public sealed record AwcPcm(int Channels, int Rate, short[] Samples)

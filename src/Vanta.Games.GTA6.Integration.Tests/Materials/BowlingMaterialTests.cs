@@ -15,8 +15,7 @@ public class BowlingMaterialTests
     public void StandardDirt_UsesAuthoredPaletteWithOrWithoutDiffuse(string name, bool diffuseAvailable)
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
-        new MaterialsIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
+        ShaderEffectsFile.Register();
         var (sys, gfx) = TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(0x104a6d6010L);
         var d = Gta6DrawableDecoder.DecodeDrawable(sys, gfx, name);
         Assert.NotNull(d);

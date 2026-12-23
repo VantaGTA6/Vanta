@@ -4,7 +4,7 @@ using Vanta.Core.Engine;
 
 namespace Vanta.Games.GTA6.Integration.Materials;
 
-/// <summary>The common vertex and macro tint path described in the local SixNG material analysis.</summary>
+/// <summary>The common vertex and macro tint path of the four-layer ground effects.</summary>
 public readonly record struct FourLayerTintParameters(Vector4 TextureMode, Vector4 TextureIntensity,
     Vector4 BlendAmount, Vector4 VertexMode, Vector4 VertexIntensity, Vector4 MaskScale, bool MaskedAmount)
 {

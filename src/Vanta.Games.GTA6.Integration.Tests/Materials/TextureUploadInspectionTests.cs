@@ -41,13 +41,12 @@ public class TextureUploadInspectionTests
     public void Hardware_BowlingPreviewInputsUpload()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
         TextureUploadInspection probe = null;
         try { probe = new TextureUploadInspection(); }
         catch (Exception ex) { Skip.If(true, "Hardware D3D11 unavailable: " + ex.Message); }
         using (probe)
         {
-            new MaterialsIntegration { DumpsDir = TestEnv.DumpsDir }.Register(null);
+            ShaderEffectsFile.Register();
             var (s,g) = TestEnv.OpenArchive("levels.rpf").LoadResourceSegments(0x104a6d6010L);
             var d = Gta6DrawableDecoder.DecodeDrawable(s,g,"prop_am_bowling_ball_01a");
             var wanted = d.ShaderSamplers[0].Values.ToHashSet();

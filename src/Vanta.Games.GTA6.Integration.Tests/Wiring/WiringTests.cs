@@ -21,7 +21,7 @@ namespace Vanta.Games.GTA6.Integration.Tests.Wiring;
 
 /// <summary>
 /// Fiacao das features no Vanta: tudo entra por GTA6Game.CreateFileManager (Integrations.RegisterAll) e pelo Rpf9File, nao por
-/// TestEnv.OpenArchive + offset de mao. Valores esperados vem do SixNG (contagens/nomes) ou do jogo (bytes, golden de geometria).
+/// TestEnv.OpenArchive + offset de mao. Valores esperados vem da referencia (contagens/nomes) ou do jogo (bytes, golden de geometria).
 /// </summary>
 public class WiringTests
 {
@@ -93,10 +93,10 @@ public class WiringTests
     // ---------------- TOC -> arvore, convencao de offset ----------------
 
     [SkippableTheory]
-    [InlineData("common", 418, 149)]   // sixng toc common.rpf: 418 arquivos, 149 protegidos
+    [InlineData("common", 418, 149)]   // common.rpf: 418 arquivos, 149 protegidos
     [InlineData("packs", 172, 11)]     // contagens da tabela raiz no dump (01_02_toc_names.md)
     [InlineData("data", 699, 276)]
-    public void TocTree_RootEntries_MatchSixng(string name, int files, int prot)
+    public void TocTree_RootEntries_MatchReference(string name, int files, int prot)
     {
         Boot();
         var (_, root) = Tree(name);
@@ -132,7 +132,7 @@ public class WiringTests
         // e a arvore montada do TOC (PopulateTree) usa o mesmo offset do TOC: nenhum +0x10 embutido
         var (_, root) = Tree("common");
         var first = (Rpf9FileEntry)root.Files[0];
-        Assert.Equal(4411392UL, first.Offset);                  // entrada 0 de common: offset 4411392 (SixNG)
+        Assert.Equal(4411392UL, first.Offset);                  // entrada 0 de common: offset 4411392 (referencia)
     }
 
     // ---------------- materiais, ponta a ponta ----------------
@@ -157,7 +157,7 @@ public class WiringTests
             var byPos = MaterialRoles.Resolve(fx, rec.ParamHashes);
             var byReg = MaterialRoles.Resolve(fx);
             if (byPos.Albedo != byReg.Albedo || byPos.Normal != byReg.Normal) differ++;
-            // referencia independente: a posicao do parametro no registro do jogo = indice do joaat do nome SixNG
+            // referencia independente: a posicao do parametro no registro do jogo = indice do joaat do nome na referencia
             int expAlbedo = Array.IndexOf(rec.ParamHashes, NameHash.Joaat("diffusetex"));
             if (fx.Textures.Any(t => t.Name == "diffusetex"))
             {
@@ -170,7 +170,7 @@ public class WiringTests
         }
         _out.WriteLine($"food_trailer_02a: {d.ShaderRecords.Count} registros, {known} com effect conhecido, {differ} com ordem registrador != posicao, {checkedRecs} conferidos contra joaat(\"diffusetex\")");
         Assert.True(known >= d.ShaderRecords.Count * 9 / 10, "a maioria dos effects deve estar no shader_effects.json");
-        Assert.True(differ > 0, "esperava registros em que registrador != posicao (7 de 34 no SixNG)");
+        Assert.True(differ > 0, "esperava registros em que registrador != posicao (7 de 34 no ref)");
         Assert.True(checkedRecs > 0);
     }
 
@@ -238,7 +238,7 @@ public class WiringTests
     }
 
     [SkippableFact]
-    public void Map_StreamerLoadsTheCellLikeTheSixngCount()
+    public void Map_StreamerLoadsTheCellLikeTheReferenceCount()
     {
         Boot();
         var streamer = new MapStreamer(MapIntegration.Dump);
@@ -248,7 +248,7 @@ public class WiringTests
         sw.Stop();
         long after = GC.GetTotalMemory(false);
         Assert.Equal((-1, -16), streamer.Cell);
-        Assert.Equal(210, streamer.Files.Count);                 // arquivos de mundo que cruzam a celula (cartao do SixNG)
+        Assert.Equal(210, streamer.Files.Count);                 // arquivos de mundo que cruzam a celula (cartao da referencia)
         var inCell = streamer.EntitiesInCell().ToList();
         Assert.Equal(5120, inCell.Count);
         Assert.False(streamer.Update(new Vector3(-20f, -934f, 0f)));    // mesma celula: nada recarrega
@@ -280,14 +280,14 @@ public class WiringTests
         var files = root.Files.Cast<Rpf9FileEntry>().ToList();
         int dicts = files.Count(f => f.Name.EndsWith(".ycd9"));
         _out.WriteLine($"anim.rpf: {files.Count} entradas na raiz, {dicts} dicionarios .ycd9");
-        Assert.Equal(61510, dicts);                              // sixng: 61.510 dicionarios
+        Assert.Equal(61510, dicts);                              // referencia: 61.510 dicionarios
         var lucia = files.Single(f => f.Name == "gameplay@ai_combat@lucia@unarmed@base@standing@hold@walk@stance_n@crossing.ycd9");
         Assert.Equal(0x6f548010UL, lucia.Offset + 0x10);
         Assert.True(lucia.IsResource);
     }
 
     [Fact]
-    public void ModelOffset_ParsesTheSixngId()
+    public void ModelOffset_ParsesTheReferenceId()
     {
         Assert.Equal(0x1ecb29010L, MapStreamer.ModelOffset("levels.rpf@1ecb29010"));
         Assert.Throws<FormatException>(() => MapStreamer.ModelOffset("levels.rpf"));

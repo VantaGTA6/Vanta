@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Vanta.Core;
 using Vanta.Core.Engine;
@@ -13,9 +15,9 @@ namespace Vanta.Forms;
 
 /// <summary>
 /// First-run setup shared by Vanta.exe and Vanta.Explorer.exe. One window asks for the game folder (required),
-/// the SixNG dumps folder and sixng.exe (both optional), explains what each one is for, checks them as they are
-/// typed and saves them in Vanta.Settings.ini. Replaces the environment-variable-only setup; the variables still
-/// win when set (see <see cref="SetupPaths"/>).
+/// builds the game index once (<see cref="GameIndexer"/>: Vanta reads the archives itself and keeps the result in
+/// %LOCALAPPDATA%\Vanta) and, under advanced options, an optional folder of imported dumps. Paths are checked as
+/// they are typed and saved in Vanta.Settings.ini; the environment variables still win when set (see <see cref="SetupPaths"/>).
 /// <para>
 /// Shown when setup was never completed, when a required game folder is missing or no longer valid, or when the
 /// app starts with --setup. Cancelling never throws: the app opens without game content, as before.
@@ -89,11 +91,23 @@ public static class SetupWizard
 	private sealed class SetupWizardForm : Form
 	{
 		private readonly List<(Game Game, TextBox Box, Label Status)> _gameRows = new();
+		private readonly List<IndexRow> _indexRows = new();
 		private TextBox _dumpsBox;
 		private Label _dumpsStatus;
-		private TextBox _exeBox;
-		private Label _exeStatus;
 		private Button _saveButton;
+		private CancellationTokenSource _building;
+		private bool _closeWhenStopped;
+
+		private sealed class IndexRow
+		{
+			public Game Game;
+			public TextBox FolderBox;
+			public Label State;
+			public Label Activity;
+			public ProgressBar Bar;
+			public Button BuildButton;
+			public TextBox Log;
+		}
 
 		public SetupWizardForm(List<Game> games)
 		{
@@ -120,7 +134,7 @@ public static class SetupWizard
 			Controls.Add(layout);
 
 			layout.Controls.Add(Paragraph(
-				"Tell Vanta where your files are. Only the game folder is required. Vanta reads your own copy of the " +
+				"Tell Vanta where your game is, then build the game index once. Vanta reads your own copy of the " +
 				"game and never changes it, and it never downloads or ships game files.\n" +
 				"Everything is saved in Vanta.Settings.ini next to the program. Start the app with " + SetupArgument +
 				" to change it later.", bold: false));
@@ -137,50 +151,26 @@ public static class SetupWizard
 				layout.Controls.Add(group);
 			}
 
+			foreach (var row in _gameRows.Where(r => r.Game.Indexer != null))
+			{
+				layout.Controls.Add(IndexSection(row.Game, row.Box));
+			}
+
 			string dumps = SetupPaths.DumpsFolder;
 			if (SetupPaths.CheckDumpsFolder(dumps, out _) != SetupPaths.Status.Ok)
 			{
 				dumps = SetupPaths.DetectDumpsFolder() ?? dumps;
 			}
 			var dumpsSection = Section(
-				"SixNG dumps folder (optional)",
-				"JSON files that SixNG writes from your copy of the game: names.json, toc_*.json, shader_effects.json " +
-				"and a map folder. With them Vanta shows real asset names instead of hashes, resolves materials and " +
-				"loads map placements and ped data. Without them the archives still open. These files are data " +
-				"generated from the game: keep them private and never share them.",
+				"Imported dumps folder (optional, advanced)",
+				"Leave this empty: Vanta builds what it needs itself. Only if you already have data exported by another " +
+				"tool (names.json, toc_*.json, an index or a map folder) point here; Vanta then uses it only for what its " +
+				"own index does not have, such as the encrypted archive tables. These files are data generated from the " +
+				"game: keep them private and never share them.",
 				dumps, BrowseDumps);
 			_dumpsBox = dumpsSection.Box;
 			_dumpsStatus = dumpsSection.Status;
 			layout.Controls.Add(dumpsSection.Group);
-
-			string exe = SetupPaths.SixngExe;
-			if (SetupPaths.CheckSixngExe(exe, out _) != SetupPaths.Status.Ok)
-			{
-				exe = SetupPaths.DetectSixngExe(dumps) ?? exe;
-			}
-			var exeSection = Section(
-				"sixng.exe (optional)",
-				"The SixNG command-line tool that you build yourself (usually target\\release\\sixng.exe in the SixNG " +
-				"folder). Vanta runs it to export whole characters to Blender and uses the SixNG index next to it " +
-				"(work\\index) for the archive tree. Vanta never downloads or bundles SixNG.",
-				exe, BrowseExe);
-			_exeBox = exeSection.Box;
-			_exeStatus = exeSection.Status;
-			layout.Controls.Add(exeSection.Group);
-
-			var link = new LinkLabel
-			{
-				Text = "What is SixNG? https://github.com/holdmysocks/SixNG",
-				AutoSize = true,
-				Margin = new Padding(3, 0, 3, 8),
-			};
-			link.LinkArea = new LinkArea(link.Text.IndexOf("https", StringComparison.Ordinal), link.Text.Length - link.Text.IndexOf("https", StringComparison.Ordinal));
-			link.LinkClicked += (_, _) =>
-			{
-				try { Process.Start(new ProcessStartInfo("https://github.com/holdmysocks/SixNG") { UseShellExecute = true }); }
-				catch (Exception) { }
-			};
-			layout.Controls.Add(link);
 
 			var buttons = new FlowLayoutPanel
 			{
@@ -206,11 +196,165 @@ public static class SetupWizard
 				UpdateGame(r.Game, r.Box, r.Status);
 			}
 			_dumpsBox.TextChanged += (_, _) => UpdateDumps();
-			_exeBox.TextChanged += (_, _) => UpdateExe();
 			UpdateDumps();
-			UpdateExe();
+			foreach (var row in _indexRows)
+			{
+				var r = row;
+				r.FolderBox.TextChanged += (_, _) => UpdateIndex(r);
+				UpdateIndex(r);
+			}
+			FormClosing += OnClosing;
 			Theme.Apply(this);
 		}
+
+		private Control IndexSection(Game game, TextBox folderBox)
+		{
+			var group = new GroupBox
+			{
+				Text = game.Name + " index (built once)",
+				AutoSize = true,
+				AutoSizeMode = AutoSizeMode.GrowAndShrink,
+				Dock = DockStyle.Fill,
+				Padding = new Padding(8, 6, 8, 6),
+				Margin = new Padding(3, 3, 3, 10),
+			};
+			var inner = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };
+			var row = new IndexRow { Game = game, FolderBox = folderBox };
+			inner.Controls.Add(new Label { Text = game.Indexer.Description, AutoSize = true, MaximumSize = new Size(620, 0), Margin = new Padding(3, 3, 3, 6) });
+			row.State = new Label { AutoSize = true, MaximumSize = new Size(620, 0), Margin = new Padding(3, 2, 3, 3) };
+			inner.Controls.Add(row.State);
+			var buttons = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(0) };
+			row.BuildButton = new Button { Text = "Build index", AutoSize = true, MinimumSize = new Size(110, 0) };
+			row.BuildButton.Click += (_, _) => BuildOrStop(row);
+			var open = new Button { Text = "Open folder", AutoSize = true };
+			open.Click += (_, _) =>
+			{
+				try
+				{
+					Directory.CreateDirectory(game.Indexer.Folder);
+					Process.Start(new ProcessStartInfo("explorer.exe", "\"" + game.Indexer.Folder + "\"") { UseShellExecute = true });
+				}
+				catch (Exception) { }
+			};
+			buttons.Controls.Add(row.BuildButton);
+			buttons.Controls.Add(open);
+			inner.Controls.Add(buttons);
+			row.Bar = new ProgressBar { Width = 600, Height = 14, Visible = false, Minimum = 0, Maximum = 1000, Margin = new Padding(3, 4, 3, 2) };
+			inner.Controls.Add(row.Bar);
+			row.Activity = new Label { AutoSize = true, MaximumSize = new Size(620, 0), Margin = new Padding(3, 0, 3, 3) };
+			Theme.SetRole(row.Activity, ThemeRole.Muted);
+			inner.Controls.Add(row.Activity);
+			row.Log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Width = 600, Height = 80, Visible = false, Margin = new Padding(3, 2, 3, 3) };
+			inner.Controls.Add(row.Log);
+			group.Controls.Add(inner);
+			_indexRows.Add(row);
+			return group;
+		}
+
+		private void UpdateIndex(IndexRow row)
+		{
+			if (_building != null) return;
+			string folder = SetupPaths.Clean(row.FolderBox.Text);
+			bool ok = row.Game.CheckGameFolder(folder);
+			row.BuildButton.Enabled = ok;
+			if (!ok)
+			{
+				row.State.Text = "Pick the game folder first.";
+				Theme.SetRole(row.State, ThemeRole.Muted);
+				return;
+			}
+			GameIndexState state;
+			try
+			{
+				state = row.Game.Indexer.GetState(folder);
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+			{
+				state = new GameIndexState(false, "Cannot read the index folder: " + ex.Message, Array.Empty<string>());
+			}
+			row.State.Text = (state.Complete ? "OK: " : string.Empty) + state.Summary + (state.Complete ? string.Empty :
+				"\nWithout it the archives still open, but names, peds, vehicles, cutscenes, text tables and the map are limited.");
+			Theme.SetRole(row.State, state.Complete ? ThemeRole.Ok : ThemeRole.Muted);
+			row.BuildButton.Text = state.Complete ? "Check again" : "Build index";
+		}
+
+		private void BuildOrStop(IndexRow row)
+		{
+			if (_building != null)
+			{
+				_building.Cancel();
+				row.BuildButton.Enabled = false;
+				row.Activity.Text = "Stopping... (what is finished is kept)";
+				return;
+			}
+			string folder = SetupPaths.Clean(row.FolderBox.Text);
+			if (!row.Game.CheckGameFolder(folder)) return;
+			_building = new CancellationTokenSource();
+			var token = _building.Token;
+			row.BuildButton.Text = "Stop";
+			row.Bar.Visible = true;
+			row.Log.Visible = true;
+			row.Log.Clear();
+			_saveButton.Enabled = false;
+			long lastUi = 0;
+			Action<string, long, long> progress = (what, done, total) =>
+			{
+				long now = Environment.TickCount64;
+				if (now - Interlocked.Read(ref lastUi) < 200) return;
+				Interlocked.Exchange(ref lastUi, now);
+				int permille = total > 0 ? (int)Math.Clamp(done * 1000 / total, 0, 1000) : 0;
+				string text = total > 1 ? $"{what} ({permille / 10.0:F1}%)" : what;
+				Post(() => { row.Bar.Value = permille; row.Activity.Text = text; });
+			};
+			Action<string> log = line => Post(() => row.Log.AppendText(line + Environment.NewLine));
+			Task.Run(() =>
+			{
+				string result;
+				try
+				{
+					row.Game.Indexer.Build(folder, progress, log, token);
+					result = "Finished.";
+				}
+				catch (OperationCanceledException)
+				{
+					result = "Stopped. Click Build index again to continue where it stopped.";
+				}
+				catch (Exception ex)
+				{
+					result = "Failed: " + ex.Message;
+				}
+				Post(() =>
+				{
+					_building.Dispose();
+					_building = null;
+					row.Bar.Visible = false;
+					row.Activity.Text = result;
+					row.BuildButton.Enabled = true;
+					_saveButton.Enabled = true;
+					UpdateIndex(row);
+					if (_closeWhenStopped) Close();
+				});
+			});
+		}
+
+		private void Post(Action action)
+		{
+			if (IsDisposed || !IsHandleCreated) return;
+			try { BeginInvoke(action); } catch (InvalidOperationException) { }
+		}
+
+		private void OnClosing(object sender, FormClosingEventArgs e)
+		{
+			if (_building == null) return;
+			if (MessageBox.Show(this, "The index is still being built. Stop it? What is finished is kept and the next build continues from there.",
+				"Vanta setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+			{
+				_closeWhenStopped = true;
+				_building.Cancel();
+			}
+			e.Cancel = true;
+		}
+
 
 		private static Label Paragraph(string text, bool bold)
 		{
@@ -306,17 +450,11 @@ public static class SetupWizard
 			SetStatus(_dumpsStatus, s, detail, SetupPaths.DumpsVariable);
 		}
 
-		private void UpdateExe()
-		{
-			var s = SetupPaths.CheckSixngExe(_exeBox.Text, out string detail);
-			SetStatus(_exeStatus, s, detail, SetupPaths.SixngExeVariable);
-		}
-
 		private Action<TextBox> BrowseFolderFor(Game game) => box => BrowseFolder(box,
 			"Select your " + game.Name + " game folder (the folder with the .rpf files, such as common.rpf).");
 
 		private void BrowseDumps(TextBox box) => BrowseFolder(box,
-			"Select the SixNG dumps folder (it holds names.json, toc_*.json or a map folder).");
+			"Select the imported dumps folder (it holds names.json, toc_*.json, an index or a map folder).");
 
 		private void BrowseFolder(TextBox box, string description)
 		{
@@ -337,31 +475,10 @@ public static class SetupWizard
 			}
 		}
 
-		private void BrowseExe(TextBox box)
-		{
-			using var dialog = new OpenFileDialog
-			{
-				Title = "Select sixng.exe",
-				Filter = "sixng.exe|sixng.exe|Programs (*.exe)|*.exe",
-				CheckFileExists = true,
-			};
-			string current = SetupPaths.Clean(box.Text);
-			string dir = current.Length > 0 ? Path.GetDirectoryName(current) : null;
-			if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-			{
-				dialog.InitialDirectory = dir;
-			}
-			if (dialog.ShowDialog(this) == DialogResult.OK)
-			{
-				box.Text = dialog.FileName;
-			}
-		}
-
 		private void SaveAndClose()
 		{
 			var badOptional = new List<string>();
-			if (SetupPaths.CheckDumpsFolder(_dumpsBox.Text, out _) == SetupPaths.Status.Invalid) badOptional.Add("the SixNG dumps folder");
-			if (SetupPaths.CheckSixngExe(_exeBox.Text, out _) == SetupPaths.Status.Invalid) badOptional.Add("sixng.exe");
+			if (SetupPaths.CheckDumpsFolder(_dumpsBox.Text, out _) == SetupPaths.Status.Invalid) badOptional.Add("the imported dumps folder");
 			if (badOptional.Count > 0)
 			{
 				if (MessageBox.Show(this,
@@ -392,8 +509,6 @@ public static class SetupWizard
 			}
 			string dumps = SetupPaths.Clean(_dumpsBox.Text);
 			SetupPaths.DumpsFolderSetting.Set(SetupPaths.CheckDumpsFolder(dumps, out _) == SetupPaths.Status.Ok ? dumps : string.Empty);
-			string exe = SetupPaths.Clean(_exeBox.Text);
-			SetupPaths.SixngExeSetting.Set(SetupPaths.CheckSixngExe(exe, out _) == SetupPaths.Status.Ok ? exe : string.Empty);
 			if (gamesOk)
 			{
 				SetupPaths.SetupDoneSetting.Set(true);
