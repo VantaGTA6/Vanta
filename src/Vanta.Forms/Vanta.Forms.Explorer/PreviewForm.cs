@@ -41,7 +41,6 @@ public partial class PreviewForm : SceneForm
 	private ToolStripButton animationPlay, animationPause, animationRestart, animationAssociate;
 	private Animator previewAnimator;
 	private PiecePack localPedPack;
-	private PiecePack localParticlePack;
 	private PiecePack barePedPack;
 	private LocalPedClothingVariant[] clothingVariants = Array.Empty<LocalPedClothingVariant>();
 	private ToolStripComboBox clothingPicker;
@@ -157,7 +156,6 @@ public partial class PreviewForm : SceneForm
 		ArgumentNullException.ThrowIfNull(preview);
 		if (preview.Pack?.Pieces?.Count != 1 || preview.Clip == null)
 			throw new ArgumentException("A native clip plays on a single model.");
-		localParticlePack = null;
 		ClearLocalWardrobe();
 		localPedPack = null;
 		ClearPreviewClipSet();
@@ -174,7 +172,7 @@ public partial class PreviewForm : SceneForm
 		SelectPreviewClip(0);
 	}
 
-	private bool CanAssociateClip => PreviewMode && localParticlePack == null && FileManager is IPreviewClipProvider &&
+	private bool CanAssociateClip => PreviewMode && FileManager is IPreviewClipProvider &&
 		PiecePack?.Pieces?.Count == 1 && PiecePack.Pieces.Values.First()?.Skeleton?.Bones is { Length: > 0 };
 
 	private void ChoosePreviewClip()
@@ -482,23 +480,12 @@ public partial class PreviewForm : SceneForm
 		LoadPiecePackCore(pack, FileManager, factory);
 	}
 
-	public void LoadLocalParticle(PiecePack pack, FileManager manager, Func<Entity, Animator> factory)
-	{
-		ArgumentNullException.ThrowIfNull(factory);
-		ClearLocalWardrobe();
-		ClearPreviewClipSet();
-		localPedPack = null;
-		localParticlePack = pack;
-		LoadPiecePackCore(pack, manager, factory);
-	}
-
 	public void LoadLocalPed(PiecePack pack, FileManager manager, LocalPedClothingVariant[] variants = null)
 	{
 		if (!PreviewMode || pack?.Pieces?.Count != 1 || pack.Pieces.Values.First()?.Skeleton?.Bones is not { Length: > 0 })
 			throw new ArgumentException("A single rigged character is required.");
 		ClearPreviewClipSet();
 		ClearLocalWardrobe();
-		localParticlePack = null;
 		localPedPack = pack;
 		if (variants is { Length: > 0 })
 		{
@@ -518,7 +505,6 @@ public partial class PreviewForm : SceneForm
 
 	public void LoadPiecePack(PiecePack pcp, FileManager fman)
 	{
-		localParticlePack = null;
 		ClearLocalWardrobe();
 		localPedPack = null;
 		ClearPreviewClipSet();
@@ -529,9 +515,7 @@ public partial class PreviewForm : SceneForm
 	{
 		currentPreviewFactory = animatorFactory;
 		GameArchiveFileInfo gameArchiveFileInfo = pcp?.FileInfo;
-		Text = localParticlePack != null && ReferenceEquals(localParticlePack, pcp)
-			? "Particle Viewer - " + pcp.Pieces.Values.First().Name + " - Vanta"
-			: localPedPack != null && ReferenceEquals(localPedPack, pcp)
+		Text = localPedPack != null && ReferenceEquals(localPedPack, pcp)
 			? "Ped Viewer - " + pcp.Pieces.Values.First().Name + " - Vanta"
 			: (gameArchiveFileInfo?.Name ?? (PreviewMode ? "Piece Preview" : "Piece Editor")) + " - Vanta";
 		FileEntry = gameArchiveFileInfo;
@@ -606,7 +590,7 @@ public partial class PreviewForm : SceneForm
 			}
 		}
 		Scene.Camera.FollowEntity.Position = position;
-		float frameDistance = num * ((localPedPack != null && ReferenceEquals(localPedPack, pcp)) || (localParticlePack != null && ReferenceEquals(localParticlePack, pcp)) ? 2.8f : 1.6f);
+		float frameDistance = num * ((localPedPack != null && ReferenceEquals(localPedPack, pcp)) ? 2.8f : 1.6f);
 		Scene.Camera.TargetDistance = frameDistance;
 		Scene.Camera.CurrentDistance = frameDistance;
 		Scene.Player.FirstPersonMode = false;
@@ -653,7 +637,6 @@ public partial class PreviewForm : SceneForm
 
 	public void LoadTexturePack(TexturePack txp)
 	{
-		localParticlePack = null;
 		ClearLocalWardrobe();
 		currentPreviewFactory = null;
 		localPedPack = null;

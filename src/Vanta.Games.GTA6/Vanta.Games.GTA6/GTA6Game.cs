@@ -4,7 +4,7 @@ using Vanta.Games.GTA6.RPF9;
 
 namespace Vanta.Games.GTA6;
 
-public class GTA6Game : Game, ILocalPedWardrobeProvider, ILocalParticlePreviewProvider, ILocalPropPreviewProvider
+public class GTA6Game : Game, ILocalPedWardrobeProvider, ILocalPropPreviewProvider
 {
 	public static Setting GameFolderSetting = Settings.Register("GTA6.GameFolder", SettingType.String, string.Empty);
 
@@ -112,12 +112,6 @@ public class GTA6Game : Game, ILocalPedWardrobeProvider, ILocalParticlePreviewPr
 	{
 		var (pack, variants) = LocalPedPreview.ReadWardrobe(path);
 		return (pack, new Rpf9FileManager(this), variants);
-	}
-
-	public (PiecePack Pack, FileManager Manager, System.Func<Entity, Animator> Factory) ReadLocalParticle(string path)
-	{
-		var (pack, factory) = Vanta.Games.GTA6.Integration.Physics.LocalParticlePreview.Read(path);
-		return (pack, new Rpf9FileManager(this), factory);
 	}
 
 	public (PiecePack Pack, FileManager Manager) ReadLocalProp(string path) =>
