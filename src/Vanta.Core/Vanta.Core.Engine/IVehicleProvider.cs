@@ -111,6 +111,10 @@ public abstract class VehicleSession
 
     /// <summary>True when the vehicle has number plates.</summary>
     public virtual bool HasPlates => false;
+    /// <summary>Plate designs to choose from.</summary>
+    public virtual IReadOnlyList<string> Plates => Array.Empty<string>();
+    /// <summary>Index into <see cref="Plates"/>; -1 = the plate models' own placeholder.</summary>
+    public int Plate { get; set; } = -1;
     /// <summary>Plate text (A-Z, 0-9, space; "" = the vehicle's sample text).</summary>
     public string PlateText { get; set; } = "";
 

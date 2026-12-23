@@ -72,6 +72,9 @@ public sealed partial class Gta6VehicleSession : VehicleSession
     readonly Dictionary<ulong, Gta6EmbeddedTexture?> _baked = new();
     readonly Dictionary<ulong, Texture> _bakedTex = new();
     readonly Dictionary<int, (ulong Hash, LiverySticker Sticker)> _decalShaders = new();
+    List<(VehPlate Plate, string Label)> _plates = new();
+    readonly Dictionary<int, (ulong Albedo, ulong Normal)> _plateShaders = new();
+    readonly Dictionary<ulong, VehiclePlate.Picture?> _pictures = new();
 
     /// <summary>Why the vehicle has no game data (no metadata, no configuration), or null.</summary>
     public string? DataNote { get; }
@@ -109,6 +112,9 @@ public sealed partial class Gta6VehicleSession : VehicleSession
         {
             BuildColours();
             _looks = _setup.Looks(null);
+            _plates = VehiclePlate.Choices(_setup.Tables);
+            Plate = _plates.FindIndex(x => x.Plate.Name == VehiclePlate.Showcase);
+            if (Plate < 0 && _plates.Count > 0) Plate = 0;
             if (_setup.HasData) Configuration = 0;
             else _liveries = VehicleLivery.Liveries(_setup, null);
         }
@@ -147,6 +153,8 @@ public sealed partial class Gta6VehicleSession : VehicleSession
     public override IReadOnlyList<string> Configurations => _setup?.Configs.Select(c => c.Label).ToList() ?? (IReadOnlyList<string>)Array.Empty<string>();
     public override IReadOnlyList<VehicleColourChoice> Colours => _colours;
     public override IReadOnlyList<VehiclePaintPreset> PaintPresets => _presets;
+    public override bool HasPlates => _plates.Count > 0;
+    public override IReadOnlyList<string> Plates => _plates.Select(p => p.Label).ToList();
     public override IReadOnlyList<string> Liveries => _liveries.Select(l => $"{l.Name} ({l.Stickers.Count})").ToList();
 
     public override int Configuration
@@ -197,7 +205,7 @@ public sealed partial class Gta6VehicleSession : VehicleSession
         var body = VehiclePaint.Look(_looks, _palette, _rampU, Paint, BodyColour(), rim: false);
         var rim = VehiclePaint.Look(_looks, _palette, _rampU, Paint, BodyColour(), rim: true);
         var d = r.Drawable;
-        return g => !VehiclePaint.IsPartColoured(d, g) ? null : g.Name.StartsWith("rim_", StringComparison.OrdinalIgnoreCase) ? rim : body;
+        return g => !VehiclePaint.IsPartColoured(d, g) || IsPlateFace(d, g) ? null : g.Name.StartsWith("rim_", StringComparison.OrdinalIgnoreCase) ? rim : body;
     }
 
     (VehicleAssemblyResult Result, List<string> Pieces) AssembleNow()
@@ -245,8 +253,77 @@ public sealed partial class Gta6VehicleSession : VehicleSession
             if (_parts.FirstOrDefault(x => x.Name == pr.Name) is { } view)
                 view.Notes = $"on {pr.Mount} ({pr.How}, fit {pr.Fit:0.00}){(pr.Replaces != null ? $"; replaces {pr.Replaces}" : "")}";
         if (ShowBody && Livery >= 0 && Livery < _liveries.Count) AddStickers(r, body.Name);
+        AddPlate(r);
         LastAssembly = r;
         return (r, pieces);
+    }
+
+    /// <summary>True for the face of a plate model (its material binds the plate placeholder texture).</summary>
+    static bool IsPlateFace(Gta6DecodedDrawable d, Gta6DecodedGeometry g) =>
+        d.ShaderSamplers.TryGetValue(g.ShaderIndex, out var sm) && sm.ContainsValue(VehiclePlate.Placeholder);
+
+    /// <summary>A game texture as RGBA (largest mip at most <paramref name="max"/> wide), or null.</summary>
+    VehiclePlate.Picture? Pixels(ulong hash, int max)
+    {
+        if (hash == 0) return null;
+        lock (_pictures)
+        {
+            if (_pictures.TryGetValue(hash, out var pic)) return pic;
+            VehiclePlate.Picture? outp = null;
+            try
+            {
+                if (_loader.TextureResolver?.Invoke(hash) is { Depth: 1, IsCube: false } tex && tex.Width >= 4)
+                {
+                    int mip = 0, w = tex.Width, h = tex.Height;
+                    while (mip + 1 < tex.MipLevels && w > max) { mip++; w = Math.Max(1, w >> 1); h = Math.Max(1, h >> 1); }
+                    var bgra = DDSIO.GetPixels(tex, mip);
+                    if (bgra != null && bgra.Length == w * h * 4)
+                    {
+                        for (int i = 0; i < bgra.Length; i += 4) (bgra[i], bgra[i + 2]) = (bgra[i + 2], bgra[i]);
+                        outp = new VehiclePlate.Picture(bgra, w, h);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IndexOutOfRangeException or NotSupportedException) { }
+            return _pictures[hash] = outp;
+        }
+    }
+
+    /// <summary>The text written on the plate: the user's, else the game's sample for this vehicle and configuration.</summary>
+    public string PlateShown()
+    {
+        if (Plate < 0 || Plate >= _plates.Count || _setup == null) return "";
+        var p = _plates[Plate].Plate;
+        var l = _setup.Tables.PlateLayouts.GetValueOrDefault(p.Layout);
+        int n = Math.Clamp((l?.Cols ?? 8) * (l?.Rows ?? 1), 1, 16);
+        return PlateText.Trim().Length > 0 ? VehiclePlate.FormatText(PlateText.Trim(), n)
+            : VehiclePlate.SampleText(_setup.Tables.PlateFormats.GetValueOrDefault(p.Format)?.Ranges, n, VehiclePlate.Seed(_model, Math.Max(Configuration, 0)));
+    }
+
+    /// <summary>Compose the chosen plate and bind it to every plate face of the assembly.</summary>
+    void AddPlate(VehicleAssemblyResult r)
+    {
+        _plateShaders.Clear();
+        if (Plate < 0 || Plate >= _plates.Count || _setup == null) return;
+        var d = r.Drawable;
+        var faces = d.Geometries.Where(g => IsPlateFace(d, g)).Select(g => g.ShaderIndex).Distinct().ToList();
+        if (faces.Count == 0) return;
+        var (p, label) = _plates[Plate];
+        string text = PlateShown();
+        ulong key = 0xcbf29ce484222325UL;
+        foreach (char c in $"{p.Name:x8}|{text}") { key ^= c; key *= 0x100000001b3UL; }
+        ulong albedoHash = key | 0x8000000000000000UL, normalHash = (key * 31) | 0x8000000000000000UL;
+        if (!d.EmbeddedTextures.ContainsKey(albedoHash))
+        {
+            var bg = Pixels(p.BgAlbedo, 2048);
+            if (bg == null) { r.Warnings.Add($"plate {label}: background {p.BgAlbedo:x16} not found"); return; }
+            var (a, n) = VehiclePlate.Compose(p, _setup.Tables.PlateLayouts.GetValueOrDefault(p.Layout), text, bg,
+                VehiclePlate.UsableNormal(Pixels(p.BgNormal, 2048)), Pixels(p.FontSdf, 4096), VehiclePlate.UsableNormal(Pixels(p.FontNormal, 4096)));
+            d.EmbeddedTextures[albedoHash] = new Gta6EmbeddedTexture(albedoHash, (ushort)a.Width, (ushort)a.Height, a.Rgba);
+            if (n != null) d.EmbeddedTextures[normalHash] = new Gta6EmbeddedTexture(normalHash, (ushort)n.Width, (ushort)n.Height, n.Rgba);
+        }
+        foreach (var si in faces) _plateShaders[si] = (albedoHash, d.EmbeddedTextures.ContainsKey(normalHash) ? normalHash : 0);
+        r.Wheels.Add($"plate {label}: \"{text.Trim()}\" on {faces.Count} material(s)");
     }
 
     /// <summary>A stable id of a baked sticker picture (its texture, kind and colours).</summary>
@@ -317,18 +394,28 @@ public sealed partial class Gta6VehicleSession : VehicleSession
         PartColours = PartLooks(r),
         GeometryAlbedo = g =>
         {
-            if (!_decalShaders.TryGetValue(g.ShaderIndex, out var ds) || !r.Drawable.EmbeddedTextures.TryGetValue(ds.Hash, out var pic)) return null;
+            ulong h; string name;
+            if (_decalShaders.TryGetValue(g.ShaderIndex, out var ds)) { h = ds.Hash; name = $"sticker {ds.Sticker.Name}"; }
+            else if (_plateShaders.TryGetValue(g.ShaderIndex, out var ps)) { h = ps.Albedo; name = "plate"; }
+            else return null;
+            if (!r.Drawable.EmbeddedTextures.TryGetValue(h, out var pic)) return null;
             lock (_bakedTex)
             {
-                if (_bakedTex.TryGetValue(ds.Hash, out var t)) return t;
+                if (_bakedTex.TryGetValue(h, out var t)) return t;
                 var bgra = (byte[])pic.Rgba.Clone();
                 for (int i = 0; i < bgra.Length; i += 4) (bgra[i], bgra[i + 2]) = (bgra[i + 2], bgra[i]);
-                return _bakedTex[ds.Hash] = Texture.Create($"sticker {ds.Sticker.Name}", (ushort)pic.Width, (ushort)pic.Height, TextureFormat.A8R8G8B8, bgra,
-                    genmips: true, TextureSamplerPreset.AnisotropicClamp);
+                return _bakedTex[h] = Texture.Create(name, (ushort)pic.Width, (ushort)pic.Height, TextureFormat.A8R8G8B8, bgra,
+                    genmips: true, name == "plate" ? TextureSamplerPreset.AnisotropicWrap : TextureSamplerPreset.AnisotropicClamp);
             }
         },
-        ShaderBaseColour = si => _decalShaders.TryGetValue(si, out var ds) ? ds.Hash : 0,
-        MaterialExtras = si => _decalShaders.TryGetValue(si, out var ds)
+        ShaderBaseColour = si => _decalShaders.TryGetValue(si, out var ds) ? ds.Hash : _plateShaders.TryGetValue(si, out var ps) ? ps.Albedo : 0,
+        MaterialExtras = si => _plateShaders.TryGetValue(si, out var ps)
+            ? new Dictionary<string, object>
+            {
+                ["name"] = "plate", ["alphaMode"] = "OPAQUE", ["normalTexture"] = ps.Normal,
+                ["plate"] = new Dictionary<string, object> { ["design"] = _plates[Plate].Label, ["id"] = _plates[Plate].Plate.Name.ToString("x8"), ["text"] = PlateShown() },
+            }
+            : _decalShaders.TryGetValue(si, out var ds)
             ? new Dictionary<string, object>
             {
                 ["name"] = $"livery/{ds.Sticker.Name}",
@@ -372,6 +459,7 @@ public sealed partial class Gta6VehicleSession : VehicleSession
         if (Paint.Pearl is { } pc) extras["paint_pearl"] = "#" + (pc & 0xffffff).ToString("x6");
         if (Paint.Wheel is { } wc) extras["paint_wheel"] = "#" + (wc & 0xffffff).ToString("x6");
         if (Livery >= 0 && Livery < _liveries.Count) extras["livery"] = _liveries[Livery].Name;
+        if (Plate >= 0 && Plate < _plates.Count) extras["plate"] = new Dictionary<string, object> { ["design"] = _plates[Plate].Label, ["text"] = PlateShown() };
         return _loader.Export(r, _model, Lod, folder, pieces, Look(r, extras));
     }
 }

@@ -43,6 +43,7 @@ public sealed class VehicleViewerForm : Form
     readonly PaintRow[] _paintRows = new PaintRow[4];
     // plate and livery
     readonly ComboBox _livery = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+    readonly ComboBox _plateDesign = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     readonly TextBox _plate = new() { Width = 120, MaxLength = 8, CharacterCasing = CharacterCasing.Upper, PlaceholderText = "sample text" };
     // lights and motion
     readonly CheckBox _lights = new() { Text = "Head and tail lights", AutoSize = true };
@@ -91,7 +92,8 @@ public sealed class VehicleViewerForm : Form
         tip.SetToolTip(_auto, "Rebuild the preview after every change.");
         tip.SetToolTip(_rim, "The configuration's rim; any other can be chosen.");
         tip.SetToolTip(_config, "The vehicle's configurations from the game data: each fits its own rims, tyres and parts on their bones.");
-        tip.SetToolTip(_plate, "Plate text: A-Z, 0-9 and spaces, up to 8 characters.");
+        tip.SetToolTip(_plate, "Plate text: A-Z, 0-9 and spaces, up to 8 characters. Empty = the plate's own sample text.");
+        tip.SetToolTip(_plateDesign, "Plate design from the game's plate table.");
         tip.SetToolTip(_sirenSound, "Play the siren loop (again to stop).");
 
         _parts.Columns.Add(new DataGridViewCheckBoxColumn { Name = "on", HeaderText = "Fit", Width = 40 });
@@ -130,6 +132,7 @@ public sealed class VehicleViewerForm : Form
         _config.SelectedIndexChanged += async (_, _) => await ConfigChanged();
         _preset.SelectedIndexChanged += async (_, _) => await PresetChanged();
         _livery.SelectedIndexChanged += async (_, _) => { if (_filling || _session == null) return; _session.Livery = _livery.SelectedIndex - 1; await Changed(); };
+        _plateDesign.SelectedIndexChanged += async (_, _) => { if (_filling || _session == null) return; _session.Plate = _plateDesign.SelectedIndex - 1; await Changed(); };
         _plate.Leave += async (_, _) => await PlateChanged();
         _plate.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await PlateChanged(); } };
         foreach (var c in new[] { _lights, _brakes, _indicators, _sirens, _doors, _bonnet, _boot, _spin }) c.CheckedChanged += (_, _) => EffectsChanged();
@@ -196,6 +199,9 @@ public sealed class VehicleViewerForm : Form
         _livery.Items.Clear(); _livery.Items.Add("(none)");
         foreach (var l in _session.Liveries) _livery.Items.Add(l);
         _livery.SelectedIndex = Math.Clamp(_session.Livery + 1, 0, _livery.Items.Count - 1);
+        _plateDesign.Items.Clear(); _plateDesign.Items.Add("(model's own)");
+        foreach (var p in _session.Plates) _plateDesign.Items.Add(p);
+        _plateDesign.SelectedIndex = Math.Clamp(_session.Plate + 1, 0, _plateDesign.Items.Count - 1);
         _plate.Text = _session.PlateText;
         var e = _session.Effects;
         _lights.Checked = e.Lights; _brakes.Checked = e.Brakes; _indicators.Checked = e.Indicators; _sirens.Checked = e.Sirens;
@@ -350,8 +356,9 @@ public sealed class VehicleViewerForm : Form
         var page = new TabPage("Plate & livery");
         var col = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(4) };
         var a = Line(); a.Controls.AddRange(new Control[] { new Label { Text = "Livery", AutoSize = false, Width = 90, Margin = new Padding(6, 7, 3, 0) }, _livery });
+        var c = Line(); c.Controls.AddRange(new Control[] { new Label { Text = "Plate", AutoSize = false, Width = 90, Margin = new Padding(6, 7, 3, 0) }, _plateDesign });
         var b = Line(); b.Controls.AddRange(new Control[] { new Label { Text = "Plate text", AutoSize = false, Width = 90, Margin = new Padding(6, 7, 3, 0) }, _plate });
-        col.Controls.Add(a); col.Controls.Add(b);
+        col.Controls.Add(a); col.Controls.Add(c); col.Controls.Add(b);
         page.Controls.Add(col);
         return page;
     }
@@ -540,7 +547,7 @@ public sealed class VehicleViewerForm : Form
         _preset.Enabled = _livery.Enabled = _plate.Enabled = open;
         foreach (var r in _paintRows) if (r != null) r.Choice.Enabled = r.Pick.Enabled = open;
         _livery.Enabled = open && _session.Liveries.Count > 0;
-        _plate.Enabled = open && _session.HasPlates;
+        _plate.Enabled = _plateDesign.Enabled = open && _session.HasPlates;
         _sirens.Enabled = _sirenSound.Enabled = open && _session.HasSirens;
         _list.Enabled = !_busy;
     }

@@ -1769,7 +1769,12 @@ public static class Gta6DrawableDecoder
                 }
             }
 
-            if (geometryAlbedo?.Invoke(g) is { } ownAlbedo) { albedo = ownAlbedo; albedoFmtKind = null; }
+            // A geometry's own picture (vehicle stickers, plates) replaces the material's colours and tints.
+            if (geometryAlbedo?.Invoke(g) is { } ownAlbedo)
+            {
+                albedo = ownAlbedo; albedoFmtKind = null;
+                vehicleTintTexture = null; tintPalette = null; vehiclePreviewMaterial = Gta6VehicleMaterialPreview.Material.None;
+            }
 
             // Skip untextured water-system meshes, decals, cutouts, and non-glass alpha sheets:
             // without a base colour texture they render as flat opaque white/grey triangles (e.g. drawbridge water sheets,

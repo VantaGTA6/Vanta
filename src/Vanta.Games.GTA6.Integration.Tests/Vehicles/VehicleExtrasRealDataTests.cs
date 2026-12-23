@@ -139,6 +139,52 @@ public class VehicleExtrasRealDataTests
         }
     }
 
+    [SkippableFact]
+    public void Plates_carry_the_chosen_design_and_text_in_preview_and_glb()
+    {
+        var l = TexturedLoader();
+        var s = new Gta6VehicleSession(l, "infernus2");
+        Skip.IfNot(s.HasPlates, "no plate table");
+        Assert.Contains(s.Plates, p => p.StartsWith("Leonida"));
+        Assert.Equal(8, s.PlateShown().Length);
+        s.PlateText = "vanta 6";
+        Assert.Equal("VANTA 6 ", s.PlateShown());
+        s.Livery = -1;
+        var (pack, report) = s.Build();
+        Assert.Contains("plate ", report);
+        var d = s.LastAssembly!.Drawable;
+        var meshes = pack.Piece.AllModels.SelectMany(m => m.Meshes).ToList();
+        Assert.Contains(meshes, m => m.Textures?.FirstOrDefault()?.Name == "plate");
+        var withText = d.EmbeddedTextures.Values.Where(t => t.Hash >= 0x8000000000000000UL && t.Height > 1).ToList();
+        Assert.NotEmpty(withText);
+        // another text gives another picture
+        s.PlateText = "12345678";
+        s.Build();
+        var other = s.LastAssembly!.Drawable.EmbeddedTextures.Values.Where(t => t.Hash >= 0x8000000000000000UL && t.Height > 1).ToList();
+        Assert.DoesNotContain(other, t => withText.Any(w => w.Hash == t.Hash));
+        string dir = Path.Combine(Path.GetTempPath(), "vanta-plate-" + System.Guid.NewGuid().ToString("N"));
+        try
+        {
+            s.Export(dir);
+            string json = System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(Directory.GetFiles(dir, "*.glb", SearchOption.AllDirectories).Single()));
+            Assert.Contains("\"name\":\"plate\"", json);
+            Assert.Contains("12345678", json);
+        }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void Plate_text_is_centred_and_samples_follow_the_format()
+    {
+        Assert.Equal("  VICE  ", VehiclePlate.FormatText("vice", 8));
+        Assert.Equal("AB C    ", VehiclePlate.FormatText("ab-c    x", 8));
+        var t = VehiclePlate.SampleText(new int[] { 'A', 'I', '0', '9', ' ', ' ' }, 8, 7);
+        Assert.InRange(t[0], 'A', 'I');
+        Assert.InRange(t[1], '0', '9');
+        Assert.Equal(' ', t[2]);
+        Assert.Equal(8, t.Length);
+    }
+
     [Fact]
     public void Game_uv_puts_the_sticker_centre_at_half_minus_its_position()
     {

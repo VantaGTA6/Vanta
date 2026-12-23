@@ -282,8 +282,17 @@ public static class Gta6GltfConverter
             }
             if (opt.MaterialExtras?.Invoke(si) is { } mex)
             {
+                // "name", "alphaMode" and "normalTexture" (a texture hash) set the material; the rest go to its extras
                 if (mex.TryGetValue("name", out var mn) && mn is string mns) mat["name"] = mns;
-                foreach (var kv in mex) if (kv.Key != "name") ((Dictionary<string, object>)mat["extras"])[kv.Key] = kv.Value;
+                if (mex.TryGetValue("alphaMode", out var am) && am is string ams)
+                {
+                    if (ams == "OPAQUE") mat.Remove("alphaMode"); else mat["alphaMode"] = ams;
+                    mat.Remove("alphaCutoff");
+                }
+                if (mex.TryGetValue("normalTexture", out var nt) && nt is ulong nth && nth != 0 && TextureFor(nth) is int ntx and >= 0)
+                    mat["normalTexture"] = new Dictionary<string, object> { ["index"] = ntx };
+                foreach (var kv in mex)
+                    if (kv.Key is not ("name" or "alphaMode" or "normalTexture")) ((Dictionary<string, object>)mat["extras"])[kv.Key] = kv.Value;
             }
             // tint palette of this shader, when it is embedded in the drawable (per-vertex COLOR_0 below)
             var slotsOfMat = (List<Dictionary<string, object>>)((Dictionary<string, object>)mat["extras"])["slots"];
