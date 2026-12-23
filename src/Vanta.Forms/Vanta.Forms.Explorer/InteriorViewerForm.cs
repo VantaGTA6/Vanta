@@ -234,7 +234,7 @@ public sealed class InteriorViewerForm : Form
 				if (_preview == null || _preview.IsDisposed)
 				{
 					_preview = new PreviewForm(null) { Width = Math.Min(1500, Screen.FromControl(this).WorkingArea.Width), Height = Math.Min(850, Screen.FromControl(this).WorkingArea.Height) };
-					_preview.Show(this);
+					ExploreForm.ShowModelPreview(_preview, this);
 				}
 				_preview.LoadPiecePack(pack, _manager);
 				_preview.Text = $"{session.Name} - Interior Viewer";

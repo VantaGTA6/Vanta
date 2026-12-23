@@ -287,7 +287,7 @@ public sealed class VehicleViewerForm : Form
                 if (_preview == null || _preview.IsDisposed)
                 {
                     _preview = new PreviewForm(null) { Width = Math.Min(1500, Screen.FromControl(this).WorkingArea.Width), Height = Math.Min(850, Screen.FromControl(this).WorkingArea.Height) };
-                    _preview.Show(this);
+                    ExploreForm.ShowModelPreview(_preview, this);
                 }
                 var animated = session.CanAnimate;
                 if (animated) _preview.LoadAnimatedPiecePack(pack, _manager, e => session.CreateAnimator(e));

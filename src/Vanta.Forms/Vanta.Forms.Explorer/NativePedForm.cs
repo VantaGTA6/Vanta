@@ -361,7 +361,7 @@ public sealed class NativePedForm : Form
                 if (_preview == null || _preview.IsDisposed)
                 {
                     _preview = new PreviewForm(null) { Width = Math.Min(1500, Screen.FromControl(this).WorkingArea.Width), Height = Math.Min(850, Screen.FromControl(this).WorkingArea.Height) };
-                    _preview.Show(this);
+                    ExploreForm.ShowModelPreview(_preview, this);
                 }
                 string played = null;
                 if (clip is { } c && _manager is INativeClipProvider clips && pack.Pieces.Count == 1)

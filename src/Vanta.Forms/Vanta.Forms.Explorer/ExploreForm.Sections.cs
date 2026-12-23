@@ -145,8 +145,8 @@ public partial class ExploreForm
 		if (!files)
 		{
 			sectionTitle.Text = section.Name;
-			foreach (var (key, form) in sectionForms) form.Visible = key == section;
-			sectionForms[section].BringToFront();
+			foreach (var (key, form) in sectionForms) if (SectionSplit(form) is { } split) split.Visible = key == section;
+			SectionSplit(sectionForms[section])?.BringToFront();
 		}
 		sectionPanel.Visible = !files;
 		MainSplitContainer.Visible = files;
@@ -171,10 +171,42 @@ public partial class ExploreForm
 		form.TopLevel = false;
 		form.FormBorderStyle = FormBorderStyle.None;
 		form.Dock = DockStyle.Fill;
-		form.FormClosed += (_, _) => { if (sectionForms.TryGetValue(section, out Form open) && open == form) ForgetSection(section); };
-		sectionContent.Controls.Add(form);
+		var host = new SplitContainer { Dock = DockStyle.Fill, Tag = SectionSplitTag, Size = sectionContent.ClientSize, Panel2Collapsed = true };
+		sectionContent.Controls.Add(host);
+		form.FormClosed += (_, _) =>
+		{
+			if (sectionForms.TryGetValue(section, out Form open) && open == form) ForgetSection(section);
+			CloseSectionSplit(host);
+		};
+		host.Panel1.Controls.Add(form);
 		form.Show();
 		BalanceSplitters(form);
+	}
+
+	private static readonly object SectionSplitTag = new();
+
+	/// <summary>The split that holds a viewer shown as a section: the viewer on the left, its 3D view on the right.</summary>
+	private static SplitContainer SectionSplit(Form form) =>
+		form.Parent?.Parent is SplitContainer split && split.Tag == SectionSplitTag ? split : null;
+
+	private static void CloseSectionSplit(SplitContainer host)
+	{
+		if (host == null || host.IsDisposed) return;
+		foreach (Form view in host.Panel2.Controls.OfType<Form>().ToArray()) view.Close();
+		host.Parent?.Controls.Remove(host);
+	}
+
+	/// <summary>Shows the 3D view of a viewer: beside it when the viewer is a section, in its own window otherwise.</summary>
+	internal static void ShowModelPreview(PreviewForm preview, Form viewer)
+	{
+		if (SectionSplit(viewer) is not { } split)
+		{
+			preview.Show(viewer);
+			return;
+		}
+		split.Panel2Collapsed = false;
+		split.SplitterDistance = split.Width / 2;
+		preview.Embed(split.Panel2);
 	}
 
 	/// <summary>
@@ -225,7 +257,9 @@ public partial class ExploreForm
 		Size size = sectionContent.Size;
 		ForgetSection(currentSection);
 		form.Hide();
-		sectionContent.Controls.Remove(form);
+		SplitContainer host = SectionSplit(form);
+		form.Parent?.Controls.Remove(form);
+		CloseSectionSplit(host);
 		form.Dock = DockStyle.None;
 		form.TopLevel = true;
 		form.FormBorderStyle = form.Tag is FormBorderStyle border ? border : FormBorderStyle.Sizable;
