@@ -115,6 +115,29 @@ public sealed class Meta7a
         return null;
     }
 
+    /// <summary>The resource the records are read from (system pages, graphics pages appended).</summary>
+    public PedResource Resource => _r;
+
+    /// <summary>Where a stored pointer or pool reference leads: (struct hash or 0, offset in <see cref="Resource"/>.Sys).</summary>
+    public (uint Struct, int Off)? Pointer(ulong v) => Ptr(v);
+
+    /// <summary>
+    /// Raw bytes of an array member stored as pointer (u64) + count (u16 at +8), the layout of byte lists that
+    /// <see cref="Object"/> does not decode (e.g. part id lists); null when the member or its data is missing.
+    /// </summary>
+    public byte[]? RawBytes(uint structHash, int o, uint memberHash)
+    {
+        if (!Structs.TryGetValue(structHash, out var sd)) return null;
+        var m = sd.Members.FirstOrDefault(x => x.Hash == memberHash);
+        if (m is null) return null;
+        int p = o + (int)m.Off;
+        if (p + 10 > _r.Sys.Length) return null;
+        int n = _r.U16(p + 8);
+        if (n == 0) return Array.Empty<byte>();
+        if (Ptr(_r.U64(p)) is not { } bp || bp.Item2 < 0 || bp.Item2 + n > _r.Sys.Length) return null;
+        return _r.Sys.AsSpan(bp.Item2, n).ToArray();
+    }
+
     /// <summary>Offsets (em sys) dos objetos de um tipo de struct.</summary>
     public List<int> Objects(uint hash)
     {
