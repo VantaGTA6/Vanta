@@ -372,6 +372,7 @@ public partial class ExploreForm : Form
 		var vehicleMenu = new ToolStripMenuItem("Vehicles...") { Name = "VehicleViewerMenu" };
 		vehicleMenu.Click += (_, _) => OpenVehicles();
 		ToolsMenu.DropDownItems.Add(vehicleMenu);
+		AddWorkflowTools();
 		var particleMenu = new ToolStripMenuItem("Particle Viewer...") { Name = "LocalParticleViewerMenu" };
 		particleMenu.Click += (_, _) => ChooseLocalParticle();
 		ToolsMenu.DropDownItems.Add(particleMenu);

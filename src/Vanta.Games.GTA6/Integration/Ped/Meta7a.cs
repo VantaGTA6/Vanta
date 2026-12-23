@@ -115,6 +115,12 @@ public sealed class Meta7a
         return null;
     }
 
+    /// <summary>The resource as read (system pages with the graphics pages appended).</summary>
+    internal PedResource Raw => _r;
+
+    /// <summary>Sys offset a pointer (pool reference or page pointer) points to, or null.</summary>
+    internal int? Pointer(ulong v) => Ptr(v)?.Item2;
+
     /// <summary>Offsets (em sys) dos objetos de um tipo de struct.</summary>
     public List<int> Objects(uint hash)
     {
