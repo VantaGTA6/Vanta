@@ -110,7 +110,7 @@ public static class ParticleCatalog
         return found;
     }
 
-    /// <summary>Folders searched for an archive index (&lt;stem&gt;.json, entries {off, kind, rtype}): Vanta's own, then SixNG's.</summary>
+    /// <summary>Folders searched for an archive index (&lt;stem&gt;.json, entries {off, kind, rtype}): these first, then the ones of <see cref="Index.IndexStore"/>.</summary>
     public static List<string> IndexFolders { get; } = new()
     {
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vanta", "GTA6", "index"),
@@ -123,7 +123,8 @@ public static class ParticleCatalog
     static IEnumerable<long> IndexCandidates(Rpf9File archive)
     {
         var folders = IndexFolders.ToList();
-        if (Toc.SixngIndexTree.FindIndexDir(GTA6Game.DumpsFolder) is { } sixng) folders.Add(sixng);
+        foreach (var dir in Index.IndexStore.SearchDirs(GTA6Game.DumpsFolder))
+            if (!folders.Contains(dir, StringComparer.OrdinalIgnoreCase)) folders.Add(dir);
         string rel = archive.Path.Replace('\\', '/').ToLowerInvariant();
         string stem = Path.ChangeExtension(rel, null)!.Replace("/", "__");
         string name = Path.GetFileNameWithoutExtension(rel);
