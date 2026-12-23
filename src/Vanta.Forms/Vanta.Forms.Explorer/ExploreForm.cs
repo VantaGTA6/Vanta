@@ -357,6 +357,7 @@ public partial class ExploreForm : Form
 		InitPreview();
 		InitSections();
 		InitSearch();
+		InitGallery();
 		Theme.Apply(this);
 		UpdateSettingsUI();
 		ShowMainListViewPathColumn(show: false);
@@ -3739,6 +3740,7 @@ public partial class ExploreForm : Form
 
 	private void SetView(View v)
 	{
+		LeaveGallery();
 		MainListView.View = v;
 		foreach (object dropDownItem in ViewMenu.DropDownItems)
 		{
@@ -3923,7 +3925,7 @@ public partial class ExploreForm : Form
 			listViewItem.Tag = mainListItem;
 			listViewItem.Text = mainListItem.Name;
 			listViewItem.ToolTipText = mainListItem.Path;
-			listViewItem.ImageIndex = (int)mainListItem.Icon;
+			listViewItem.ImageIndex = ImageIndexOf(mainListItem, e.ItemIndex);
 			listViewItem.SubItems.Add(mainListItem.FileTypeText);
 			listViewItem.SubItems.Add(mainListItem.FileSizeText);
 			listViewItem.SubItems.Add(mainListItem.Attributes);

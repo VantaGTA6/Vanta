@@ -25,6 +25,11 @@ public static class TextureBitmap
 		byte[] pixels = DDSIO.GetPixels(texture, mip);
 		int width = Math.Max(1, texture.Width >> mip), height = Math.Max(1, texture.Height >> mip);
 		if (pixels == null || pixels.Length != checked(width * height * 4)) throw new InvalidDataException("This texture cannot be decoded.");
+		if (texture.Format is TextureFormat.BC4 or TextureFormat.L8 or TextureFormat.R16F or TextureFormat.R16U or TextureFormat.R32F)
+		{
+			// One channel reads better as grey than as red. The pixels are blue, green, red, alpha.
+			for (int i = 0; i < pixels.Length; i += 4) pixels[i] = pixels[i + 1] = pixels[i + 2];
+		}
 		var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
 		var data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, bitmap.PixelFormat);
 		try
