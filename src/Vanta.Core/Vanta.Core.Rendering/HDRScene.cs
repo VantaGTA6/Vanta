@@ -15,6 +15,11 @@ public class HDRScene
 
 	public static Setting EnableBloom = Settings.Register("Render.HDR.EnableBloom", SettingType.Bool, true);
 
+	/// <summary>Lowest mean scene luminance the auto exposure adapts to. Without a floor the exposure brightens a
+	/// moonlit night until it looks like day; a floor keeps dark scenes dark while daylight scenes stay above it.</summary>
+	public static Setting MinLuminanceSetting = Settings.Register("Render.HDR.MinLuminance", SettingType.Float, 0.01f,
+		"Lowest mean luminance the auto exposure adapts to (higher = darker nights)");
+
 	public static Setting EnableFlares = Settings.Register("Render.HDR.EnableFlares", SettingType.Bool, true);
 
 	public static readonly string[] TonemapModeOptions = new string[9] { "Reinhard Extended", "Reinhard", "Reinhard-Jodie", "ACES", "ACES Fitted", "Uncharted 2", "AgX", "Lottes", "Linear" };
@@ -402,7 +407,7 @@ public class HDRScene
 		context.PixelShader.SetShaderResource(2, EnableBloom.GetBool() ? Bloom.SRV : null);
 		float f = (FullPixelReduction ? (1f / (float)(Width * Height)) : 0.00015241579f);
 		finalVars.InvPixelCount.Set(f);
-		finalVars.LuminanceMin.Set(MinLuminance);
+		finalVars.LuminanceMin.Set(MathF.Max(MinLuminance, MinLuminanceSetting.GetFloat()));
 		finalVars.LuminanceMax.Set(MaxLuminance);
 		finalVars.BloomAmount.Set(BloomAmount);
 		finalVars.FlareAmount.Set(FlareAmount);

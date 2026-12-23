@@ -447,7 +447,7 @@ public static class VehicleMeta
         var mem = m.Structs[st].Members.FirstOrDefault(x => x.Hash == member);
         if (mem is null) return def;
         int p = off + (int)mem.Off;
-        var r = m.Resource;
+        var r = m.Raw;
         if (p + 8 > r.Sys.Length) return def;
         uint a = r.U32(p), b = r.U32(p + 4);
         if (a is >= 1 and <= 16 && b is >= 1 and <= 4) return ((int)a, (int)b);
@@ -463,8 +463,8 @@ public static class VehicleMeta
         var mem = m.Structs[st].Members.FirstOrDefault(x => x.Hash == member);
         if (mem is null) return null;
         int p = off + (int)mem.Off;
-        if (p + 8 > m.Resource.Sys.Length) return null;
-        float a = m.Resource.F32(p), b = m.Resource.F32(p + 4);
+        if (p + 8 > m.Raw.Sys.Length) return null;
+        float a = m.Raw.F32(p), b = m.Raw.F32(p + 4);
         return a is > 0 and < 1 && b is > 0 and < 1 ? new[] { a, b } : null;
     }
 

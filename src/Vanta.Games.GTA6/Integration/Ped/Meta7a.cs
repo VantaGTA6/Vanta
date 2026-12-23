@@ -115,11 +115,11 @@ public sealed class Meta7a
         return null;
     }
 
-    /// <summary>The resource the records are read from (system pages, graphics pages appended).</summary>
-    public PedResource Resource => _r;
+    /// <summary>The resource as read (system pages with the graphics pages appended).</summary>
+    internal PedResource Raw => _r;
 
-    /// <summary>Where a stored pointer or pool reference leads: (struct hash or 0, offset in <see cref="Resource"/>.Sys).</summary>
-    public (uint Struct, int Off)? Pointer(ulong v) => Ptr(v);
+    /// <summary>Sys offset a pointer (pool reference or page pointer) points to, or null.</summary>
+    internal int? Pointer(ulong v) => Ptr(v)?.Item2;
 
     /// <summary>
     /// Raw bytes of an array member stored as pointer (u64) + count (u16 at +8), the layout of byte lists that

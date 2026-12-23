@@ -58,8 +58,6 @@ public partial class ExploreForm : Form
 
 	private volatile bool Ready;
 
-	private PreviewForm PreviewForm;
-
 	public static Setting StartFolderSetting = Settings.Register("Explorer.StartFolder", SettingType.String, "");
 
 	public static Setting StartInEditModeSetting = Settings.Register("Explorer.StartInEditMode", SettingType.Bool, false);
@@ -131,10 +129,6 @@ public partial class ExploreForm : Form
 	private ToolStripSeparator toolStripSeparator11;
 
 	private ToolStripMenuItem ViewThemeMenu;
-
-	private ToolStripMenuItem ViewThemeWindowsMenu;
-
-	private ToolStripMenuItem ViewThemeDarkMenu;
 
 	private ToolStripMenuItem ToolsMenu;
 
@@ -343,11 +337,11 @@ public partial class ExploreForm : Form
 		if (animationViewer == null || animationViewer.IsDisposed)
 		{
 			animationViewer = new AnimationViewerForm(() => FileManagers ?? new List<FileManager>());
-			animationViewer.Show(this);
+			ShowTool(animationViewer);
 		}
 		else animationViewer.ReloadDictionaries();
 		if (manager != null && dictionary != null) animationViewer.ShowDictionary(manager, dictionary);
-		animationViewer.Activate();
+		ActivateTool(animationViewer);
 		return animationViewer;
 	}
 	public bool EditMode { get; private set; }
@@ -359,6 +353,12 @@ public partial class ExploreForm : Form
 		MainListView.SmallImageList = FileIcons16.Icons;
 		EngineConsole.OnMessage += EngineConsole_OnMessage;
 		Settings.Load();
+		InitTheme();
+		InitPreview();
+		InitSections();
+		InitSearch();
+		InitGallery();
+		InitPlaces();
 		Theme.Apply(this);
 		UpdateSettingsUI();
 		ShowMainListViewPathColumn(show: false);
@@ -372,6 +372,7 @@ public partial class ExploreForm : Form
 		var vehicleMenu = new ToolStripMenuItem("Vehicles...") { Name = "VehicleViewerMenu" };
 		vehicleMenu.Click += (_, _) => OpenVehicles();
 		ToolsMenu.DropDownItems.Add(vehicleMenu);
+		AddWorkflowTools();
 		var particleMenu = new ToolStripMenuItem("Particle Viewer...") { Name = "LocalParticleViewerMenu" };
 		particleMenu.Click += (_, _) => ChooseLocalParticle();
 		ToolsMenu.DropDownItems.Add(particleMenu);
@@ -395,7 +396,7 @@ public partial class ExploreForm : Form
 			MessageBox.Show(this, "No loaded game can list native peds. Set the game folder first.", "Native Peds", MessageBoxButtons.OK, MessageBoxIcon.Information);
 			return;
 		}
-		new NativePedForm((INativePedProvider)manager, manager).Show(this);
+		ShowTool(new NativePedForm((INativePedProvider)manager, manager));
 	}
 
 	/// <summary>Open the vehicle panel for the first game file manager that can list vehicles.</summary>
@@ -407,7 +408,7 @@ public partial class ExploreForm : Form
 			MessageBox.Show(this, "No loaded game can list vehicles. Set the game folder first.", "Vehicles", MessageBoxButtons.OK, MessageBoxIcon.Information);
 			return;
 		}
-		new VehicleViewerForm((IVehicleProvider)manager, manager).Show(this);
+		ShowTool(new VehicleViewerForm((IVehicleProvider)manager, manager));
 	}
 
 	private void ChooseLocalProp()
@@ -1118,6 +1119,7 @@ public partial class ExploreForm : Form
 			CurrentFiles.Sort((MainListItem i1, MainListItem i2) => i1.SortCompare(i2, col, dir));
 			MainListView.VirtualListSize = CurrentFiles.Count;
 			UpdateSelectionUI();
+			UpdatePreview();
 		}
 	}
 
@@ -1735,6 +1737,7 @@ public partial class ExploreForm : Form
 
 	public void View(MainListItem item)
 	{
+		Remember(item);
 		try
 		{
 			Form form = FindExistingForm(item?.File);
@@ -1959,7 +1962,7 @@ public partial class ExploreForm : Form
 		}
 	}
 
-	private static ScriptViewerForm NewScriptViewer(FileManager fileManager) =>
+	internal static ScriptViewerForm NewScriptViewer(FileManager fileManager) =>
 		new ScriptViewerForm(fileManager == null ? null : (string path) =>
 		{
 			byte[] bytes = File.ReadAllBytes(path);
@@ -3309,14 +3312,14 @@ public partial class ExploreForm : Form
 		}
 	}
 
-	private void OpenFolder()
+	private void OpenFolder(string path = null)
 	{
 		Game orSelectGame = GetOrSelectGame();
 		if (orSelectGame == null)
 		{
 			return;
 		}
-		string text = SelectFolder();
+		string text = path ?? SelectFolder();
 		if (string.IsNullOrEmpty(text) || !Directory.Exists(text))
 		{
 			return;
@@ -3436,54 +3439,6 @@ public partial class ExploreForm : Form
 		return GetFileManager(item)?.CreateFileEntry(name, path, ref data);
 	}
 
-	public void Search(string text)
-	{
-		if (!Ready || Searching || string.IsNullOrEmpty(text))
-		{
-			return;
-		}
-		string[] array = text.ToLowerInvariant().Split(new char[1] { '*' }, StringSplitOptions.RemoveEmptyEntries);
-		if (array.Length == 0)
-		{
-			return;
-		}
-		SearchTextBox.Text = text;
-		SearchButton.Image = SearchGlobalButton.Image;
-		SearchButton.Text = SearchGlobalButton.Text;
-		SearchButton.Checked = false;
-		SearchGlobalButton.Checked = true;
-		SearchFilterButton.Checked = false;
-		SearchResults = new MainTreeFolder();
-		SearchResults.Name = "Search Results: " + text;
-		SearchResults.Path = SearchResults.Name;
-		SearchResults.IsSearchResults = true;
-		SearchResults.SearchTerm = text;
-		SearchResults.Icon = FileTypeIcon.Folder;
-		Navigate(SearchResults);
-		SortDirection = SortOrder.None;
-		MainListView.SetSortIcon(SortColumnIndex, SortDirection);
-		MainListView.VirtualListSize = 0;
-		CurrentFiles.Clear();
-		UpdateStatus("Searching...");
-		Searching = true;
-		Cursor = Cursors.WaitCursor;
-		int num = 0;
-		foreach (MainTreeFolder rootFolder in RootFolders)
-		{
-			num += rootFolder.Search(array, this);
-		}
-		if (Searching)
-		{
-			Searching = false;
-			UpdateStatus("Search complete. " + num + " items found.");
-		}
-		else
-		{
-			UpdateStatus("Search aborted. " + num + " items found.");
-		}
-		Cursor = Cursors.Default;
-	}
-
 	public void Filter(string text)
 	{
 		SearchGlobalButton.Checked = false;
@@ -3493,51 +3448,6 @@ public partial class ExploreForm : Form
 		SearchButton.Text = SearchFilterButton.Text;
 		SearchButton.Checked = SearchFilterButton.Checked;
 		FilterUpdate();
-	}
-
-	private void FilterUpdate()
-	{
-		string text = SearchTextBox.Text;
-		string[] array = text.Split(new char[1] { '*' }, StringSplitOptions.RemoveEmptyEntries);
-		if (SearchFilterButton.Checked && array.Length != 0 && !string.IsNullOrEmpty(text))
-		{
-			List<MainListItem> listItems = CurrentFolder.GetListItems();
-			List<MainListItem> list = new List<MainListItem>();
-			foreach (MainListItem item in listItems)
-			{
-				if (MainTreeFolder.SearchMatch(item.Name.ToLowerInvariant(), array))
-				{
-					list.Add(item);
-				}
-			}
-			CurrentFiles = list;
-		}
-		else
-		{
-			CurrentFiles = CurrentFolder.GetListItems();
-		}
-		SortMainListView(SortColumnIndex, SortDirection);
-	}
-
-	public void AddSearchResult(MainListItem item)
-	{
-		if (SearchResults == null || SearchResults.ListItems != CurrentFiles)
-		{
-			return;
-		}
-		if (item != null)
-		{
-			FileManager fileManager = GetFileManager(item);
-			if (fileManager != null)
-			{
-				item.CacheDetails(this, fileManager);
-				CurrentFiles.Add(item);
-			}
-		}
-		else
-		{
-			MainListView.VirtualListSize = CurrentFiles.Count;
-		}
 	}
 
 	private void EnableEditMode(bool enable, bool warn = true)
@@ -3638,85 +3548,6 @@ public partial class ExploreForm : Form
 			}
 		}
 		return true;
-	}
-
-	private void TryPreviewItem(MainListItem item)
-	{
-		if (PreviewForm == null)
-		{
-			return;
-		}
-		FileTypeInfo fileType = item.FileType;
-		GameArchiveFileInfo file = item.File;
-		if (file == null)
-		{
-			return;
-		}
-		FileTypeAction defaultAction = fileType.DefaultAction;
-		if ((uint)(defaultAction - 3) > 1u)
-		{
-			return;
-		}
-		FileManager fileManager = GetFileManager(item);
-		byte[] array = null;
-		if (item.File != null)
-		{
-			if (item.File.Archive == null)
-			{
-				return;
-			}
-			array = item.File.Archive.ExtractFile(item.File);
-		}
-		else if (!string.IsNullOrEmpty(item.FullPath))
-		{
-			array = File.ReadAllBytes(item.FullPath);
-		}
-		if (array != null)
-		{
-			if (fileType.DefaultAction == FileTypeAction.ViewModels)
-			{
-				PiecePack pcp = fileManager.LoadPiecePack(file, array, loadDependencies: true);
-				PreviewForm.LoadPiecePack(pcp, fileManager);
-			}
-			if (fileType.DefaultAction == FileTypeAction.ViewTextures)
-			{
-				TexturePack txp = fileManager.LoadTexturePack(file, array);
-				PreviewForm.LoadTexturePack(txp);
-			}
-		}
-	}
-
-	private void ToggleSelectionPreview()
-	{
-		if (PreviewForm == null)
-		{
-			ShowSelectionPreview();
-		}
-		else
-		{
-			CloseSelectionPreview();
-		}
-		SelectionPreviewButton.Checked = PreviewForm != null;
-	}
-
-	private void ShowSelectionPreview()
-	{
-		PreviewForm = new PreviewForm(this);
-		PreviewForm.StartPosition = FormStartPosition.Manual;
-		PreviewForm.Location = new Point(Location.X + Width - 15, Location.Y);
-		PreviewForm.Show();
-		MainListView_SelectedIndexChanged(null, null);
-	}
-
-	private void CloseSelectionPreview()
-	{
-		PreviewForm.Close();
-	}
-
-	public void SelectionPreviewClosed()
-	{
-		PreviewForm = null;
-		SelectionPreviewButton.Checked = false;
 	}
 
 	private void ShowTreeContextMenu(TreeNode n, Point p)
@@ -3903,41 +3734,15 @@ public partial class ExploreForm : Form
 		}));
 	}
 
-	private void ChangeTheme(string theme)
-	{
-		Theme.ThemeSetting.Set(theme);
-		Theme.Apply(this);
-		UpdateSelectedThemeUI();
-		Settings.Save();
-	}
-
-	private void UpdateSelectedThemeUI()
-	{
-		string text = Theme.ThemeSetting.GetString().ToLowerInvariant();
-		if (!(text == "windows"))
-		{
-			if (text == "dark")
-			{
-				ViewThemeWindowsMenu.Checked = false;
-				ViewThemeDarkMenu.Checked = true;
-			}
-		}
-		else
-		{
-			ViewThemeWindowsMenu.Checked = true;
-			ViewThemeDarkMenu.Checked = false;
-		}
-	}
-
 	private void UpdateSettingsUI()
 	{
 		OptionsStartInFolderValueMenu.Text = (string.IsNullOrEmpty(StartFolderSetting.GetString()) ? "(Default)" : StartFolderSetting.GetString());
 		OptionsStartInEditModeMenu.Checked = StartInEditModeSetting.GetBool();
-		UpdateSelectedThemeUI();
 	}
 
 	private void SetView(View v)
 	{
+		LeaveGallery();
 		MainListView.View = v;
 		foreach (object dropDownItem in ViewMenu.DropDownItems)
 		{
@@ -4089,7 +3894,8 @@ public partial class ExploreForm : Form
 		MainTreeFolder currentFolder = CurrentFolder;
 		CurrentFolder = e.Node?.Tag as MainTreeFolder;
 		LocationTextBox.Text = CurrentFolder?.Path ?? "";
-		if (!string.IsNullOrEmpty(CurrentFolder?.SearchTerm))
+		if (sectionPanel.Visible) SelectSection(FilesSection);
+		if (!string.IsNullOrEmpty(CurrentFolder?.SearchTerm) && SearchTextBox.Text.Trim() != CurrentFolder.SearchTerm)
 		{
 			SearchTextBox.Text = CurrentFolder.SearchTerm;
 		}
@@ -4121,7 +3927,7 @@ public partial class ExploreForm : Form
 			listViewItem.Tag = mainListItem;
 			listViewItem.Text = mainListItem.Name;
 			listViewItem.ToolTipText = mainListItem.Path;
-			listViewItem.ImageIndex = (int)mainListItem.Icon;
+			listViewItem.ImageIndex = ImageIndexOf(mainListItem, e.ItemIndex);
 			listViewItem.SubItems.Add(mainListItem.FileTypeText);
 			listViewItem.SubItems.Add(mainListItem.FileSizeText);
 			listViewItem.SubItems.Add(mainListItem.Attributes);
@@ -4408,6 +4214,10 @@ public partial class ExploreForm : Form
 
 	private void MainListView_DragEnter(object sender, DragEventArgs e)
 	{
+		if (!EditMode && DroppedPaths(e) != null)
+		{
+			e.Effect = DragDropEffects.Copy;
+		}
 		if (EditMode)
 		{
 			MainTreeFolder currentFolder = CurrentFolder;
@@ -4422,6 +4232,7 @@ public partial class ExploreForm : Form
 	{
 		if (!EditMode)
 		{
+			OpenDropped(DroppedPaths(e));
 			return;
 		}
 		MainTreeFolder currentFolder = CurrentFolder;
@@ -4452,16 +4263,7 @@ public partial class ExploreForm : Form
 
 	private void MainListView_SelectedIndexChanged(object sender, EventArgs e)
 	{
-		int num = -1;
-		if (MainListView.SelectedIndices.Count == 1)
-		{
-			num = MainListView.SelectedIndices[0];
-		}
-		if (num >= 0 && CurrentFiles != null && CurrentFiles.Count > num)
-		{
-			MainListItem item = CurrentFiles[num];
-			TryPreviewItem(item);
-		}
+		UpdatePreview();
 	}
 
 	private void FileConfigureGamesMenu_Click(object sender, EventArgs e)
@@ -4576,16 +4378,6 @@ public partial class ExploreForm : Form
 		SetView(System.Windows.Forms.View.Details);
 	}
 
-	private void ViewThemeWindowsMenu_Click(object sender, EventArgs e)
-	{
-		ChangeTheme("windows");
-	}
-
-	private void ViewThemeDarkMenu_Click(object sender, EventArgs e)
-	{
-		ChangeTheme("dark");
-	}
-
 	private void ToolsBinSearchMenu_Click(object sender, EventArgs e)
 	{
 		new BinarySearchForm(this).Show();
@@ -4604,11 +4396,11 @@ public partial class ExploreForm : Form
 	private void ToolsAudioExplorerMenu_Click(object sender, EventArgs e)
 	{
 		FileManager fileManager = GetCurrentFileManager();
-		new AudioForm(fileManager == null ? null : (string path) =>
+		ShowTool(new AudioForm(fileManager == null ? null : (string path) =>
 		{
 			byte[] data = File.ReadAllBytes(path);
 			return fileManager.LoadAudioPack(fileManager.CreateFileEntry(Path.GetFileName(path), path, ref data), data);
-		}).Show(this);
+		}));
 	}
 
 	/// <summary>The files selected in the list, with their bytes (archive entries extracted, loose files read).</summary>
@@ -4640,7 +4432,7 @@ public partial class ExploreForm : Form
 			TextTablesForm form = new TextTablesForm();
 			var selected = MainListView.SelectedIndices.Count == 1 ? SelectedFileData().FirstOrDefault() : default;
 			IReadOnlyList<StringTable> tables = selected.Item != null ? GetFileManager(selected.Item).LoadStringTables(selected.File, selected.Data) : null;
-			form.Show(this);
+			ShowTool(form);
 			if (tables != null)
 			{
 				form.LoadTables(tables, selected.Item.Name);
@@ -4663,7 +4455,7 @@ public partial class ExploreForm : Form
 		try
 		{
 			ScriptViewerForm form = NewScriptViewer(GetCurrentFileManager());
-			form.Show(this);
+			ShowTool(form);
 			var errors = new List<string>();
 			foreach (var (item, file, data) in SelectedFileData())
 			{
@@ -4698,7 +4490,7 @@ public partial class ExploreForm : Form
 				string xml = fileManager.ConvertToXml(fileManager.CreateFileEntry(Path.GetFileName(path), path, ref bytes), bytes, out _, out _);
 				return (xml, Path.GetFileName(path));
 			});
-			form.Show(this);
+			ShowTool(form);
 			var selected = MainListView.SelectedIndices.Count == 1 ? SelectedFileData().FirstOrDefault() : default;
 			if (selected.Item != null)
 			{
@@ -4834,14 +4626,6 @@ public partial class ExploreForm : Form
 		{
 			SearchButton_ButtonClick(sender, e);
 			e.Handled = true;
-		}
-	}
-
-	private void SearchTextBox_TextChanged(object sender, EventArgs e)
-	{
-		if (SearchFilterButton.Checked)
-		{
-			FilterUpdate();
 		}
 	}
 
@@ -5103,8 +4887,6 @@ public partial class ExploreForm : Form
 		this.ViewDetailsMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.toolStripSeparator11 = new System.Windows.Forms.ToolStripSeparator();
 		this.ViewThemeMenu = new System.Windows.Forms.ToolStripMenuItem();
-		this.ViewThemeWindowsMenu = new System.Windows.Forms.ToolStripMenuItem();
-		this.ViewThemeDarkMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.ToolsMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.ToolsBinSearchMenu = new System.Windows.Forms.ToolStripMenuItem();
 		this.ToolsHashGeneratorMenu = new System.Windows.Forms.ToolStripMenuItem();
@@ -5364,20 +5146,9 @@ public partial class ExploreForm : Form
 		this.ViewDetailsMenu.Click += new System.EventHandler(this.ViewDetailsMenu_Click);
 		this.toolStripSeparator11.Name = "toolStripSeparator11";
 		this.toolStripSeparator11.Size = new System.Drawing.Size(131, 6);
-		this.ViewThemeMenu.DropDownItems.AddRange(this.ViewThemeWindowsMenu, this.ViewThemeDarkMenu);
 		this.ViewThemeMenu.Name = "ViewThemeMenu";
 		this.ViewThemeMenu.Size = new System.Drawing.Size(134, 22);
 		this.ViewThemeMenu.Text = "Theme";
-		this.ViewThemeWindowsMenu.Checked = true;
-		this.ViewThemeWindowsMenu.CheckState = System.Windows.Forms.CheckState.Checked;
-		this.ViewThemeWindowsMenu.Name = "ViewThemeWindowsMenu";
-		this.ViewThemeWindowsMenu.Size = new System.Drawing.Size(123, 22);
-		this.ViewThemeWindowsMenu.Text = "Windows";
-		this.ViewThemeWindowsMenu.Click += new System.EventHandler(this.ViewThemeWindowsMenu_Click);
-		this.ViewThemeDarkMenu.Name = "ViewThemeDarkMenu";
-		this.ViewThemeDarkMenu.Size = new System.Drawing.Size(123, 22);
-		this.ViewThemeDarkMenu.Text = "Dark";
-		this.ViewThemeDarkMenu.Click += new System.EventHandler(this.ViewThemeDarkMenu_Click);
 		this.ToolsMenu.DropDownItems.AddRange(this.ToolsBinSearchMenu, this.ToolsHashGeneratorMenu, this.ToolsHashLookupMenu, this.toolStripSeparator1, this.ToolsAudioExplorerMenu, this.ToolsTextTablesMenu, this.ToolsLearnedNamesMenu, this.ToolsScriptsMenu, this.ToolsMetadataViewerMenu);
 		this.ToolsMenu.Name = "ToolsMenu";
 		this.ToolsMenu.Size = new System.Drawing.Size(46, 20);

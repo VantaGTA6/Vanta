@@ -54,6 +54,8 @@ public partial class MainForm
         var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
         var cancel = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, AutoSize = true };
         var apply = new Button { Text = "Aplicar", DialogResult = DialogResult.OK, AutoSize = true };
+        var rooms = new Button { Text = "Salas e portais...", AutoSize = true };
+        rooms.Click += async (_, _) => await OpenInteriorViewerAsync(state, ((InteriorOption)interior.SelectedItem).Preview);
 
         interior.Items.AddRange(previews.Select(p => new InteriorOption(p)).ToArray());
         interior.SelectedIndexChanged += (_, _) =>
@@ -73,7 +75,7 @@ public partial class MainForm
             mode.SelectedIndex = preview.SelectedSets == null ? 0 : preview.SelectedSets.Length == 0 ? 1 : 2;
         };
         interior.SelectedIndex = 0;
-        buttons.Controls.AddRange([cancel, apply]);
+        buttons.Controls.AddRange([cancel, apply, rooms]);
         body.Controls.Add(new Label { Text = "Interior próximo da câmera", AutoSize = true });
         body.Controls.Add(interior);
         body.Controls.Add(new Label { Text = "Estado exibido nesta sessão", AutoSize = true });
@@ -105,5 +107,17 @@ public partial class MainForm
             return true;
         });
         UpdateStatus("Prévia do interior atualizada.");
+    }
+
+    /// <summary>Opens the interior viewer (rooms, portals, entity sets) on the interior's map file.</summary>
+    private async Task OpenInteriorViewerAsync(MapEditorState state, InteriorPreview preview)
+    {
+        var manager = await UseMapSessionAsync(state, (session, _) => (session as IInteriorPreviewSession)?.InteriorFileManager);
+        if (manager is not IInteriorProvider provider || string.IsNullOrEmpty(preview.Location))
+        {
+            MessageBox.Show(this, "Este interior não tem um arquivo de mapa conhecido.", "Salas e portais", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        new Vanta.Forms.Explorer.InteriorViewerForm(provider, manager, null, preview.Location).Show(this);
     }
 }

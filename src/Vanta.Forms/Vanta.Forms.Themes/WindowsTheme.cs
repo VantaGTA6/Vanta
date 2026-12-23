@@ -3,10 +3,19 @@ using System.Windows.Forms;
 
 namespace Vanta.Forms.Themes;
 
+/// <summary>System colours, used when Windows is in high contrast mode.</summary>
 public class WindowsTheme : Theme
 {
 	public WindowsTheme()
 	{
+		IsNative = true;
+		Muted = SystemColors.GrayText;
+		Border = SystemColors.ControlDark;
+		Accent = SystemColors.Highlight;
+		SelectionBack = SystemColors.Highlight;
+		SelectionFore = SystemColors.HighlightText;
+		Ok = SystemColors.ControlText;
+		Bad = SystemColors.ControlText;
 		Back = SystemColors.Control;
 		Fore = SystemColors.ControlText;
 		TextBack = SystemColors.Window;
@@ -44,5 +53,6 @@ public class WindowsTheme : Theme
 		PopupCheckBack = SystemColors.MenuHighlight;
 		PopupCheckHover = SystemColors.MenuHighlight;
 		PopupCheckBorder = SystemColors.MenuBar;
+		ToolStripRenderer = new ThemeToolStripRenderer(this);
 	}
 }
