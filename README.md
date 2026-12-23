@@ -71,7 +71,7 @@ Download `Vanta-Explorer-<version>-win-x64.zip` or `Vanta-WorldEditor-<version>-
 On the first start a setup window asks for the **game folder**: the folder of your copy of GTA VI that holds the
 `.rpf` archives, such as `common.rpf`. Then click **Build index** once. Vanta reads the archives itself and keeps the
 result (archive indices, asset names, ped, map, cutscene and shader tables) in `%LOCALAPPDATA%\Vanta\GTA6\index`.
-The first build takes a while; it can be stopped and continues where it stopped. Without it the archives still open,
+The first build takes a while and needs about 10 GB of free disk space; it can be stopped and continues where it stopped. Without it the archives still open,
 but names, peds, vehicles, cutscenes, text tables and the map are limited, and the windows say what is missing.
 
 Under advanced options you can also point to a folder of dumps exported by another tool. It is never required: Vanta

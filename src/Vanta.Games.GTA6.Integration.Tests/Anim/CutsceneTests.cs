@@ -176,6 +176,22 @@ public class CutsceneTests
 
     // ---- game files: one story cutscene with its sections joined ----
 
+    /// <summary>The Explorer's Cutscenes section: filled from Vanta's own index, scenes open.</summary>
+    [SkippableFact]
+    public void Game_SectionListsScenesOfVantasIndex()
+    {
+        TestEnv.RequireGame();
+        string own = Path.Combine(Vanta.Games.GTA6.Integration.Index.IndexStore.Folder, CutsceneCatalog.FileName());
+        Skip.IfNot(File.Exists(own), "cutscene catalog not built");
+        var manager = new Vanta.Games.GTA6.RPF9.Rpf9FileManager(new GTA6Game()) { Folder = TestEnv.GameDir };
+        manager.InitArchives(new[] { Path.Combine(TestEnv.GameDir, "pack", "story000", "story000.rpf") });
+        manager.CutsceneCatalogPath = own;
+        var list = manager.ListCutscenes();
+        _out.WriteLine(manager.CutsceneCatalogStatus);
+        Assert.True(list.Count > 1000);
+        Assert.NotEmpty(manager.ReadCutscene("cin@air_beach_ext_p1_t05").Actors);
+    }
+
     [SkippableFact]
     public void Game_SceneJoinsSectionsAndHasActorsAndCamera()
     {

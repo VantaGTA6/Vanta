@@ -11,7 +11,7 @@ public sealed class Gta6Indexer : GameIndexer
     public override string Description =>
         "Vanta reads the archives once to find every file in them, recover their names and build the tables the " +
         "Explorer, peds, vehicles, cutscenes, text tables and the map use. It takes a while the first time (about " +
-        "half an hour for the whole game on a fast disk) and can be stopped and resumed. Nothing in the game folder is changed.";
+        "half an hour for the whole game on a fast disk), needs about 10 GB of free disk space and can be stopped and resumed. Nothing in the game folder is changed.";
 
     public override string Folder => IndexStore.Folder;
 
