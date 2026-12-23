@@ -358,6 +358,7 @@ public partial class ExploreForm : Form
 		InitSections();
 		InitSearch();
 		InitGallery();
+		InitPlaces();
 		Theme.Apply(this);
 		UpdateSettingsUI();
 		ShowMainListViewPathColumn(show: false);
@@ -1736,6 +1737,7 @@ public partial class ExploreForm : Form
 
 	public void View(MainListItem item)
 	{
+		Remember(item);
 		try
 		{
 			Form form = FindExistingForm(item?.File);
@@ -3310,14 +3312,14 @@ public partial class ExploreForm : Form
 		}
 	}
 
-	private void OpenFolder()
+	private void OpenFolder(string path = null)
 	{
 		Game orSelectGame = GetOrSelectGame();
 		if (orSelectGame == null)
 		{
 			return;
 		}
-		string text = SelectFolder();
+		string text = path ?? SelectFolder();
 		if (string.IsNullOrEmpty(text) || !Directory.Exists(text))
 		{
 			return;
@@ -4212,6 +4214,10 @@ public partial class ExploreForm : Form
 
 	private void MainListView_DragEnter(object sender, DragEventArgs e)
 	{
+		if (!EditMode && DroppedPaths(e) != null)
+		{
+			e.Effect = DragDropEffects.Copy;
+		}
 		if (EditMode)
 		{
 			MainTreeFolder currentFolder = CurrentFolder;
@@ -4226,6 +4232,7 @@ public partial class ExploreForm : Form
 	{
 		if (!EditMode)
 		{
+			OpenDropped(DroppedPaths(e));
 			return;
 		}
 		MainTreeFolder currentFolder = CurrentFolder;

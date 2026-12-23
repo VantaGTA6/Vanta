@@ -236,12 +236,23 @@ internal static class NativeTheme
 		}
 	}
 
-	/// <summary>The dark header theme keeps black text, so the text colour is set while the header draws.</summary>
+	/// <summary>List colours that the dark list theme leaves light or black: header text and rows selected without the focus.</summary>
 	private sealed class HeaderPainter(ListView list) : Painter
 	{
 		private const int WmNotify = 0x4E;
 
 		private const int NmCustomDraw = -12;
+
+		private const int WmReflect = 0x2000;
+
+		private const int LvmGetItemState = 0x102C;
+
+		// Fields of NMLVCUSTOMDRAW after the ones in CustomDraw, in a 64-bit process.
+		private const int ItemOffset = 56;
+
+		private const int StateOffset = 64;
+
+		private const int TextOffset = 80;
 
 		protected override void WndProc(ref Message m)
 		{
@@ -264,6 +275,19 @@ internal static class NativeTheme
 				}
 			}
 			base.WndProc(ref m);
+			if (m.Msg == WmReflect + WmNotify && Theme is { IsDark: true } && !list.OwnerDraw && !list.Focused) DrawSelection(ref m);
+		}
+
+		/// <summary>Without the focus Windows fills selected rows with a light grey, whatever the theme.</summary>
+		private void DrawSelection(ref Message m)
+		{
+			var draw = Marshal.PtrToStructure<CustomDraw>(m.LParam);
+			if (draw.Code != NmCustomDraw || draw.Stage is not (0x10001 or 0x30001)) return;
+			if (SendMessage(m.HWnd, LvmGetItemState, Marshal.ReadIntPtr(m.LParam, ItemOffset), 2) == 0) return;
+			Marshal.WriteInt32(m.LParam, StateOffset, Marshal.ReadInt32(m.LParam, StateOffset) & ~1);
+			Marshal.WriteInt32(m.LParam, TextOffset, ColorTranslator.ToWin32(Theme.SelectionFore));
+			Marshal.WriteInt32(m.LParam, TextOffset + 4, ColorTranslator.ToWin32(Theme.SelectionBack));
+			m.Result |= 2;
 		}
 	}
 
