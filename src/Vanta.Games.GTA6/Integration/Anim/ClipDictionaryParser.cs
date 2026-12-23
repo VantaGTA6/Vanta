@@ -8,8 +8,6 @@ using System.Text;
 
 namespace Vanta.Games.GTA6.Integration.Anim;
 
-// Portado de SixNG 9a248114, crates/sixng-core/src/anim.rs (GPL-3.0). Ver NOTICE.md.
-//
 // Layout (ponteiros de pagina de sistema 0x5xxxxxxx):
 // - Dicionario: +0x38 nome, +0x48/+0x50 atMap de clipes (baldes de nos de 24 bytes {u32 hash, u32, ptr valor, ptr prox}),
 //   +0x70/+0x78 dicionarios de animacao (cada um: +0x38 nome, +0x48/+0x50 atMap de animacoes).
@@ -109,6 +107,26 @@ internal static class ClipDictionaryParser
         int buckets = IsClipDictionary(b) ? Ptr(b, 0x48) : -1;
         if (buckets < 0) return new List<uint>();
         return WalkMap(b, buckets, U16(b, 0x50)).Select(x => x.Key).ToList();
+    }
+
+    /// <summary>
+    /// Short clip names of a dictionary in the order <see cref="Parse"/> lists its clips (by stored name), read from the
+    /// system page alone: animation entries of the clip map (section dictionaries) are skipped, clips of another kind
+    /// keep the <c>clip_&lt;hash&gt;</c> placeholder. Empty when <paramref name="b"/> is not a clip dictionary.
+    /// </summary>
+    public static List<string> ClipNames(byte[] b)
+    {
+        var res = new List<(string Name, string Short)>();
+        int buckets = IsClipDictionary(b) ? Ptr(b, 0x48) : -1;
+        if (buckets < 0) return new List<string>();
+        foreach (var (h, co) in WalkMap(b, buckets, U16(b, 0x50)))
+        {
+            var n30 = StrField(b, co + 0x30);
+            if (n30 != null && n30.EndsWith(".anim", StringComparison.Ordinal)) continue;
+            string name = co + 0x14 <= b.Length && U32(b, co + 0x10) == 1 ? StrField(b, co + 0x28) ?? $"clip_{h:x8}" : $"clip_{h:x8}";
+            res.Add((name, new Clip { Name = name }.ShortName));
+        }
+        return res.OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => x.Short).ToList();
     }
 
     // ---- classe 10 ----

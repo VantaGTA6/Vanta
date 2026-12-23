@@ -196,11 +196,42 @@ public class TimecycleTests
         return (path, toc!);
     }
 
-    static DecodedTimecycle? _decoded;
-    static DecodedTimecycle Decoded()
+    static List<(string Id, byte[] Data)>? _xml;
+
+    /// <summary>The XML files of common.rpf as the feature reads them: archive index first, else the imported TOC.</summary>
+    internal static List<(string Id, byte[] Data)> CommonXml()
     {
-        var (a, t) = Common();
-        return _decoded ??= TimecycleIntegration.ReadCommon(a, t);
+        TestEnv.RequireGame();
+        Skip.IfNot(File.Exists(Path.Combine(TestEnv.GameDir, "common.rpf")), "common.rpf missing");
+        if (_xml != null) return _xml;
+        var x = TimecycleIntegration.ReadCommonXml(TestEnv.GameDir, TestEnv.DumpsDir);
+        Skip.If(x == null, "No archive index of common.rpf (build the index) and no toc_common.json");
+        return _xml = x!;
+    }
+
+    static DecodedTimecycle? _decoded;
+    static DecodedTimecycle Decoded() => _decoded ??= TimecycleDecoder.Decode(CommonXml());
+
+    /// <summary>
+    /// The archive index yields the same XML as the imported table of contents. Small files stored back to back are one
+    /// carved entry (their documents are split again by the readers), so the bytes are compared joined in offset order.
+    /// </summary>
+    [SkippableFact]
+    public void IndexXml_MatchesTocXml()
+    {
+        var (a, toc) = Common();
+        var ix = Vanta.Games.GTA6.Integration.Index.ArchiveIndexes.Get("common.rpf", a);
+        Skip.If(ix == null, "No archive index of common.rpf");
+        var fromIndex = TimecycleIntegration.ReadXmlEntries(a, ix!);
+        var fromToc = TimecycleIntegration.ReadXmlEntries(a, toc);
+        _out.WriteLine($"index: {fromIndex.Count} XML entries, TOC: {fromToc.Count}");
+        static byte[] Joined(List<(string Id, byte[] Data)> l) =>
+            l.OrderBy(x => Convert.ToInt64(x.Id[(x.Id.IndexOf('@') + 1)..], 16)).SelectMany(x => x.Data).ToArray();
+        Assert.True(Joined(fromToc).AsSpan().SequenceEqual(Joined(fromIndex)), "joined XML bytes differ");
+        var di = TimecycleDecoder.Decode(fromIndex);
+        var dt = TimecycleDecoder.Decode(fromToc);
+        Assert.Equal(dt.Modifiers.Count, di.Modifiers.Count);
+        Assert.Equal(dt.Cycles.Select(c => c.Cycle.Name).OrderBy(n => n), di.Cycles.Select(c => c.Cycle.Name).OrderBy(n => n));
     }
 
     /// <summary>Os XML de clima estao entre as entradas legiveis do common.rpf (418 entradas, 149 protegidas).</summary>

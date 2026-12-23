@@ -93,7 +93,7 @@ public class TextTablesForm : Form
 			}
 			if (t.Result == null)
 			{
-				_status.Text = "This game plugin found no text tables: it needs the game folder and the imported dumps folder (toc_data.json).";
+				_status.Text = "No text tables found: they are listed from the archive index of data.rpf. Build the game index in the setup window.";
 				return;
 			}
 			LoadTables(t.Result, title);

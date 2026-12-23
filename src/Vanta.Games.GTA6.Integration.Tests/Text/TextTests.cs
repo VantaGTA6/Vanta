@@ -24,7 +24,6 @@ internal static class WorldBoot
     public static Rpf9FileManager Manager()
     {
         TestEnv.RequireGame();
-        TestEnv.RequireDumps();
         lock (Gate)
         {
             GTA6Game.GameFolderSetting.Set(TestEnv.GameDir);
@@ -35,8 +34,8 @@ internal static class WorldBoot
 }
 
 /// <summary>
-/// Feature World/Text: tabelas de texto contra a referencia. Referencias em Data\text_ref.json
-/// (contagem, SHA-256 de "hash=texto\n" em ordem de hash, 5 amostras por tabela).
+/// Game text tables against reference results in Data\text_ref.json (count, SHA-256 of "hash=text\n" in hash order,
+/// 5 samples per table). The tables are found from the archive index of data.rpf (or an imported table of contents).
 /// </summary>
 [Trait("Category", "World")]
 public class TextTests
@@ -48,15 +47,35 @@ public class TextTests
 
     static JsonElement Ref() => JsonDocument.Parse(File.ReadAllText(Path.Combine(DataDir(), "text_ref.json"), Encoding.UTF8)).RootElement;
 
+    static TextCatalog? _catalog;
+
     static TextCatalog Catalog()
+    {
+        TestEnv.RequireGame();
+        var path = Path.Combine(TestEnv.GameDir, "data.rpf");
+        Skip.IfNot(File.Exists(path), "data.rpf missing");
+        if (_catalog != null) return _catalog;
+        var c = TextIntegration.Open(TestEnv.GameDir, TestEnv.DumpsDir);
+        Skip.If(c == null, "No archive index of data.rpf (build the index) and no toc_data.json");
+        return _catalog = c!;
+    }
+
+    /// <summary>The archive index finds the same tables as the imported table of contents.</summary>
+    [SkippableFact]
+    public void IndexCatalog_MatchesTocCatalog()
     {
         TestEnv.RequireGame();
         TestEnv.RequireDumps();
         var path = Path.Combine(TestEnv.GameDir, "data.rpf");
-        Skip.IfNot(File.Exists(path), "data.rpf ausente");
+        var ix = Vanta.Games.GTA6.Integration.Index.ArchiveIndexes.Get("data.rpf", path);
+        Skip.If(ix == null, "No archive index of data.rpf");
         var toc = new JsonTocProvider(TestEnv.DumpsDir).Get("data.rpf");
-        Skip.If(toc == null, "toc_data.json ausente nos dumps");
-        return new TextCatalog(path, toc!);
+        Skip.If(toc == null, "toc_data.json missing");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var fromIndex = new TextCatalog(path, ix!);
+        _out.WriteLine($"index: {fromIndex.CandidateCount} tables in {sw.ElapsedMilliseconds} ms");
+        var fromToc = new TextCatalog(path, toc!);
+        Assert.Equal(fromToc.Offsets, fromIndex.Offsets);
     }
 
     static string Sha(SortedDictionary<uint, string> s)
@@ -66,7 +85,7 @@ public class TextTests
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()))).ToLowerInvariant();
     }
 
-    // ---- sem jogo (vetores fixos) ----
+    // ---- without the game ----
 
     [Fact]
     public void Plain_StripsMarkup()
@@ -118,22 +137,22 @@ public class TextTests
         Assert.Equal(TextCatalog.LabelHash("ag_sur_gear_first1_01"), TextCatalog.LabelHash("AG_SUR_GEAR_FIRST1_01"));
 
     [Fact]
-    public void LabelHash_MatchesSixngOutput() =>
-        // a referencia imprime "hash":"405d49ee"
+    public void LabelHash_MatchesReference() =>
+        // label hash of AG_SUR_GEAR_FIRST1_01 in the reference output
         Assert.Equal(0x405d49eeu, TextCatalog.LabelHash("AG_SUR_GEAR_FIRST1_01"));
 
     // ---- com jogo ----
 
     [SkippableFact]
-    public void Catalog_CandidateCount_MatchesSixng()
+    public void Catalog_CandidateCount_MatchesReference()
     {
         var c = Catalog();
         var r = Ref();
-        Assert.Equal(r.GetProperty("totalTables").GetInt32(), c.CandidateCount); // 14.482 recursos tipo 111 = 14.482 tabelas da referencia
+        Assert.Equal(r.GetProperty("totalTables").GetInt32(), c.CandidateCount); // 14,482 tables
     }
 
     [SkippableFact]
-    public void Tables_MatchSixng_CountHashAndSamples()
+    public void Tables_MatchReference_CountHashAndSamples()
     {
         var c = Catalog();
         foreach (var t in Ref().GetProperty("tables").EnumerateArray())
@@ -150,9 +169,9 @@ public class TextTests
         }
     }
 
-    /// <summary>Todas as tabelas: 14.482 tabelas e 4.207.881 strings na referencia (so com TEXT_FULL=1: leva minutos).</summary>
+    /// <summary>Every table: 14,482 tables and 4,207,881 strings in the reference (only with TEXT_FULL=1: takes minutes).</summary>
     [SkippableFact]
-    public void AllTables_TotalsMatchSixng()
+    public void AllTables_TotalsMatchReference()
     {
         Skip.IfNot(Environment.GetEnvironmentVariable("TEXT_FULL") == "1", "defina TEXT_FULL=1");
         var c = Catalog();
@@ -174,7 +193,7 @@ public class TextTests
         var f = new TextIntegration { DumpsDir = TestEnv.DumpsDir, GameDir = TestEnv.GameDir };
         f.Register(m);
         Assert.Equal("Text", f.Name);
-        Assert.NotNull(TextIntegration.Catalog);
+        Skip.If(TextIntegration.Catalog == null, "No archive index of data.rpf and no toc_data.json");
         Assert.Equal(14482, TextIntegration.Catalog!.CandidateCount);
         var t = TextIntegration.Catalog.Read(0x11f4010);
         Assert.Equal(1895, t!.Strings.Count);

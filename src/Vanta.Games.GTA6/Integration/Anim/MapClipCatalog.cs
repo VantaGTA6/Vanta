@@ -12,7 +12,7 @@ using Vanta.Games.GTA6.Integration.Toc;
 
 namespace Vanta.Games.GTA6.Integration.Anim;
 
-/// <summary>One clip dictionary of a map archive (resource type 67 in the TOC) with its clip names.</summary>
+/// <summary>One clip dictionary of a map archive with its clip names (offset = resource offset, size = bytes it spans).</summary>
 public sealed record MapClipDictionary(string Archive, string Name, long Offset, long StoredSize, IReadOnlyList<string> Clips);
 
 /// <summary>A clip found for a model: dictionary and clip index in it.</summary>
@@ -21,8 +21,9 @@ public sealed record MapClipHit(MapClipDictionary Dictionary, int ClipIndex, str
 /// <summary>
 /// Clip dictionaries that live among the map resources (levels.rpf has ~170: fans, wind pumps, doors, vehicle roofs,
 /// destruction sets). Their clips are named after the model they move (GTA V's archetype clip dictionary convention:
-/// clip hash == joaat(model name)), so a placed prop finds its own animation by name. Names are read once from the
-/// archive and kept in a small text cache next to the TOC cache, keyed by the TOC dump and the archive file.
+/// clip hash == joaat(model name)), so a placed prop finds its own animation by name. The dictionaries and clip names
+/// come from the clip dictionary table of the archive index (<see cref="ClipDictionaryIndex"/>); with only an imported
+/// table of contents, names are read once from the archive (its type 67 resources) and kept in a small text cache.
 /// </summary>
 public sealed class MapClipCatalog
 {
@@ -60,6 +61,10 @@ public sealed class MapClipCatalog
             if (n.EndsWith(suffix, StringComparison.Ordinal)) return n[..^suffix.Length];
         return n;
     }
+
+    /// <summary>The dictionaries of an archive from its clip dictionary table.</summary>
+    public static List<MapClipDictionary> FromIndex(string archiveName, IEnumerable<IndexedClipDictionary> dicts) =>
+        dicts.Select(d => new MapClipDictionary(archiveName, d.Name, d.Offset, d.Span, d.Clips)).ToList();
 
     /// <summary>Type-67 resources of <paramref name="toc"/>: (resource offset, stored size). Resource offset = table base + entry offset + 0x10.</summary>
     public static List<(long Offset, long Size)> ClipResources(TocArchive toc) =>

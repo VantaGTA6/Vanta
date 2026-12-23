@@ -64,6 +64,9 @@ public static class IndexBuilder
         new Names.NamesStep(),
         new Materials.ShaderEffectsStep(),
         new Map.Build.MapDataStep(),
+        new Anim.ClipDictionaryStep("anim.rpf"),
+        new Anim.ClipDictionaryStep("levels.rpf"),
+        new Anim.CutsceneCatalogStep(),
     };
 
     public sealed record Status(int ArchivesTotal, int ArchivesCurrent, int StepsTotal, int StepsCurrent, IReadOnlyList<string> Missing)
