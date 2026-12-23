@@ -57,7 +57,7 @@ public sealed class ClipPlayerAnimator : Animator, ILocalClothAnimator, IAnimati
                 _ => null
             };
             if (index < 0 || (mesh.RigMode != MeshRigMode.Default &&
-                (rig == null || rig.IsSkin || !ReferenceEquals(rig.Skeleton, piece.Skeleton))))
+                (rig == null || (rig.IsSkin && rig.BoneIndexes?.Length != 1) || !ReferenceEquals(rig.Skeleton, piece.Skeleton))))
                 throw new ArgumentException($"Invalid rigid bone binding on {mesh.Name}.");
             var palette = rig?.BoneIndexes;
             if (index >= (palette?.Length ?? count) ||

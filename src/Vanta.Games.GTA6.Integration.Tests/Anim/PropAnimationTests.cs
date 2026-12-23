@@ -101,8 +101,10 @@ public class PropAnimationTests
         Assert.Equal(0, r.StaticMeshes);
         var mesh = piece.AllModels.SelectMany(m => m.Meshes).Single();
         Assert.False(mesh.IsSkin);
-        Assert.Equal(1, mesh.BoneIndex);
-        Assert.Equal(MeshRigMode.Default, mesh.RigMode);
+        Assert.Equal(0, mesh.BoneIndex);
+        Assert.Equal(MeshRigMode.MeshRig, mesh.RigMode);
+        Assert.True(mesh.Rig.IsSkin); // model-space vertices: the skin matrix leaves them in place at rest
+        Assert.Equal(new[] { 1 }, mesh.Rig.BoneIndexes);
         Assert.Equal(layout, mesh.VertexLayout.SemanticsString);
     }
 

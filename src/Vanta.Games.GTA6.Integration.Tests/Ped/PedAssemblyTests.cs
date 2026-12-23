@@ -111,6 +111,10 @@ public class PedAssemblyTests
         Assert.Equal(J("GM_B"), r.Drawable.Geometries[0].BonePalette![1]);
         Assert.Equal(0, r.UnresolvedInfluences);
         Assert.Equal(2, r.AddedBones.Count);
+        // at rest an added bone moves the vertices exactly as its parent does: its place under the parent matches its bind
+        var added = r.Drawable.Skeleton.ToEngineSkeleton().Bones.Where(x => x.Name.StartsWith("GM_")).ToList();
+        Assert.Equal(2, added.Count);
+        Assert.All(added, x => Assert.True(System.Numerics.Vector3.Distance(x.SkinTransform.Translation, x.Parent.SkinTransform.Translation) < 1e-4f, x.Name));
         Assert.Contains("GM_A < SKEL_Pelvis", r.AddedBones[0]);
     }
 

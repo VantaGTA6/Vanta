@@ -351,7 +351,14 @@ public static class PedAssembler
                     renamed++;
                 }
                 int ni = skel.Bones.Count;
-                skel.Bones.Add(new Gta6DecodedBone { Index = ni, Name = name, Hash32 = NameHash.Joaat(name), ParentIndex = parent, BindPoseInv = bindInv });
+                // the pose is built from the local transform, so the bone needs its place under the parent, not only its bind
+                var place = Matrix4x4.Invert(bindInv, out var bind) ? (parent >= 0 ? bind * skel.Bones[parent].BindPoseInv : bind) : Matrix4x4.Identity;
+                if (!Matrix4x4.Decompose(place, out var scale, out var rotation, out var position)) (scale, rotation, position) = (Vector3.One, Quaternion.Identity, place.Translation);
+                skel.Bones.Add(new Gta6DecodedBone
+                {
+                    Index = ni, Name = name, Hash32 = NameHash.Joaat(name), ParentIndex = parent, BindPoseInv = bindInv,
+                    Position = position, Rotation = rotation, Scale = scale,
+                });
                 skel.HashToIndex.TryAdd(NameHash.Joaat(name), ni);
                 byName.TryAdd(name, ni);
                 union[k] = ni;

@@ -87,7 +87,7 @@ public class Model : BaseObject, MetaNode
 				mesh.UpdateBounds();
 			}
 			BoundingBox boundingBox = mesh.BoundingBox;
-			if (mesh.BoneIndex >= 0 && skel != null)
+			if (mesh.BoneIndex >= 0 && skel != null && mesh.Rig?.IsSkin != true)
 			{
 				Bone bone = skel.GetBone(mesh.BoneIndex);
 				if (bone != null)

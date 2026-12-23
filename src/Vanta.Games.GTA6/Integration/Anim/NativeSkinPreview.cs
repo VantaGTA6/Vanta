@@ -10,7 +10,7 @@ namespace Vanta.Games.GTA6.Integration.Anim;
 /// <summary>
 /// Makes a preview piece built from a native drawable follow its skeleton. A mesh whose vertices all sit on one bone
 /// with full weight (a rigid part: blend indices of one bone, or a joint-less geometry bound by its model's one-bone
-/// mask) keeps its vertex layout and is drawn on that bone (<see cref="Mesh.BoneIndex"/>). A mesh weighted to several
+/// mask) keeps its vertex layout and is drawn with that bone's skin matrix, through a palette of one bone. A mesh weighted to several
 /// bones is rewritten to a weighted declaration, eight float weights + eight byte indices into a per-mesh palette:
 /// PWWIINCTX (stride 96) or PWWIINCCCTTTX (stride 120), whichever skinned technique the default shader picks for the
 /// mesh (the "Ex" one when it has more than five textures and no Vanta preview-shader marker). Sources are PNCTX and
@@ -136,11 +136,13 @@ public static class NativeSkinPreview
         }
         if (palette.Count == 1 && unweighted == 0)
         {
-            // Rigid part: every vertex on one bone with full weight. Keep the vertices; draw the mesh on that bone.
+            // Rigid part: every vertex on one bone with full weight. The vertices are in model space, so the mesh takes the
+            // bone's skin matrix (its plain matrix would add the bone's position twice). The palette of one also keeps
+            // bones past the shader's 256 within reach.
             mesh.IsSkin = false;
-            mesh.BoneIndex = palette[0];
-            mesh.RigMode = MeshRigMode.Default;
-            mesh.Rig = null;
+            mesh.BoneIndex = 0;
+            mesh.RigMode = MeshRigMode.MeshRig;
+            mesh.Rig = new SkeletonRig(skeleton, true, new[] { palette[0] });
             onOneBone = true;
             return null;
         }
