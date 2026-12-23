@@ -41,6 +41,24 @@ public partial class Rpf9FileManager : IInteriorProvider
 		return Read(rpf, offset, $"{Path.GetFileName(rpf.Path)}@{offset:x}");
 	}
 
+	public IReadOnlyList<(string Name, string Where, string Location)> KnownInteriors()
+	{
+		string? path = IndexStore.SearchDirs(GTA6Game.DumpsFolder).Select(d => Path.Combine(d, "map", "placements", "levels", "interiors.jsonl")).FirstOrDefault(File.Exists);
+		var list = new List<(string Name, string Where, string Location)>();
+		if (path == null) return list;
+		var seen = new HashSet<string>();
+		foreach (string line in File.ReadLines(path))
+		{
+			using var doc = System.Text.Json.JsonDocument.Parse(line);
+			var r = doc.RootElement;
+			if (!r.TryGetProperty("interior_file", out var file) || r.GetProperty("archetype").GetString() is not { } hash || !seen.Add(hash)) continue;
+			var p = r.GetProperty("position");
+			string name = uint.TryParse(hash, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint h) ? Meta7a.LookupName(h) ?? hash : hash;
+			list.Add((name, $"{p[0].GetDouble():0}, {p[1].GetDouble():0}, {p[2].GetDouble():0}", file.GetString()!));
+		}
+		return list.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
+	}
+
 	/// <summary>"levels.rpf@1e1c8f010" → ("levels.rpf", 0x1e1c8f010).</summary>
 	public static (string Archive, long Offset) ParseLocation(string location)
 	{

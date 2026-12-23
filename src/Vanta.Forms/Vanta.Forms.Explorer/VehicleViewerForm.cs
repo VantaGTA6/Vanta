@@ -288,6 +288,7 @@ public sealed class VehicleViewerForm : Form
                 {
                     _preview = new PreviewForm(null) { Width = Math.Min(1500, Screen.FromControl(this).WorkingArea.Width), Height = Math.Min(850, Screen.FromControl(this).WorkingArea.Height) };
                     ExploreForm.ShowModelPreview(_preview, this);
+                    _preview.Scene.Camera.TargetRotation = _preview.Scene.Camera.CurrentRotation = new System.Numerics.Vector3(MathF.PI - 0.6f, 0.25f, 0); // three quarters, from the front
                 }
                 var animated = session.CanAnimate;
                 if (animated) _preview.LoadAnimatedPiecePack(pack, _manager, e => session.CreateAnimator(e));

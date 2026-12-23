@@ -35,7 +35,35 @@ public class AudioForm : Form
 	AudioSamples _samples;
 	SoundPlayer _player;
 	MemoryStream _playing;
-	int _decodeId;
+	int _decodeId, _loadId;
+
+	/// <summary>Shows a list of the game's banks at the left; choosing one loads it in the background.</summary>
+	public void ShowBanks(IReadOnlyList<GameArchiveFileInfo> banks, Func<GameArchiveFileInfo, AudioPack> load)
+	{
+		var list = new SearchList("Search audio banks", ("Bank", 210), ("Size", 80));
+		list.SetItems(banks.Select(b => (new[] { b.Name, $"{b.Size / 1024.0:N0} KB" }, (object)b)).ToList());
+		list.Picked += async tag =>
+		{
+			var bank = (GameArchiveFileInfo)tag;
+			int id = ++_loadId;
+			_status.Text = $"Reading {bank.Name}...";
+			try
+			{
+				var pack = await Task.Run(() => load(bank));
+				if (id != _loadId || IsDisposed) return;
+				if (pack == null) _status.Text = $"{bank.Name}: not an audio bank Vanta can read.";
+				else LoadPack(pack, bank.Name);
+			}
+			catch (Exception ex) when (ex is not OutOfMemoryException)
+			{
+				if (id == _loadId && !IsDisposed) _status.Text = $"{bank.Name}: {ex.Message}";
+			}
+		};
+		Controls.Add(new Splitter { Dock = DockStyle.Left, Width = 4 });
+		Controls.Add(list);
+		Theme.Apply(this);
+		_status.Text = banks.Count > 0 ? $"{banks.Count} audio banks. Choose one on the left." : "No audio banks in the index. Open an audio bank (.awc).";
+	}
 
 	public AudioForm(Func<string, AudioPack> openFile = null)
 	{

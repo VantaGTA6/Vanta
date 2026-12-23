@@ -24,10 +24,11 @@ public sealed class NativePedForm : Form
     NativePedSession _session;
     PreviewForm _preview;
     bool _busy, _filling, _rebuildPending;
+    string _failed;
     (GameArchiveFileInfo Dictionary, int Clip, string Label)? _clip;
 
     readonly TextBox _search = new() { Dock = DockStyle.Top, PlaceholderText = "Search peds (every word must match: name or group)" };
-    readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false, ShowGroups = true };
+    readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false };
     readonly ComboBox _outfit = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 330 };
     readonly NumericUpDown _lod = new() { Minimum = 0, Maximum = 2, Width = 45 };
     readonly CheckBox _strict = new() { Text = "Strict identity", AutoSize = true };
@@ -56,7 +57,8 @@ public sealed class NativePedForm : Form
         Width = 1320; Height = 820;
         StartPosition = FormStartPosition.CenterParent;
 
-        _list.Columns.Add("Model", 200);
+        _list.Columns.Add("Model", 170);
+        _list.Columns.Add("Group", 110);
         _list.Columns.Add("Outfits", 55, HorizontalAlignment.Right);
         _list.Columns.Add("Parts", 50, HorizontalAlignment.Right);
         var left = new Panel { Dock = DockStyle.Fill };
@@ -157,12 +159,10 @@ public sealed class NativePedForm : Form
         var words = (_search.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var hits = _all.Where(p => words.All(w => p.Model.Contains(w, StringComparison.OrdinalIgnoreCase) || p.Group.Contains(w, StringComparison.OrdinalIgnoreCase)));
         _list.BeginUpdate();
-        _list.Items.Clear(); _list.Groups.Clear();
-        var groups = new Dictionary<string, ListViewGroup>();
+        _list.Items.Clear();
         foreach (var p in hits)
         {
-            if (!groups.TryGetValue(p.Group, out var g)) _list.Groups.Add(g = groups[p.Group] = new ListViewGroup(p.Group, p.Group));
-            _list.Items.Add(new ListViewItem(new[] { p.Model, p.Outfits > 0 ? p.Outfits.ToString() : "-", p.Drawables.ToString() }, g) { Tag = p });
+            _list.Items.Add(new ListViewItem(new[] { p.Model, p.Group, p.Outfits > 0 ? p.Outfits.ToString() : "-", p.Drawables.ToString() }) { Tag = p });
         }
         _list.EndUpdate();
     }
@@ -174,7 +174,7 @@ public sealed class NativePedForm : Form
         {
             var s = _provider.OpenNativePed(item.Model);
             var colours = s.HairColours; // reads the appearance library once (a few seconds the first time)
-            return () => { _session = s; FillSession(colours); _status.Text = $"{s.Model}: {s.Outfits.Count} outfit(s). Press View to assemble."; };
+            return () => { _session = s; FillSession(colours); _status.Text = $"{s.Model}: {s.Outfits.Count} outfit(s)."; if (_live.Checked) Changed(force: true); };
         });
     }
 
@@ -426,11 +426,14 @@ public sealed class NativePedForm : Form
         {
             _status.Text = "Failed: " + ex.Message;
             _report.Text = ex.ToString();
+            _failed = (_list.SelectedItems.Count > 0 ? _list.SelectedItems[0].Tag as NativePedListItem : null)?.Model;
         }
         finally
         {
             UseWaitCursor = false;
             _busy = false; UpdateButtons();
+            // another ped was chosen while this one was opening
+            if (!IsDisposed && _session != null && _list.SelectedItems.Count > 0 && _list.SelectedItems[0].Tag is NativePedListItem next && next.Model != _session.Model && next.Model != _failed) BeginInvoke(async () => await OpenSelected());
         }
     }
 

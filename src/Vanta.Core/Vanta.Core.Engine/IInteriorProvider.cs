@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Vanta.Core.Engine;
@@ -24,6 +25,9 @@ public interface IInteriorProvider
 
 	/// <summary>Interiors in the resource at "archive.rpf@hexoffset" (the form map tools and the World Editor use).</summary>
 	IReadOnlyList<InteriorListItem> InteriorsAt(string location);
+
+	/// <summary>The interiors placed on the map, from the game index; empty when it is not built.</summary>
+	IReadOnlyList<(string Name, string Where, string Location)> KnownInteriors() => Array.Empty<(string, string, string)>();
 
 	InteriorSession OpenInterior(InteriorListItem item);
 }

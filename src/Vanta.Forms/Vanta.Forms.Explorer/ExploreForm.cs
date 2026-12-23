@@ -4374,11 +4374,16 @@ public partial class ExploreForm : Form
 	private void ToolsAudioExplorerMenu_Click(object sender, EventArgs e)
 	{
 		FileManager fileManager = GetCurrentFileManager();
-		ShowTool(new AudioForm(fileManager == null ? null : (string path) =>
+		var form = new AudioForm(fileManager == null ? null : (string path) =>
 		{
 			byte[] data = File.ReadAllBytes(path);
 			return fileManager.LoadAudioPack(fileManager.CreateFileEntry(Path.GetFileName(path), path, ref data), data);
-		}));
+		});
+		if (fileManager?.AllArchives is { } archives)
+			form.ShowBanks(archives.SelectMany(a => a.AllEntries ?? new List<GameArchiveEntry>()).OfType<GameArchiveFileInfo>()
+				.Where(f => f.Name?.EndsWith(".awc", StringComparison.OrdinalIgnoreCase) == true).ToList(),
+				f => fileManager.LoadAudioPack(f, f.Archive.ExtractFile(f)));
+		ShowTool(form);
 	}
 
 	/// <summary>The files selected in the list, with their bytes (archive entries extracted, loose files read).</summary>

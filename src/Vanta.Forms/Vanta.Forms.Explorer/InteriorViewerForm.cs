@@ -23,6 +23,8 @@ public sealed class InteriorViewerForm : Form
 	InteriorSession _session;
 	PreviewForm _preview;
 	bool _busy, _filling;
+	string _wanted, _name;
+	readonly SearchList _known = new("Search interiors", ("Interior", 210), ("Position", 110));
 
 	readonly ComboBox _interiors = new() { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
 	readonly TextBox _where = new() { Width = 230, PlaceholderText = "levels.rpf@hexoffset" };
@@ -92,14 +94,23 @@ public sealed class InteriorViewerForm : Form
 		Controls.Add(grid);
 		Controls.Add(bar);
 		Controls.Add(top);
+		Controls.Add(new Splitter { Dock = DockStyle.Left, Width = 4 });
+		Controls.Add(_known);
 		Controls.Add(_status);
+		_known.Picked += async tag =>
+		{
+			var (name, _, location) = ((string, string, string))tag;
+			_name = name;
+			_where.Text = location;
+			await OpenLocation(location);
+		};
 
 		var tip = new ToolTip();
 		tip.SetToolTip(_markers, "A small box, coloured by room, at each entity whose model is not shown.");
 		tip.SetToolTip(_models, "Load entity models (needs archive entries with names). Off = markers only, much faster.");
 		tip.SetToolTip(_where, "Open the interiors of a map file by location, e.g. levels.rpf@1e1c8f010 (the World Editor and map tools give this form).");
 
-		_interiors.SelectedIndexChanged += async (_, _) => { if (_interiors.SelectedItem is InteriorListItem i) await OpenInterior(i); };
+		_interiors.SelectedIndexChanged += async (_, _) => { if (!_busy && _interiors.SelectedItem is InteriorListItem i) await OpenInterior(i); };
 		_open.Click += async (_, _) => await OpenLocation(_where.Text);
 		_where.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await OpenLocation(_where.Text); } };
 		_rooms.ItemChecked += async (_, e) => { if (!_filling && e.Item.Tag is InteriorRoomView r) { Toggle(_session?.VisibleRooms, r.Index, e.Item.Checked); await Changed(); } };
@@ -132,23 +143,32 @@ public sealed class InteriorViewerForm : Form
 	{
 		base.OnShown(e);
 		if (_provider.InteriorsUnavailableReason is string why) { _status.Text = "Interiors unavailable: " + why; return; }
+		await Run("Listing interiors...", () =>
+		{
+			var rows = _provider.KnownInteriors().Select(i => (new[] { i.Name, i.Where }, (object)i)).ToList();
+			return () => { _known.SetItems(rows); _status.Text = $"{rows.Count} interiors"; };
+		});
 		if (!string.IsNullOrWhiteSpace(_location)) { _where.Text = _location; await OpenLocation(_location); return; }
-		if (_file == null) { _status.Text = "Select a map meta file in the Explorer, or type a location (levels.rpf@hexoffset) and press Open."; return; }
+		if (_file == null) { _status.Text += ". Choose one on the left, or type a location (levels.rpf@hexoffset) and press Open."; return; }
 		await Run($"Reading {_file.Name}...", () =>
 		{
 			var list = _provider.InteriorsIn(_file);
 			return () => Fill(list, _file.Name);
 		});
+		if (_interiors.SelectedItem is InteriorListItem first) await OpenInterior(first);
 	}
 
 	async Task OpenLocation(string location)
 	{
 		if (string.IsNullOrWhiteSpace(location)) return;
+		if (_busy) { _wanted = location; return; } // picked while another one opens: open it next
 		await Run($"Reading {location}...", () =>
 		{
 			var list = _provider.InteriorsAt(location.Trim());
 			return () => Fill(list, location.Trim());
 		});
+		if (_wanted == null && _interiors.SelectedItem is InteriorListItem first) await OpenInterior(first);
+		if (_wanted is { } next && !IsDisposed) { _wanted = null; await OpenLocation(next); }
 	}
 
 	void Fill(IReadOnlyList<InteriorListItem> list, string what)
@@ -157,7 +177,9 @@ public sealed class InteriorViewerForm : Form
 		foreach (var i in list) _interiors.Items.Add(i);
 		if (list.Count == 0) { _status.Text = $"{what}: no interior (MLO archetype) in this file."; return; }
 		_status.Text = $"{what}: {list.Count} interiors";
-		_interiors.SelectedIndex = 0;
+		// a map file can hold several interiors: open the one chosen in the list
+		int chosen = list.ToList().FindIndex(i => i.Name == _name);
+		_interiors.SelectedIndex = Math.Max(chosen, 0);
 	}
 
 	async Task OpenInterior(InteriorListItem item)
