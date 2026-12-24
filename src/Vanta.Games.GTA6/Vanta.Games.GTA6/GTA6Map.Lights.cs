@@ -8,12 +8,13 @@ using Vanta.Games.GTA6.Integration.Map;
 
 namespace Vanta.Games.GTA6;
 
-// Map lights from lights/levels/world.jsonl (see Integration/Map/MapLights.cs). PROVISIONAL:
-// intensity units and cone angles are not verified, so the feature is off by default.
+// Map lights from lights/levels/world.jsonl (see Integration/Map/MapLights.cs). PROVISIONAL: the intensity is read as
+// candelas. Nothing in the files says so, but it fits: the most common street lamp has 560 and a range of 30 m, some
+// 9 lux on the ground 8 m below, and the most common indoor lights are near the 60 to 90 of a household bulb.
 public partial class GTA6Map
 {
-	public static Setting MapLightsSetting = Settings.Register("GTA6Map.MapLights", SettingType.Bool, false,
-		"Show placed map lights from lights/levels/world.jsonl (provisional: intensity and cone units unverified)");
+	public static Setting MapLightsSetting = Settings.Register("GTA6Map.MapLights", SettingType.Bool, true,
+		"Show placed map lights from lights/levels/world.jsonl (provisional: the unit of the intensity is inferred)");
 
 	public static Setting MapLightsDistanceSetting = Settings.Register("GTA6Map.MapLightsDistance", SettingType.Float, 120f,
 		"Metres around the camera in which map lights are placed");
@@ -22,7 +23,7 @@ public partial class GTA6Map
 		"Most map lights placed at once (nearest first)");
 
 	public static Setting MapLightsIntensitySetting = Settings.Register("GTA6Map.MapLightsIntensity", SettingType.Float, 1f,
-		"Multiplier on the exported light intensity (its unit is not verified)");
+		"Multiplier on the brightness of the map lights");
 
 	private Task<MapLightGrid> _mapLightsLoad;
 	private readonly Dictionary<MapLight, Entity> _mapLightEntities = new();
@@ -81,7 +82,7 @@ public partial class GTA6Map
 		{
 			if (MapLightsSubmitted >= max)
 				break;
-			if (!def.IsOnAt(hour) || def.Range <= 0f)
+			if (!def.IsOnAt(hour) || !IsWorthPlacing(def, Vector3.Distance(def.Position, camera)))
 				continue;
 			if (!_mapLightEntities.TryGetValue(def, out var entity))
 			{
@@ -114,12 +115,33 @@ public partial class GTA6Map
 		}
 	}
 
+	/// <summary>Scene brightness of one lux: a lit street shows at night and does not burn out.</summary>
+	private const float ScenePerLux = 0.01f;
+
+	/// <summary>Closer than this to a lamp the light no longer grows (metres).</summary>
+	private const float LampRadius = 0.5f;
+
+	/// <summary>Many lights are switched off or reach a few centimetres; far away they only take the place of others.</summary>
+	internal static bool IsWorthPlacing(MapLight def, float distance) =>
+		def.Intensity > 0f && def.Range > 0f && distance <= def.Range * 60f;
+
+	/// <summary>The engine's light at a distance d is intensity * (1 - d/range) / (1 + power * (d/range)²). These two
+	/// numbers make it follow candelas / d² beyond <see cref="LampRadius"/>, fading out at the range.</summary>
+	internal static (float Intensity, float Power) EngineFalloff(float candelas, float range)
+	{
+		float lamp = MathF.Min(LampRadius, range * 0.5f);
+		float ratio = range / lamp;
+		return (candelas * ScenePerLux / (lamp * lamp), ratio * ratio);
+	}
+
 	internal static Light CreateMapLight(MapLight def, float intensityScale)
 	{
 		var colour = def.Colour;
-		float intensity = def.Intensity * intensityScale;
 		float range = def.Range;
-		float power = def.FalloffExponent > 0f ? def.FalloffExponent : 8f;
+		var (peak, power) = EngineFalloff(def.Intensity * intensityScale, range);
+		// The light shaders read the colour and never the intensity: without this every light is as bright as the next.
+		colour *= peak;
+		const float intensity = 1f;
 		Light light;
 		switch (def.Type)
 		{

@@ -116,11 +116,36 @@ public class MapLightsTests
 	}
 
 	[Fact]
+	public void BrightnessFallsWithTheSquareOfTheDistance()
+	{
+		const float range = 30f;
+		var (peak, power) = GTA6Map.EngineFalloff(560f, range);
+		// What the light shaders compute, without the fade towards the range.
+		float At(float d) => peak / (1f + power * (d / range) * (d / range));
+		Assert.Equal(4f, At(4f) / At(8f), 1);
+		Assert.Equal(At(8f), GTA6Map.EngineFalloff(560f, 12f) is var (p, w) ? p / (1f + w * (8f / 12f) * (8f / 12f)) : 0f, 4); // the range does not change it
+		Assert.True(float.IsFinite(GTA6Map.EngineFalloff(100f, 0.01f).Power));
+	}
+
+	[Theory]
+	[InlineData(560f, 30f, 100f, true)]
+	[InlineData(0f, 30f, 5f, false)] // switched off
+	[InlineData(560f, 0f, 5f, false)]
+	[InlineData(50f, 0.1f, 5f, true)]
+	[InlineData(50f, 0.1f, 50f, false)] // a few centimetres of light, far away
+	public void LightsThatCannotBeSeenLeaveTheirPlaceToOthers(float intensity, float range, float distance, bool placed) =>
+		Assert.Equal(placed, GTA6Map.IsWorthPlacing(new MapLight { Intensity = intensity, Range = range }, distance));
+
+	[Fact]
 	public void SpotBecomesEngineSpotWithRadians()
 	{
 		var light = GTA6Map.CreateMapLight(MapLightGrid.Parse(Spot), 2f);
 		Assert.Equal(LightType.Spot, light.Params.Type);
-		Assert.Equal(8f, light.Params.Intensity);
+		// The shaders ignore Params.Intensity, so the brightness is in the colour: twice the scale, twice the colour.
+		Assert.Equal(1f, light.Params.Intensity);
+		var single = GTA6Map.CreateMapLight(MapLightGrid.Parse(Spot), 1f);
+		Assert.True(single.Params.Colour1.X > 0f);
+		Assert.Equal(2f * single.Params.Colour1.X, light.Params.Colour1.X, 4);
 		Assert.Equal(40f * System.MathF.PI / 180f, light.Params.Angle2, 4);
 		Assert.Equal(Vector3.Zero, light.Params.Position); // placed by its entity
 	}
