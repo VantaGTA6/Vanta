@@ -28,7 +28,7 @@ public class CutsceneViewerForm : Form
 	}
 
 	private readonly Func<IEnumerable<FileManager>> managers;
-	private readonly Dictionary<string, (PiecePack Pack, Piece Piece)> models = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, (PiecePack Pack, Piece Piece, float Scale)> models = new(StringComparer.OrdinalIgnoreCase);
 	private PreviewForm preview;
 	private bool busy;
 	private const string OwnModel = "The actor's own model";
@@ -37,7 +37,7 @@ public class CutsceneViewerForm : Form
 	private readonly ListView actorList;
 	private readonly Label sceneCount;
 	private readonly ComboBox targetPicker;
-	private readonly Button playButton, exportButton, cameraButton, catalogButton;
+	private readonly Button sceneButton, playButton, exportButton, cameraButton, catalogButton;
 	private readonly Timer searchDelay;
 	private List<SceneItem> allScenes = new();
 	private SceneItem currentScene;
@@ -78,12 +78,13 @@ public class CutsceneViewerForm : Form
 		bottom.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 		targetPicker = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
 		var refreshTargets = new Button { Text = "Refresh", AutoSize = true };
-		playButton = new Button { Text = "Play", AutoSize = true, Enabled = false };
+		sceneButton = new Button { Text = "Play scene", AutoSize = true, Enabled = false };
+		playButton = new Button { Text = "Play actor", AutoSize = true, Enabled = false };
 		exportButton = new Button { Text = "Export animated GLB...", AutoSize = true, Enabled = false };
 		cameraButton = new Button { Text = "Export camera glTF...", AutoSize = true, Enabled = false };
 		report = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false };
 		var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
-		actions.Controls.AddRange(new Control[] { playButton, exportButton, cameraButton });
+		actions.Controls.AddRange(new Control[] { sceneButton, playButton, exportButton, cameraButton });
 		bottom.Controls.Add(new Label { Text = "Play on:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
 		bottom.Controls.Add(targetPicker, 1, 0);
 		bottom.Controls.Add(refreshTargets, 2, 0);
@@ -103,6 +104,8 @@ public class CutsceneViewerForm : Form
 		actorList.DoubleClick += (_, _) => Play();
 		targetPicker.SelectedIndexChanged += (_, _) => UpdateButtons();
 		refreshTargets.Click += (_, _) => RefreshTargets();
+		sceneButton.Click += (_, _) => PlayScene();
+		sceneList.DoubleClick += (_, _) => PlayScene();
 		playButton.Click += (_, _) => Play();
 		exportButton.Click += (_, _) => Export();
 		cameraButton.Click += (_, _) => ExportCamera();
@@ -181,7 +184,7 @@ public class CutsceneViewerForm : Form
 				currentDetails = t.Result;
 				var kinds = currentDetails.Actors.GroupBy(a => a.Kind).Select(g => $"{g.Count()} {g.Key.ToLowerInvariant()}");
 				report.Text = $"{currentDetails.Name}: {currentDetails.Actors.Count} clips ({string.Join(", ", kinds)}); {currentDetails.Note}.\r\n"
-					+ "Double click a person, vehicle or prop to see it play.";
+					+ "Play scene shows all of them together; double click a person, vehicle or prop to see it alone.";
 				FillActors();
 			});
 		});
@@ -236,14 +239,16 @@ public class CutsceneViewerForm : Form
 	{
 		var a = SelectedActor;
 		bool camera = a?.Kind == "Camera";
+		sceneButton.Enabled = !busy && currentScene != null && currentDetails != null;
 		playButton.Enabled = exportButton.Enabled = a != null && !camera && !busy && currentScene != null;
 		cameraButton.Enabled = camera && !busy && currentScene != null;
 	}
 
 	/// <summary>The model an actor plays on: its ped, or its vehicle or prop from the archives. Slow; not for the UI thread.</summary>
-	private (PiecePack Pack, Piece Piece, string Note) LoadOwnModel(SceneItem scene, CutsceneActorSummary a)
+	private (PiecePack Pack, Piece Piece, string Note, float Scale) LoadOwnModel(SceneItem scene, CutsceneActorSummary a, bool needsBones = true)
 	{
 		string model = a.Model ?? "", note = "";
+		bool standIn = false;
 		bool person = a.Kind is "Man" or "Woman";
 		if (person)
 		{
@@ -253,10 +258,17 @@ public class CutsceneViewerForm : Form
 				?? throw new InvalidDataException($"No ped found for {model}.");
 			note = cast.StandIn ? $"No ped to assemble for {model}: {cast.Model} stands in." : $"{model} is {cast.Model}.";
 			model = cast.Model;
+			standIn = cast.StandIn; // the size of the missing character is not known
 		}
-		if (models.TryGetValue(model, out var known)) return (known.Pack, known.Piece, note);
+		if (models.TryGetValue(model, out var known)) return (known.Pack, known.Piece, note, standIn ? 1f : known.Scale);
 		PiecePack pack;
-		if (person) pack = ((INativePedProvider)scene.Manager).OpenNativePed(model).Build().Pack;
+		float scale = 1f;
+		if (person)
+		{
+			var ped = ((INativePedProvider)scene.Manager).OpenNativePed(model);
+			scale = ped.BodyScale;
+			pack = ped.Build().Pack;
+		}
 		else if (a.Kind == "Vehicle" && scene.Manager is IVehicleProvider { VehiclesUnavailableReason: null } vehicles
 			&& vehicles.ListVehicles().Any(v => v.Model.Equals(model, StringComparison.OrdinalIgnoreCase)))
 			pack = vehicles.OpenVehicle(model).Build().Pack;
@@ -266,9 +278,10 @@ public class CutsceneViewerForm : Form
 			pack = scene.Manager.LoadPiecePack(entry, entry.Archive.ExtractFile(entry), loadDependencies: true);
 		}
 		var piece = pack?.Pieces?.Values.FirstOrDefault(p => p?.Skeleton?.Bones?.Length > 0)
+			?? (needsBones ? null : pack?.Pieces?.Values.FirstOrDefault(p => p != null))
 			?? throw new InvalidDataException($"{model} has no skeleton to animate.");
-		models[model] = (pack, piece);
-		return (pack, piece, note);
+		if (piece.Skeleton?.Bones?.Length > 0) models[model] = (pack, piece, scale);
+		return (pack, piece, note, standIn ? 1f : scale);
 	}
 
 	/// <summary>Loads the chosen target away from the window, then hands it to <paramref name="then"/> on the window's thread.</summary>
@@ -307,19 +320,79 @@ public class CutsceneViewerForm : Form
 		}
 	}
 
+	private PreviewForm OwnPreview()
+	{
+		if (preview == null || preview.IsDisposed)
+		{
+			preview = new PreviewForm(null) { Width = 1200, Height = 800 };
+			ExploreForm.ShowModelPreview(preview, this);
+		}
+		return preview;
+	}
+
+	/// <summary>One actor of the whole scene: posed by its clip when it can be, otherwise moved as one piece.</summary>
+	private CutscenePlayer LoadPlayer(SceneItem scene, CutsceneActorSummary a, List<string> notes)
+	{
+		var own = LoadOwnModel(scene, a, needsBones: false);
+		if (own.Note.Contains("stands in")) notes.Add(own.Note);
+		var placement = scene.Provider.GetCutscenePlacement(scene.Scene.Name, a.Index);
+		try
+		{
+			var clip = scene.Provider.CreateCutscenePreview(scene.Scene.Name, a.Index, own.Pack, own.Piece);
+			return new CutscenePlayer(a.Clip, clip.Pack, clip.Pack.Pieces.Values.First(), clip.Clip.CreateAnimator, placement, own.Scale);
+		}
+		catch (Exception ex) when (placement != null && ex is (ArgumentException or InvalidDataException or NotSupportedException or InvalidOperationException))
+		{
+			return new CutscenePlayer(a.Clip, own.Pack, own.Piece, null, placement, own.Scale);
+		}
+	}
+
+	private async void PlayScene()
+	{
+		var scene = currentScene;
+		var details = currentDetails;
+		if (busy || scene == null || details == null) return;
+		// people first: the free camera turns round the first actor
+		var cast = details.Actors.Where(a => !a.Face && a.Kind != "Camera" && !string.IsNullOrEmpty(a.Model))
+			.OrderBy(a => a.Kind is "Man" or "Woman" ? 0 : 1).ToList();
+		busy = true;
+		UpdateButtons();
+		var players = new List<CutscenePlayer>();
+		var notes = new List<string>();
+		try
+		{
+			var timeline = await Task.Run(() => scene.Provider.ReadCutsceneTimeline(scene.Scene.Name));
+			for (int i = 0; i < cast.Count; i++)
+			{
+				if (IsDisposed || scene != currentScene) return;
+				var a = cast[i];
+				report.Text = $"Opening {scene.Scene.Name}: {i + 1} of {cast.Count}, {a.Clip}...";
+				try { players.Add(await Task.Run(() => LoadPlayer(scene, a, notes))); }
+				catch (Exception ex) when (ex is not OutOfMemoryException) { notes.Add($"{a.Clip} is not shown: {ex.Message}"); }
+			}
+			if (IsDisposed || scene != currentScene) return;
+			var form = OwnPreview();
+			form.PlayScene(scene.Scene.Name, timeline, players, scene.Manager, problem =>
+				BeginInvoke(() => { if (scene == currentScene) report.AppendText("\r\n" + problem); }));
+			form.Text = scene.Scene.Name;
+			report.Text = $"Playing {scene.Scene.Name}: {players.Count} of {cast.Count} actors, {timeline.Note}, {timeline.Duration:0.0} s.\r\n"
+				+ string.Join("\r\n", notes.Distinct());
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			if (!IsDisposed) report.Text = "Cannot play the scene: " + ex.Message;
+		}
+		finally
+		{
+			busy = false;
+			if (!IsDisposed) UpdateButtons();
+		}
+	}
+
 	private async void Play() => await WithTarget($"Opening {SelectedActor?.Model}...", (scene, a, target, note) =>
 	{
 		var clip = scene.Provider.CreateCutscenePreview(scene.Scene.Name, a.Index, target.Pack, target.Piece);
-		var form = target.Form;
-		if (form == null)
-		{
-			if (preview == null || preview.IsDisposed)
-			{
-				preview = new PreviewForm(null) { Width = 1200, Height = 800 };
-				ExploreForm.ShowModelPreview(preview, this);
-			}
-			form = preview;
-		}
+		var form = target.Form ?? OwnPreview();
 		form.PlayNativeClip(clip, form.FileManager ?? scene.Manager);
 		form.Text = $"{a.Clip} - {scene.Scene.Name}";
 		report.Text = $"Playing {a.Clip} of {scene.Scene.Name} on {target.Piece.Name}. {note}\r\n" + clip.Report.Replace("\n", "\r\n").Replace("\r\r", "\r");

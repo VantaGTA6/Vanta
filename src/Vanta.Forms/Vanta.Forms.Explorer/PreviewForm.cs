@@ -128,7 +128,7 @@ public partial class PreviewForm : SceneForm
 		InitializePropAnimation(strip);
 		strip.Items.AddRange(new ToolStripItem[] { animationAssociate, animationOpenSet, animationClipPicker,
 			animationPlay, animationPause, animationRestart, animationTimelineHost, animationTime,
-			animationSpeed, animationLoop, animationBones });
+			animationSpeed, animationLoop, animationBones, CreateSceneCameraButton() });
 	}
 
 	/// <summary>Editor thread: add or remove the bone overlay of the current animator.</summary>
@@ -285,7 +285,7 @@ public partial class PreviewForm : SceneForm
 			if (!available) return;
 			embeddedPlayback = new ToolStrip { Name = "PreviewPlayback", Dock = DockStyle.Bottom, GripStyle = ToolStripGripStyle.Hidden, Visible = false };
 			embeddedPlayback.Items.AddRange(new ToolStripItem[] { animationPlay, animationPause, animationRestart, animationTimelineHost,
-				animationTime, animationSpeed, animationLoop, animationBones });
+				animationTime, animationSpeed, animationLoop, animationBones, sceneCamera });
 			Controls.Add(embeddedPlayback);
 			embeddedPlayback.SendToBack();
 			Vanta.Forms.Themes.Theme.Apply(embeddedPlayback);
@@ -346,6 +346,7 @@ public partial class PreviewForm : SceneForm
 		animationTimelineHost.Visible = animationTime.Visible = hasSet && available;
 		animationSpeed.Visible = animationLoop.Visible = available && previewAnimator is IAnimationPlaybackControl;
 		animationBones.Visible = available && previewAnimator is IBoneOverlayAnimator;
+		sceneCamera.Visible = available && sceneTimeline is { Shots.Count: > 0 };
 		animationTimeline.Enabled = hasSet && available;
 		if (hasSet && available) animationClock.Start(); else animationClock.Stop();
 		RefreshPropAnimation();
@@ -589,6 +590,7 @@ public partial class PreviewForm : SceneForm
 		playOnLoad = false;
 		Editor.Invoke(()=>{
 		if(generation!=previewGeneration || !ReferenceEquals(PiecePack,pcp))return;
+		EndScene();
 		loadedDictionary=null;
 		isolatedMember=null;
 		previewAnimator=null;

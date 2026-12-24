@@ -49,6 +49,9 @@ public class Camera
 
 	public Entity FollowEntity;
 
+	/// <summary>Takes the view over while it returns a pose (a cutscene's own camera).</summary>
+	public Func<CutsceneCameraPose?> Override;
+
 	public Level CurrentLevel;
 
 	public Vector3 LocalLookAt = Vector3.UnitZ;
@@ -231,6 +234,15 @@ public class Camera
 			Position = vector + LocalLookAt;
 			ViewDirection = Vector3.Normalize(-b2);
 			UpDirection = b;
+		}
+		if (Override?.Invoke() is { } pose)
+		{
+			Position = pose.Position;
+			ViewDirection = Vector3.Transform(Vector3.UnitY, pose.Rotation);
+			UpDirection = Vector3.Transform(Vector3.UnitZ, pose.Rotation);
+			LocalLookAt = -ViewDirection;
+			CurrentFieldOfView = FloatUtil.Clamp(pose.FieldOfView, 0.01f, 3f);
+			UpdateProj = true;
 		}
 		ViewQuaternion = QuaternionExt.LookAtRH(Vector3.Zero, ViewDirection, UpDirection);
 		ViewInvQuaternion = Quaternion.Inverse(ViewQuaternion);

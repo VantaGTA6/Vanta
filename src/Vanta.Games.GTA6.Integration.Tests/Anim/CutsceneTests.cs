@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using Vanta.Core.Engine;
+using Animation = Vanta.Games.GTA6.Integration.Anim.Animation;
 using Vanta.Games.GTA6.Integration.Anim;
 using Xunit;
 using Xunit.Abstractions;
@@ -97,6 +99,62 @@ public class CutsceneTests
         var bin = Convert.FromBase64String(uri[(uri.IndexOf(',') + 1)..]);
         Assert.Equal(root.GetProperty("buffers")[0].GetProperty("byteLength").GetInt32(), bin.Length);
         Assert.Equal(5 * (4 + 12 + 16), bin.Length);
+    }
+
+    static Clip Cut(string name, params (float Start, float End, float Offset)[] windows)
+    {
+        var c = new Clip { Name = $"pack:/{name}.clip" };
+        foreach (var (start, end, offset) in windows)
+        {
+            c.Bindings.Add(new Binding { Start = start, End = end, Rate = 1f, Offset = offset });
+            c.Duration = Math.Max(c.Duration, offset + end - start);
+        }
+        return c;
+    }
+
+    [Fact]
+    public void CameraOrder_FollowsTheDivisionsOfTheActors()
+    {
+        // cin@air_truck_ext_p13_t00: listed as 10, 17, 8 and played as 8, 10, 17
+        var actor = Cut("lucia", (4.85f, 5.72f, 0f), (5.73f, 7.40f, 0.87f), (0f, 4.83f, 2.54f));
+        var cameras = new[] { Cut("rs_camera_10", (5.73f, 7.40f, 0f)), Cut("rs_camera_17", (0f, 4.83f, 0f)), Cut("rs_camera_8", (4.85f, 5.72f, 0f)) };
+        Assert.Equal(new[] { "rs_camera_8", "rs_camera_10", "rs_camera_17" },
+            Cutscenes.CameraOrder(cameras, new[] { actor }, actor.Duration).Select(c => c.ShortName));
+    }
+
+    [Fact]
+    public void CameraOrder_EqualLengthsAreToldApartByTheStretchTheyPlay()
+    {
+        var actor = Cut("jason", (2f, 4f, 0f), (0f, 2f, 2f));
+        var cameras = new[] { Cut("rs_camera_1", (0f, 2f, 0f)), Cut("rs_camera_2", (2f, 4f, 0f)) };
+        Assert.Equal(new[] { "rs_camera_2", "rs_camera_1" }, Cutscenes.CameraOrder(cameras, new[] { actor }, 4f).Select(c => c.ShortName));
+        Assert.Empty(Cutscenes.CameraOrder(cameras, new[] { Cut("jason", (0f, 9f, 0f)) }, 9f));
+    }
+
+    [Fact]
+    public void Timeline_ShotsBlendInsideACutAndNotAcrossIt()
+    {
+        CutsceneCameraPose P(float x) => new(new Vector3(x, 0, 0), Quaternion.Identity, 0.6f);
+        var t = new CutsceneTimeline(2f, new[] { new CutsceneShot("a", 0f, 1f, 1f, new[] { P(0), P(10) }), new CutsceneShot("b", 1f, 1f, 1f, new[] { P(100), P(110) }) }, "");
+        Assert.Equal(5f, t.ShotAt(0.5f).At(0.5f).Position.X, 3);
+        Assert.Equal(100f, t.ShotAt(1f).At(1f).Position.X, 3);
+        Assert.Equal(110f, t.ShotAt(9f).At(9f).Position.X, 3);
+    }
+
+    [Fact]
+    public void SceneAnimator_MovesEveryActorOnOneClockAtItsOwnSize()
+    {
+        var car = new Entity(); var lucia = new Entity();
+        var scene = new SceneAnimator(2f) { Loop = false, Playing = true };
+        scene.Add(car, null, time => (new Vector3(time * 10, 0, 0), Quaternion.Identity));
+        scene.Add(lucia, null, time => (new Vector3(time * 10 / 0.942f, 0, 0), Quaternion.Identity), 0.942f);
+        scene.Update(1f);
+        Assert.Equal(10f, car.Position.X, 3);
+        Assert.Equal(10f, lucia.Position.X, 3);
+        scene.Update(5f);
+        Assert.False(scene.Playing);
+        Assert.Equal(20f, lucia.Position.X, 3);
+        Assert.Equal(0.942f, Vanta.Games.GTA6.RPF9.Gta6NativePedSession.UsualScale(new[] { 0f, 0.25f, 0.942f, 0.942f, 0f, 0f }));
     }
 
     [Fact]

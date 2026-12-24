@@ -134,6 +134,18 @@ public partial class Rpf9FileManager : ICutsceneProvider
         return CreateNativePreview(d, NativeClipPlayback.ClipAt(d, actor), targetPack, target);
     }
 
+    public CutsceneTimeline ReadCutsceneTimeline(string scene)
+    {
+        var (d, _) = LoadCutscene(scene);
+        return Cutscenes.Timeline(d);
+    }
+
+    public CutscenePlacement GetCutscenePlacement(string scene, int actor)
+    {
+        var (d, _) = LoadCutscene(scene);
+        return Cutscenes.Placement(d, NativeClipPlayback.ClipAt(d, actor));
+    }
+
     public string ExportCutsceneGlb(string scene, int actor, PiecePack targetPack, Piece target, string folder)
     {
         var (d, _) = LoadCutscene(scene);

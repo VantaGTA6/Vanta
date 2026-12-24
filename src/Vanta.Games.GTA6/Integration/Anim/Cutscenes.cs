@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using Vanta.Core.Engine;
 
 namespace Vanta.Games.GTA6.Integration.Anim;
 
@@ -182,6 +183,87 @@ public static class Cutscenes
             keys.Add(new CutsceneCameraKey(t, new Vector3(p[0], p[1], p[2]), qq, f));
         }
         return keys;
+    }
+
+    /// <summary>
+    /// The scene's length and its cameras in playing order. A camera clip has no start time of its own: every camera is one
+    /// cut, and the other actors' clips are divided at the cuts (and at the ends of the pooled animations). So the order is
+    /// the one that puts every cut on such a division; where several do, the one whose cameras play the same stretch of
+    /// their animation as the actors do.
+    /// </summary>
+    public static CutsceneTimeline Timeline(ClipDictionary d, float fps = 30f)
+    {
+        var cameras = d.Clips.Where(c => c.Duration > 0f && Actor(d, c).Kind == CutsceneActorKind.Camera).ToList();
+        var others = d.Clips.Except(cameras).ToList();
+        float duration = others.Count > 0 ? others.Max(c => c.Duration) : cameras.Sum(c => c.Duration);
+        var order = cameras.Count == 1 ? cameras : CameraOrder(cameras, others, duration);
+        var shots = new List<CutsceneShot>();
+        float start = 0f;
+        foreach (var c in order)
+        {
+            var keys = SampleCamera(d, c, fps);
+            if (keys.Count > 0)
+                shots.Add(new CutsceneShot(c.ShortName, start, c.Duration, fps, keys.Select(k => new CutsceneCameraPose(k.Position, k.Rotation,
+                    (k.FieldOfView is > 1f and < 179f ? k.FieldOfView : 50f) * MathF.PI / 180f)).ToList()));
+            start += c.Duration;
+        }
+        return new CutsceneTimeline(duration, shots, cameras.Count == 0 ? "no camera"
+            : shots.Count == 0 ? $"the order of its {cameras.Count} cameras is not known" : $"{shots.Count} camera cuts");
+    }
+
+    static IEnumerable<(float Start, float End, float Offset)> Windows(Clip c) =>
+        c.Bindings.Select(b => (b.Start, b.End, b.Offset)).Concat(c.Pending.Select(p => (p.Start, p.End, p.Offset)));
+
+    /// <summary>The cameras in playing order (see <see cref="Timeline"/>); empty when no order fits.</summary>
+    internal static List<Clip> CameraOrder(IReadOnlyList<Clip> cameras, IReadOnlyList<Clip> others, float duration)
+    {
+        const float Near = 0.025f; // a frame and a half at 60 fps: stored times are rounded to frames
+        if (cameras.Count is 0 or > 62) return new();
+        var windows = others.SelectMany(Windows).Distinct().ToList();
+        var divisions = windows.Select(w => w.Offset).Append(duration).Distinct().ToList();
+        var first = cameras.Select(c => Windows(c).OrderBy(w => w.Offset).FirstOrDefault()).ToList();
+        List<int> best = null;
+        int bestScore = -1, steps = 0;
+        var path = new List<int>();
+        void Try(float at, ulong used, int score)
+        {
+            if (steps++ > 100000) return;
+            if (path.Count == cameras.Count)
+            {
+                if (MathF.Abs(at - duration) < Near * 2 && score > bestScore) { bestScore = score; best = path.ToList(); }
+                return;
+            }
+            bool Same(int i) => windows.Any(w => MathF.Abs(w.Offset - at) < Near && MathF.Abs(w.Start - first[i].Start) < Near && MathF.Abs(w.End - first[i].End) < Near);
+            var next = Enumerable.Range(0, cameras.Count).Where(i => (used >> i & 1) == 0)
+                .Select(i => (Index: i, Same: Same(i), Division: divisions.Where(o => MathF.Abs(o - at - cameras[i].Duration) < Near).DefaultIfEmpty(float.NaN).First()))
+                .Where(x => !float.IsNaN(x.Division)).OrderByDescending(x => x.Same).ToList();
+            foreach (var x in next)
+            {
+                path.Add(x.Index);
+                Try(x.Division, used | 1ul << x.Index, score + (x.Same ? 1 : 0));
+                path.RemoveAt(path.Count - 1);
+                if (bestScore == cameras.Count) return;
+            }
+        }
+        Try(0f, 0, 0);
+        return best?.Select(i => cameras[i]).ToList() ?? new();
+    }
+
+    /// <summary>Where a clip puts its model in the scene over time (its mover tracks, absolute); null without them.</summary>
+    public static CutscenePlacement Placement(ClipDictionary d, Clip c)
+    {
+        var mover = ClipSampling.GetClipMover(d, c);
+        var pos = mover.FirstOrDefault(t => t.Kind == TrackKind.MoverTranslation);
+        var rot = mover.FirstOrDefault(t => t.Kind == TrackKind.MoverRotation);
+        if (pos == null && rot == null) return null;
+        return time =>
+        {
+            float t = Math.Clamp(time, 0f, Math.Max(c.Duration, 0f));
+            var p = pos != null ? ClipSampling.Sample(pos, t, false) : new float[3];
+            var q = rot != null ? ClipSampling.Sample(rot, t, true) : new[] { 0f, 0f, 0f, 1f };
+            var r = new Quaternion(q[0], q[1], q[2], q[3]);
+            return (new Vector3(p[0], p[1], p[2]), r.LengthSquared() > 1e-9f ? Quaternion.Normalize(r) : Quaternion.Identity);
+        };
     }
 
     /// <summary>

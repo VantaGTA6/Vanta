@@ -56,6 +56,8 @@ public abstract class NativePedSession
     public abstract IReadOnlyList<NativePedPartView> Parts { get; }
     /// <summary>Notes on the look as a whole (unresolved items, parts not shown, outfit scale).</summary>
     public abstract string LookNotes { get; }
+    /// <summary>Size of the character next to the shared skeleton (1 = the skeleton's own size); its clips move in this scale.</summary>
+    public virtual float BodyScale => 1f;
     /// <summary>LOD to assemble (0 = highest).</summary>
     public int Lod { get; set; }
     /// <summary>Strict identity: never load a part whose archive entry was chosen by a ranking (owner policy).</summary>

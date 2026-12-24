@@ -70,6 +70,12 @@ public sealed class Gta6NativePedSession : NativePedSession
     public override IReadOnlyList<string> Outfits => _look.Outfits.Select((o, i) => $"{i + 1}: {o.Label} ({o.Id})").ToList();
     public override int Outfit { get => _outfit; set => LoadOutfit(value); }
     public override IReadOnlyList<NativePedPartView> Parts => _views;
+    public override float BodyScale => UsualScale(_look.Outfits.Select(o => (float)o.Scale));
+
+    /// <summary>The scale most outfits of a model state; a few (0, 0.25 ...) are not body sizes. 1 when none says.</summary>
+    internal static float UsualScale(IEnumerable<float> scales) =>
+        scales.Where(s => s > 0f).GroupBy(s => s).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault(1f);
+
     LookOutfit CurrentOutfit => _look.Outfits[_outfit];
 
     public override string LookNotes

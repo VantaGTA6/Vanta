@@ -29,6 +29,12 @@ public interface ICutsceneProvider
 	/// <summary>Plays one actor clip of the scene on <paramref name="target"/> (as <see cref="INativeClipProvider.CreateNativePreview"/>).</summary>
 	NativeClipPreview CreateCutscenePreview(string scene, int actor, PiecePack targetPack, Piece target);
 
+	/// <summary>The scene's length and its camera cuts, in the order they play.</summary>
+	CutsceneTimeline ReadCutsceneTimeline(string scene);
+
+	/// <summary>Where the scene puts an actor over time (its clip's own movement), or null when the clip does not say.</summary>
+	CutscenePlacement GetCutscenePlacement(string scene, int actor);
+
 	/// <summary>Target model with the actor clip as an animated GLB; returns a short report.</summary>
 	string ExportCutsceneGlb(string scene, int actor, PiecePack targetPack, Piece target, string folder);
 
