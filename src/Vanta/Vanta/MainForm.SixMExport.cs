@@ -14,6 +14,12 @@ public partial class MainForm
 	{
 		if (state.Session is not ISixMMapExportSession)
 			throw new InvalidOperationException("O mapa ativo não oferece exportação para SixM.");
+		var (baseChanges, scaled) = await UseMapSessionAsync(state, (session, _) => ((ISixMMapExportSession)session).CountSixMUnsupported());
+		bool leaveOut = baseChanges + scaled > 0;
+		if (leaveOut && MessageBox.Show(this,
+				Lang.T($"O formato do SixM não guarda {baseChanges} alteração(ões) no mapa base e {scaled} objeto(s) com escala. Exportar sem isso?"),
+				Lang.T("Exportar cena para SixM"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+			return;
 
 		using var options = new Form
 		{
@@ -51,6 +57,7 @@ public partial class MainForm
 		options.Controls.Add(fields);
 		options.AcceptButton = export;
 		options.CancelButton = cancel;
+		Theme.Apply(options);
 		if (options.ShowDialog(this) != DialogResult.OK)
 			return;
 
@@ -76,7 +83,7 @@ public partial class MainForm
 			Vector3? position = useCamera
 				? editor.CurrentPlayer?.Camera?.Position ?? throw new InvalidOperationException("A câmera do mapa não está disponível.")
 				: null;
-			return ((ISixMMapExportSession)session).ExportSixMScene(path, id, packageVersion, position);
+			return ((ISixMMapExportSession)session).ExportSixMScene(path, id, packageVersion, position, leaveOut);
 		});
 		UpdateStatus($"Cena SixM exportada com {count} entidade(s). {Path.GetFileName(path)}");
 	}

@@ -71,6 +71,18 @@ public sealed class SixMWorldSceneTests : IDisposable
 	}
 
 	[Fact]
+	public void LeavesOutWhatTheFormatCannotHoldWhenAsked()
+	{
+		string path = Path.Combine(_directory, "partial.sixm-scene.json");
+		var baseChange = Prop with { Key = "levels.rpf@23#1", Deleted = true };
+		var scaled = Prop with { Key = "new:00000000000000000000000000000002", Scale = new Vector3(2) };
+		Assert.Equal((1, 1), SixMWorldScene.CountUnsupported([Prop, baseChange, scaled]));
+		Assert.Equal((0, 0), SixMWorldScene.CountUnsupported([Prop, scaled with { Deleted = true }]));
+		Assert.Equal(1, SixMWorldScene.Save(path, "mapa", "1.0.0", Bounds, [Prop, baseChange, scaled], [CatalogProp], null, leaveOutUnsupported: true));
+		Assert.Throws<InvalidDataException>(() => SixMWorldScene.Save(path, "mapa", "1.0.0", Bounds, [baseChange], [CatalogProp], null, leaveOutUnsupported: true));
+	}
+
+	[Fact]
 	public void AcceptsFractionalBoundsAndCoordinatesRoundedTogether()
 	{
 		string path = Path.Combine(_directory, "boundary.sixm-scene.json");

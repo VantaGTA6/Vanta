@@ -8,7 +8,7 @@ namespace Vanta.Games.GTA6;
 
 public partial class GTA6Map : ISixMMapExportSession
 {
-	public int ExportSixMScene(string path, string worldId, string packageVersion, Vector3? spawnPosition)
+	public int ExportSixMScene(string path, string worldId, string packageVersion, Vector3? spawnPosition, bool leaveOutUnsupported = false)
 	{
 		if (_dump == null)
 			throw new InvalidOperationException("O mapa base ainda está carregando.");
@@ -16,6 +16,9 @@ public partial class GTA6Map : ISixMMapExportSession
 		_assetCatalog ??= _dump.ReadArchetypeLods();
 		var project = Volatile.Read(ref _editState);
 		return SixMWorldScene.Save(path, worldId, packageVersion, BoundingBox, project.Placements.Values,
-			_assetCatalog.Values, spawnPosition);
+			_assetCatalog.Values, spawnPosition, leaveOutUnsupported);
 	}
+
+	public (int BaseChanges, int Scaled) CountSixMUnsupported() =>
+		SixMWorldScene.CountUnsupported(Volatile.Read(ref _editState).Placements.Values);
 }

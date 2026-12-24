@@ -19,8 +19,16 @@ internal static partial class SixMWorldScene
 	private const int MaxCellEnterEventPayload = 4 * 1024;
 	private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
+	private static bool IsNew(MapEditPlacement placement) => placement.Key.StartsWith("new:", StringComparison.Ordinal);
+
+	internal static (int BaseChanges, int Scaled) CountUnsupported(IEnumerable<MapEditPlacement> placements)
+	{
+		var all = placements.ToArray();
+		return (all.Count(p => !IsNew(p)), all.Count(p => IsNew(p) && !p.Deleted && p.Scale != Vector3.One));
+	}
+
 	internal static int Save(string path, string worldId, string packageVersion, BoundingBox bounds,
-		IEnumerable<MapEditPlacement> placements, IEnumerable<ArchetypeLod> catalog, Vector3? spawnPosition)
+		IEnumerable<MapEditPlacement> placements, IEnumerable<ArchetypeLod> catalog, Vector3? spawnPosition, bool leaveOutUnsupported = false)
 	{
 		if (!WorldIdPattern().IsMatch(worldId ?? ""))
 			throw new ArgumentException("Use um ID de mundo de até 64 caracteres, com letras minúsculas, números, ponto, hífen ou sublinhado.");
@@ -34,8 +42,8 @@ internal static partial class SixMWorldScene
 		if (Enumerable.Range(0, 3).Any(i => exportMin[i] >= exportMax[i]))
 			throw new InvalidDataException("Os limites do mapa ficam inválidos após o arredondamento do SixM.");
 
-		var snapshot = placements.ToArray();
-		int baseChanges = snapshot.Count(p => !p.Key.StartsWith("new:", StringComparison.Ordinal));
+		var snapshot = placements.Where(p => !leaveOutUnsupported || (IsNew(p) && p.Scale == Vector3.One)).ToArray();
+		int baseChanges = snapshot.Count(p => !IsNew(p));
 		if (baseChanges > 0)
 			throw new InvalidDataException($"Este projeto tem {baseChanges} alteração(ões) no mapa base. O SixM World Package v1 aceita objetos novos, mas ainda não representa essas mudanças.");
 
