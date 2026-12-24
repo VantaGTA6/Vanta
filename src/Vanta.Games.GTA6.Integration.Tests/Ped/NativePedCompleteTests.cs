@@ -189,6 +189,28 @@ public class NativePedCompleteTests
         return loader!;
     }
 
+    /// <summary>Parts with several shaders keep them in the shader group, so their first model sits where the inline shader usually is.</summary>
+    [SkippableTheory]
+    [InlineData("braceletchain_fr1_004_small_ws00_full")]
+    [InlineData("bodicecorset_fr1_000_large_ws00_full")]
+    [InlineData("piercingsdrop_fr1_002_ear_c_ws00_full")]
+    public void PartsWithAShaderGroup_KeepTheirBonesAndShaders(string name)
+    {
+        var loader = Loader();
+        var entries = loader.Index.Get(name, "dr");
+        Skip.If(entries.Count == 0, name + " not in this build");
+        foreach (var e in entries)
+        {
+            var d = loader.Decode(e.Offset, name).Drawable;
+            Assert.Equal("ped", d.LayoutKind);
+            Assert.All(d.Geometries, g =>
+            {
+                Assert.NotNull(g.BonePalette);
+                Assert.True(d.ShaderSamplers.ContainsKey(g.ShaderIndex), $"{g.Name}: shader {g.ShaderIndex}");
+            });
+        }
+    }
+
     [SkippableFact]
     public void Lucia_ClothesHideTheBodyUnderThem()
     {

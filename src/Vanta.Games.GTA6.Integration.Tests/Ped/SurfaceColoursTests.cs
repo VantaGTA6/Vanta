@@ -20,6 +20,14 @@ public class SurfaceColoursTests
     };
 
     [Fact]
+    public void BodyHairIsDrawnNearItsOwnWidth()
+    {
+        Assert.Equal(0.0012f, Vanta.Games.GTA6.NativePedPreview.HalfWidth("hair", 0.0003f), 6);
+        Assert.True(Vanta.Games.GTA6.NativePedPreview.HalfWidth("leghairfull", 0.0003f) < 0.0003f);
+        Assert.True(Vanta.Games.GTA6.NativePedPreview.HalfWidth("beard", 0.0001f) > 0f);
+    }
+
+    [Fact]
     public void Split_CutsByColour_AndKeepsVertexData()
     {
         // sub-materials 0 and 1 share a colour, 2 has its own, 5 has none and takes 0's

@@ -931,49 +931,7 @@ public static class Gta6DrawableDecoder
             Skeleton = skeleton,
         };
 
-        int sg = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(drwOff + 0x10, 8)));
-        int shArr = (sg >= 0 && sg + 0x1A <= d1.Length) ? TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(sg + 0x10, 8))) : -1;
-        int shCnt = (sg >= 0 && sg + 0x1A <= d1.Length) ? BinaryPrimitives.ReadUInt16LittleEndian(d1.Slice(sg + 0x18, 2)) : 0;
-        if (shArr >= 0 && shCnt == 0)
-        {
-            // Fallback for shader groups whose u16 count is 0: scan consecutive "atem" shader pointers
-            while (shCnt < 256 && shArr + (shCnt + 1) * 8 <= d1.Length)
-            {
-                int sp = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(shArr + shCnt * 8, 8)));
-                if (sp < 0 || sp + 8 > d1.Length || BinaryPrimitives.ReadUInt32LittleEndian(d1.Slice(sp + 4, 4)) != 0x6D657461u)
-                    break;
-                shCnt++;
-            }
-        }
-        var buckets = new Dictionary<int, byte>();
-        if (shArr >= 0)
-        {
-            for (int si = 0; si < Math.Min(shCnt, 256) && shArr + (si + 1) * 8 <= d1.Length; si++)
-            {
-                int sp = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(shArr + si * 8, 8)));
-                if (sp >= 0)
-                {
-                    var rec = ShaderRecordReader.Read(d1, sp);
-                    // The validated material record can declare more than the legacy 16 sampler slots.
-                    int count = Math.Max(16, rec?.ParamHashes.Length ?? 0);
-                    result.ShaderSamplers[si] = ExtractShaderSamplers(d1, sp, count);
-                    result.ShaderEffects[si] = ExtractShaderEffectId(d1, sp);
-                    if (rec != null)
-                    {
-                        result.ShaderRecords[si] = rec;
-                        if (StandardPrimaryPbrPreview.IsControl(name,rec,result.ShaderSamplers[si],d1)) result.StandardPrimaryPbrControls.Add(si);
-                        if (StandardDirtParameters.Read(d1, rec) is { } dirtParams) result.StandardDirtConstants[si] = dirtParams;
-                        if (TwoLayerBlendParameters.Read(d1, rec) is { } blend) result.TwoLayerParameters[si] = blend;
-                        if (FourLayerUvParameters.Read(d1, rec) is { } uv) result.FourLayerUv[si] = uv;
-                        if (FourLayerHeightBlend.Read(d1, rec) is { } height) result.FourLayerHeight[si] = height;
-                        if (FourLayerTintParameters.Read(d1, rec) is { } tint) result.FourLayerTint[si] = tint;
-                    }
-                    // +0x38..+0x40 shader flags; byte 4 (+0x3C) is the render-bucket bitmask
-                    if (sp + 0x3D <= d1.Length)
-                        buckets[si] = d1[sp + 0x3C];
-                }
-            }
-        }
+        var buckets = ReadShaderGroup(d1, drwOff, name, result);
 
         int lg0 = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(drwOff + 0x50, 8)));
         var seenSlots = new HashSet<int>();
@@ -1231,6 +1189,68 @@ public static class Gta6DrawableDecoder
         return r;
     }
 
+    /// <summary>Read the shader group of a drawable (+0x10) into <paramref name="result"/>; returns the render bucket of each shader.</summary>
+    private static Dictionary<int, byte> ReadShaderGroup(ReadOnlySpan<byte> d1, int drwOff, string name, Gta6DecodedDrawable result)
+    {
+        int sg = drwOff < 0 || drwOff + 0x18 > d1.Length ? -1 : TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(drwOff + 0x10, 8)));
+        int shArr = (sg >= 0 && sg + 0x1A <= d1.Length) ? TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(sg + 0x10, 8))) : -1;
+        int shCnt = (sg >= 0 && sg + 0x1A <= d1.Length) ? BinaryPrimitives.ReadUInt16LittleEndian(d1.Slice(sg + 0x18, 2)) : 0;
+        if (shArr >= 0 && shCnt == 0)
+        {
+            // Fallback for shader groups whose u16 count is 0: scan consecutive "atem" shader pointers
+            while (shCnt < 256 && shArr + (shCnt + 1) * 8 <= d1.Length)
+            {
+                int sp = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(shArr + shCnt * 8, 8)));
+                if (sp < 0 || sp + 8 > d1.Length || BinaryPrimitives.ReadUInt32LittleEndian(d1.Slice(sp + 4, 4)) != 0x6D657461u)
+                    break;
+                shCnt++;
+            }
+        }
+        var buckets = new Dictionary<int, byte>();
+        if (shArr >= 0)
+        {
+            for (int si = 0; si < Math.Min(shCnt, 256) && shArr + (si + 1) * 8 <= d1.Length; si++)
+            {
+                int sp = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(shArr + si * 8, 8)));
+                if (sp >= 0)
+                {
+                    var rec = ShaderRecordReader.Read(d1, sp);
+                    // The validated material record can declare more than the legacy 16 sampler slots.
+                    int count = Math.Max(16, rec?.ParamHashes.Length ?? 0);
+                    result.ShaderSamplers[si] = ExtractShaderSamplers(d1, sp, count);
+                    result.ShaderEffects[si] = ExtractShaderEffectId(d1, sp);
+                    if (rec != null)
+                    {
+                        result.ShaderRecords[si] = rec;
+                        if (StandardPrimaryPbrPreview.IsControl(name,rec,result.ShaderSamplers[si],d1)) result.StandardPrimaryPbrControls.Add(si);
+                        if (StandardDirtParameters.Read(d1, rec) is { } dirtParams) result.StandardDirtConstants[si] = dirtParams;
+                        if (TwoLayerBlendParameters.Read(d1, rec) is { } blend) result.TwoLayerParameters[si] = blend;
+                        if (FourLayerUvParameters.Read(d1, rec) is { } uv) result.FourLayerUv[si] = uv;
+                        if (FourLayerHeightBlend.Read(d1, rec) is { } height) result.FourLayerHeight[si] = height;
+                        if (FourLayerTintParameters.Read(d1, rec) is { } tint) result.FourLayerTint[si] = tint;
+                    }
+                    // +0x38..+0x40 shader flags; byte 4 (+0x3C) is the render-bucket bitmask
+                    if (sp + 0x3D <= d1.Length)
+                        buckets[si] = d1[sp + 0x3C];
+                }
+            }
+        }
+        return buckets;
+    }
+
+    /// <summary>True when a model record (geometry array +0x08, count +0x10) with readable geometry starts at <paramref name="m"/>.</summary>
+    private static bool IsModelRecord(ReadOnlySpan<byte> d1, int m)
+    {
+        if (m < 0 || m + 0x18 > d1.Length) return false;
+        int ga = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(m + 8, 8)));
+        int count = BinaryPrimitives.ReadUInt16LittleEndian(d1.Slice(m + 16, 2));
+        if (ga < 0 || count < 1 || count > 256 || ga + count * 8 > d1.Length) return false;
+        int gp = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(ga, 8)));
+        return gp >= 0 && gp + 0x48 <= d1.Length
+            && TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(gp + 8, 8))) >= 0
+            && TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(gp + 0x40, 8))) >= 0;
+    }
+
     static Gta6DecodedDrawable DecodeDrawableCore(ReadOnlySpan<byte> d1, ReadOnlySpan<byte> d2, string name)
     {
         var skeleton = Gta6SkeletonDecoder.DecodeSkeleton(d1, name);
@@ -1260,11 +1280,21 @@ public static class Gta6DrawableDecoder
             {
                 int shP = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(p30 + 8, 8)));
                 int m0 = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(p30 + 16, 8)));
+                // The list is: common record (shader group at +0x10), the shader when it is stored inline, then the models,
+                // highest detail first. Without an inline shader the first model takes its place.
+                bool grouped = IsModelRecord(d1, shP);
+                if (grouped) m0 = shP;
                 if (m0 >= 0 && m0 + 0x18 <= d1.Length)
                 {
                     var result = new Gta6DecodedDrawable { Name = name, LayoutKind = "ped", Skeleton = skeleton };
                     uint[] pal = ExtractBonePalette(d1, m0);
-                    if (shP >= 0)
+                    int shMap = -1;
+                    if (grouped)
+                    {
+                        ReadShaderGroup(d1, TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(p30, 8))), name, result);
+                        if (m0 + 0x28 <= d1.Length) shMap = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(m0 + 0x20, 8)));
+                    }
+                    else if (shP >= 0)
                     {
                         result.ShaderSamplers[0] = ExtractShaderSamplers(d1, shP);
                         result.ShaderEffects[0] = ExtractShaderEffectId(d1, shP);
@@ -1286,7 +1316,8 @@ public static class Gta6DrawableDecoder
                             int qb = TryPPtr(d2, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(vb + 0x18, 8)));
                             int mo = TryPPtr(d2, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(mh + 0x18, 8)));
                             if (qb < 0 || mo < 0) continue;
-                            var g = DecodeQuantizedGeometry(d2, qb, mo, $"{name}_g{gi}", gi, 0, 1);
+                            int shIdx = shMap >= 0 && shMap + (gi + 1) * 2 <= d1.Length ? BinaryPrimitives.ReadUInt16LittleEndian(d1.Slice(shMap + gi * 2, 2)) : 0;
+                            var g = DecodeQuantizedGeometry(d2, qb, mo, $"{name}_g{gi}", gi, shIdx, 1);
                             if (g != null)
                             {
                                 g.BonePalette = pal;

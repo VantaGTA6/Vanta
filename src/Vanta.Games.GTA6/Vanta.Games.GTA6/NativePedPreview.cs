@@ -140,7 +140,7 @@ public static class NativePedPreview
                         if (Vector3.Dot(nrm, outward) < 0) nrm = -nrm;
                         float t = j / (float)(k - 1);
                         float width = p.Width is { } wd && wd.Count == n * k ? wd[s * k + j] : 0.0001f;
-                        float half = MathF.Max(width * 4f, 0.0006f) * (1f - 0.6f * t);
+                        float half = HalfWidth(p.Slot, width) * (1f - 0.6f * t);
                         var c = p.PointColours is { } pc && pc.Length == n * k ? pc[s * k + j] : p.Colour;
                         uint col = Pack(c);
                         for (int e = 0; e < 2; e++)
@@ -178,6 +178,13 @@ public static class NativePedPreview
         if (stride > 1) warnings.Add($"hair preview: every {stride}th strand drawn ({shown} of {total}); the export has them all");
         return list;
     }
+
+    /// <summary>
+    /// Half the drawn width (m) of a strand. Head hair is drawn wide, so the ribbons kept cover the scalp; body hair, beard,
+    /// brows and lashes lie on bare skin and stay near their own width.
+    /// </summary>
+    public static float HalfWidth(string? slot, float width) =>
+        slot == "hair" ? MathF.Max(width * 4f, 0.0006f) : MathF.Max(width * 0.75f, 0.00015f);
 
     /// <summary>Linear RGBA to the packed vertex colour (R in the low byte), shown with the display square root.</summary>
     static uint Pack(Vector4 linear)
