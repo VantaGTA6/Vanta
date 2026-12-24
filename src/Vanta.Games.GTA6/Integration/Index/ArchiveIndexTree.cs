@@ -72,6 +72,8 @@ public sealed class ArchiveIndexTree : IRpf9TocProvider
 
     public bool TryReadToc(Rpf9File archive, BinaryReader br, Rpf9DirectoryEntry root)
     {
+        if (AddVideos(archive, root))
+            return true;
         string path = FindFile(archive);
         if (path == null)
             return _fallback?.TryReadToc(archive, br, root) ?? false;
@@ -85,8 +87,6 @@ public sealed class ArchiveIndexTree : IRpf9TocProvider
         {
             return _fallback?.TryReadToc(archive, br, root) ?? false;
         }
-        if (entries.Count == 0 && AddVideos(archive, root))
-            return true;
         if (entries.Count == 0)
             return _fallback?.TryReadToc(archive, br, root) ?? false;
 
@@ -159,11 +159,13 @@ public sealed class ArchiveIndexTree : IRpf9TocProvider
     /// <summary>The videos of an archive that holds nothing else (movies.rpf): they are stored as they are.</summary>
     static bool AddVideos(Rpf9File archive, Rpf9DirectoryEntry root)
     {
-        if (!string.Equals(Path.GetFileName(archive.Path ?? archive.Name), "movies.rpf", StringComparison.OrdinalIgnoreCase) || !File.Exists(archive.Path)) return false;
+        if (!string.Equals(archive.Name, "movies.rpf", StringComparison.OrdinalIgnoreCase)) return false;
+        string file = archive.GetPhysicalFilePath();
+        if (!File.Exists(file)) return false;
         List<Vanta.Core.Engine.VideoItem> videos;
         try
         {
-            using var s = new FileStream(archive.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1);
+            using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1);
             videos = Video.BinkFiles.Scan(s, "movies.rpf");
         }
         catch (IOException) { return false; }
