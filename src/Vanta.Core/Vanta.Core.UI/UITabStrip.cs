@@ -42,7 +42,43 @@ public class UITabStrip : UIControl
 
 	private float LastButtonPos;
 
+	private int ShownVersion = UIText.LanguageVersion;
+
 	public event UIControlEventHandler OnTabSelected;
+
+	public UITabStrip()
+	{
+		NeedsUpdate = true;
+	}
+
+	public override void Update()
+	{
+		if (ShownVersion != UIText.LanguageVersion)
+		{
+			ShownVersion = UIText.LanguageVersion;
+			LastButtonPos = 0f;
+			foreach (UITabButton tabButton in TabButtons)
+			{
+				tabButton.Layout();
+				Place(tabButton);
+			}
+		}
+		base.Update();
+	}
+
+	/// <summary>Puts a button after the ones before it.</summary>
+	private void Place(UITabButton button)
+	{
+		float x = IsVertical ? 0f : LastButtonPos;
+		float y = IsVertical ? LastButtonPos : 0f;
+		button.SetDesignPosition(x + TabButtonOffset.X, y + TabButtonOffset.Y);
+		LastButtonPos += (IsVertical ? button.Size.Y : button.Size.X) + TabButtonSpacing;
+		if (AutoSizeForButtons)
+		{
+			Vector3 end = button.Position + button.Size;
+			SetDesignSize(end.X, end.Y);
+		}
+	}
 
 	public virtual void ClearButtons()
 	{
@@ -56,23 +92,14 @@ public class UITabStrip : UIControl
 	{
 		bool flag = (TabButtons.Count == 0) & autoSelectFirst;
 		UITabButton uITabButton = new UITabButton(this, text, flag);
-		float num = (IsVertical ? 0f : LastButtonPos);
-		float num2 = (IsVertical ? LastButtonPos : 0f);
-		float num3 = (IsVertical ? uITabButton.Size.Y : uITabButton.Size.X);
 		uITabButton.OnClick += TabButton_OnClick;
-		uITabButton.SetDesignPosition(num + TabButtonOffset.X, num2 + TabButtonOffset.Y);
-		LastButtonPos += num3 + TabButtonSpacing;
 		TabButtons.Add(uITabButton);
 		Add(uITabButton);
 		if (flag)
 		{
 			CurrentTabButton = uITabButton;
 		}
-		if (AutoSizeForButtons)
-		{
-			Vector3 vector = uITabButton.Position + uITabButton.Size;
-			SetDesignSize(vector.X, vector.Y);
-		}
+		Place(uITabButton);
 		return uITabButton;
 	}
 

@@ -92,6 +92,12 @@ public class UIViewTile : UIItem
 				return;
 			}
 		}
+		// While the model loads again the last picture stays, so the camera waits too.
+		if (!View.LastRenderWhole)
+		{
+			View.RenderThisFrame = true;
+			return;
+		}
 		Camera camera = View.Camera;
 		camera.TargetRotation.X += Canvas.ElapsedTime;
 		camera.CurrentRotation = camera.TargetRotation;

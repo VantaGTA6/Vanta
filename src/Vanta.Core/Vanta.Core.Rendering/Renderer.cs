@@ -952,6 +952,11 @@ public class Renderer
 		{
 			return;
 		}
+		if (view.Item.KeepWholePicture && view.RenderCompleted && !(PrepareMeshes(context, view, buckets) && flag5))
+		{
+			view.RenderComplete(context, ok: false);
+			return;
+		}
 		SetViewRenderTarget(context, view);
 		foreach (ShaderBucket shaderBucket in buckets)
 		{
@@ -1028,6 +1033,34 @@ public class Renderer
 			}
 		}
 		view.RenderComplete(context, flag5);
+	}
+
+	/// <summary>Asks for everything the collected meshes need, without drawing. True when it is all there.</summary>
+	private bool PrepareMeshes(DeviceContext context, RenderableSceneView view, ShaderBucket[] buckets)
+	{
+		bool ready = true;
+		foreach (ShaderBucket bucket in buckets)
+		{
+			foreach (RenderBatch batch in RenderBuckets[(int)bucket].Batches)
+			{
+				if (batch.Meshes.Count == 0)
+				{
+					continue;
+				}
+				RenderableShader renderable = RenderableCache.GetRenderableShader(batch.Shader);
+				if (renderable == null || !renderable.IsLoaded || !renderable.Shader.BeginBucket(context, view))
+				{
+					ready = false;
+					continue;
+				}
+				for (int i = 0; i < batch.Meshes.Count; i++)
+				{
+					ready &= renderable.Shader.UpdateMeshVars(batch.Meshes[i].Mesh);
+				}
+				ready &= renderable.Shader.EndBucket(context, view);
+			}
+		}
+		return ready;
 	}
 
 	private bool RenderBucketMeshes(DeviceContext context, RenderBucket bucket, RenderableSceneView view, bool setStates)

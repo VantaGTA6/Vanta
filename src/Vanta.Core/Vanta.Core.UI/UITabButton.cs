@@ -27,6 +27,28 @@ public class UITabButton : UIButton
 			uIText.TextOffset = ts.TabButtonTextAutoOffset;
 			uIText.TextAutoSizePadding = ts.TabButtonTextAutoPadding;
 			uIText.TextAutoSize = true;
+		}
+		Layout();
+		if (ts.TabButtonTextShadow)
+		{
+			int num = 1;
+			Vector2 vector3 = ((!ts.IsVertical) ? new Vector2(num, num) : (ts.VerticalRotateRight ? new Vector2(num, -num) : new Vector2(-num, num)));
+			uIText.TextShadow = true;
+			uIText.TextShadowOffset = uIText.TextOffset + vector3;
+			uIText.TextShadowColour = new ColourF(0f, 0f, 0f, 0.2f);
+		}
+		SetSelectedColours(selected);
+	}
+
+	/// <summary>Fits the button to its text in the language shown.</summary>
+	public void Layout()
+	{
+		UITabStrip ts = TabStrip;
+		UIText uIText = (ts.IsVertical ? VerticalText : this);
+		if (ts.TabButtonAutoSize)
+		{
+			// The size of the text before would limit the new one.
+			uIText.SetDesignSize(0f, 0f);
 			uIText.AutoSizeForText();
 		}
 		else
@@ -49,15 +71,6 @@ public class UITabButton : UIButton
 				SetDesignSize(vector.Y, vector.X);
 			}
 		}
-		if (ts.TabButtonTextShadow)
-		{
-			int num = 1;
-			Vector2 vector3 = ((!ts.IsVertical) ? new Vector2(num, num) : (ts.VerticalRotateRight ? new Vector2(num, -num) : new Vector2(-num, num)));
-			uIText.TextShadow = true;
-			uIText.TextShadowOffset = uIText.TextOffset + vector3;
-			uIText.TextShadowColour = new ColourF(0f, 0f, 0f, 0.2f);
-		}
-		SetSelectedColours(selected);
 	}
 
 	public void SetSelectedColours(bool selected)

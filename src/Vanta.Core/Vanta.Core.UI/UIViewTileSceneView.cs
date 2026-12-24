@@ -54,6 +54,7 @@ public class UIViewTileSceneView : SceneView
 		Params.SampleCount = -1;
 		Params.SampleQuality = -1;
 		LocalOnly = true;
+		KeepWholePicture = true;
 		LocalProjection.Level = TileScene.Level;
 		Projections.Add(LocalProjection);
 		Update();

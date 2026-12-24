@@ -106,6 +106,7 @@ public class AnimationViewerForm : Form
 		playButton.Click += (_, _) => Play();
 		exportButton.Click += (_, _) => Export();
 		Activated += (_, _) => RefreshTargets(keepSelection: true);
+		Lang.FollowMessages(report);
 		Theme.Apply(this);
 		Load += (_, _) => { ReloadDictionaries(); RefreshTargets(); };
 	}
@@ -172,7 +173,7 @@ public class AnimationViewerForm : Form
 				currentInfo = t.Result;
 				int incomplete = currentInfo.Clips.Count(c => !c.Complete);
 				report.Text = $"{currentInfo.Name}: {currentInfo.Clips.Count} clips ({currentInfo.Source})"
-					+ (incomplete > 0 ? $"; {incomplete} clips have windows in other section dictionaries (only the loaded part plays)" : "");
+					+ (incomplete > 0 ? $"\r\n{incomplete} clips have windows in other section dictionaries (only the loaded part plays)" : "");
 				FillClips();
 			});
 		});
@@ -193,7 +194,7 @@ public class AnimationViewerForm : Form
 				it.SubItems.Add(c.Duration.ToString("0.00"));
 				it.SubItems.Add(c.Bones.ToString());
 				it.SubItems.Add(c.Tracks.ToString());
-				it.SubItems.Add(c.Complete ? "yes" : "partial");
+				it.SubItems.Add(Lang.T(c.Complete ? "yes" : "partial"));
 				clipList.Items.Add(it);
 			}
 		}
@@ -255,7 +256,7 @@ public class AnimationViewerForm : Form
 		}
 		catch (Exception ex) when (ex is ArgumentException or InvalidDataException or IOException or NotSupportedException or InvalidOperationException)
 		{
-			report.Text = "Cannot play: " + ex.Message;
+			report.Text = "Cannot play: " + Lang.T(ex.Message);
 		}
 		finally { Cursor = Cursors.Default; }
 	}
@@ -274,7 +275,7 @@ public class AnimationViewerForm : Form
 		}
 		catch (Exception ex) when (ex is ArgumentException or InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException or InvalidOperationException)
 		{
-			report.Text = "Cannot export: " + ex.Message;
+			report.Text = "Cannot export: " + Lang.T(ex.Message);
 		}
 		finally { Cursor = Cursors.Default; }
 	}

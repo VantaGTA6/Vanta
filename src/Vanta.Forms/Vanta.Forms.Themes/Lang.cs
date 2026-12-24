@@ -126,6 +126,11 @@ public static class Lang
 			break;
 		case TextBox box:
 			Set(box, box.PlaceholderText, t => box.PlaceholderText = t);
+			if (MessageBoxes.TryGetValue(box, out _)) ShowMessages(box);
+			break;
+		case ListBox list when list.FormattingEnabled && list.DataSource == null:
+			// draws again the items whose text is another one now
+			for (int i = 0; i < list.Items.Count; i++) list.Items[i] = list.Items[i];
 			break;
 		case Form or Label or ButtonBase or GroupBox or TabPage:
 			Set(c, c.Text, t => c.Text = t);
@@ -133,6 +138,27 @@ public static class Lang
 			break;
 		}
 		if (c.ContextMenuStrip is { } menu) Show(menu.Items);
+	}
+
+	static readonly ConditionalWeakTable<TextBox, object> MessageBoxes = new();
+
+	/// <summary>Shows what the code writes in a read-only box in the language too, each line on its own.</summary>
+	public static void FollowMessages(TextBox box)
+	{
+		if (!MessageBoxes.TryAdd(box, box)) return;
+		box.TextChanged += (_, _) => ShowMessages(box);
+		ShowMessages(box);
+	}
+
+	static void ShowMessages(TextBox box)
+	{
+		string text = box.Text;
+		var o = Originals.GetOrCreateValue(Tip(box)); // the box itself stands for its placeholder
+		if (text != o.Shown) // written by the code: a new text, or lines added to the last one
+			o.Text = !string.IsNullOrEmpty(o.Shown) && text.StartsWith(o.Shown, StringComparison.Ordinal) ? o.Text + text[o.Shown.Length..] : text;
+		string to = string.Join("\r\n", (o.Text ?? "").Split("\r\n").Select(T));
+		o.Shown = to;
+		if (to != text) box.Text = to;
 	}
 
 	static void Show(ToolStripItemCollection items)

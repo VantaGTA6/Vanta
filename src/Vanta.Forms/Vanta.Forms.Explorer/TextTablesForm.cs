@@ -15,6 +15,7 @@ namespace Vanta.Forms.Explorer;
 /// <summary>Localized text tables: table list, search over hash/label/text, CSV and JSON export of what is shown.</summary>
 public class TextTablesForm : Form
 {
+	string _allTables;
 	readonly ListBox _tables = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false };
 	readonly ListView _rows = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, VirtualMode = true, HideSelection = false };
 	readonly TextBox _search = new TextBox { Width = 320 };
@@ -57,6 +58,8 @@ public class TextTablesForm : Form
 		Controls.Add(split);
 		Controls.Add(tools);
 		Controls.Add(bar);
+		_tables.FormattingEnabled = true;
+		_tables.Format += (_, e) => { if (e.ListItem is string s && s == _allTables) e.Value = Lang.T(s); }; // the others are names
 		_tables.SelectedIndexChanged += (_, _) => Refilter();
 		_search.TextChanged += (_, _) => { _debounce.Stop(); _debounce.Start(); };
 		_debounce.Tick += (_, _) => { _debounce.Stop(); Refilter(); };
@@ -72,7 +75,7 @@ public class TextTablesForm : Form
 		_all = tables ?? Array.Empty<StringTable>();
 		_tables.BeginUpdate();
 		_tables.Items.Clear();
-		_tables.Items.Add($"All tables ({_all.Count:N0})");
+		_tables.Items.Add(_allTables = $"All tables ({_all.Count:N0})");
 		foreach (var t in _all) _tables.Items.Add($"{t.Name} ({t.Rows.Count:N0})");
 		_tables.EndUpdate();
 		_tables.SelectedIndex = 0;

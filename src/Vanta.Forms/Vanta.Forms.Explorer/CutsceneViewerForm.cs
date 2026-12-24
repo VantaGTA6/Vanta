@@ -111,6 +111,7 @@ public class CutsceneViewerForm : Form
 		cameraButton.Click += (_, _) => ExportCamera();
 		catalogButton.Click += (_, _) => ChooseCatalog();
 		Activated += (_, _) => RefreshTargets(keepSelection: true);
+		Lang.FollowMessages(report);
 		Theme.Apply(this);
 		Load += (_, _) => { ReloadScenes(); RefreshTargets(); };
 	}
@@ -182,8 +183,8 @@ public class CutsceneViewerForm : Form
 				if (IsDisposed || token != loadToken) return;
 				if (t.IsFaulted) { report.Text = "Cannot read the cutscene: " + t.Exception?.GetBaseException().Message; return; }
 				currentDetails = t.Result;
-				var kinds = currentDetails.Actors.GroupBy(a => a.Kind).Select(g => $"{g.Count()} {g.Key.ToLowerInvariant()}");
-				report.Text = $"{currentDetails.Name}: {currentDetails.Actors.Count} clips ({string.Join(", ", kinds)}); {currentDetails.Note}.\r\n"
+				var kinds = currentDetails.Actors.GroupBy(a => a.Kind).Select(g => $"{g.Count()} {Lang.T(g.Key).ToLowerInvariant()}");
+				report.Text = $"{currentDetails.Name}: {currentDetails.Actors.Count} clips ({string.Join(", ", kinds)}); {Lang.T(currentDetails.Note)}.\r\n"
 					+ "Play scene shows all of them together; double click a person, vehicle or prop to see it alone.";
 				FillActors();
 			});
@@ -199,11 +200,11 @@ public class CutsceneViewerForm : Form
 			foreach (var a in currentDetails?.Actors ?? Array.Empty<CutsceneActorSummary>())
 			{
 				var it = new ListViewItem(a.Clip) { Tag = a };
-				it.SubItems.Add(a.Face ? a.Kind + " face" : a.Kind);
+				it.SubItems.Add(Lang.T(a.Kind) + (a.Face ? $" ({Lang.T("face")})" : ""));
 				it.SubItems.Add(a.Model ?? "");
 				it.SubItems.Add(a.Duration.ToString("0.00"));
 				it.SubItems.Add(a.Bones.ToString());
-				it.SubItems.Add(a.Complete ? "yes" : "partial");
+				it.SubItems.Add(Lang.T(a.Complete ? "yes" : "partial"));
 				actorList.Items.Add(it);
 			}
 		}
@@ -256,7 +257,7 @@ public class CutsceneViewerForm : Form
 			if (peds.NativePedsUnavailableReason is { } why) throw new InvalidDataException(why);
 			var cast = CutsceneCast.Find(model, a.Kind == "Woman", peds.ListNativePeds().Where(p => p.Source != NativePedSource.HeadOnly).Select(p => p.Model).ToList())
 				?? throw new InvalidDataException($"No ped found for {model}.");
-			note = cast.StandIn ? $"No ped to assemble for {model}: {cast.Model} stands in." : $"{model} is {cast.Model}.";
+			note = cast.StandIn ? $"No ped to assemble for {model}: {cast.Model} stands in." : $"{model}: {cast.Model}.";
 			model = cast.Model;
 			standIn = cast.StandIn; // the size of the missing character is not known
 		}
@@ -311,7 +312,7 @@ public class CutsceneViewerForm : Form
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
-			if (!IsDisposed) report.Text = "Cannot play: " + ex.Message;
+			if (!IsDisposed) report.Text = "Cannot play: " + Lang.T(ex.Message);
 		}
 		finally
 		{
@@ -368,19 +369,19 @@ public class CutsceneViewerForm : Form
 				var a = cast[i];
 				report.Text = $"Opening {scene.Scene.Name}: {i + 1} of {cast.Count}, {a.Clip}...";
 				try { players.Add(await Task.Run(() => LoadPlayer(scene, a, notes))); }
-				catch (Exception ex) when (ex is not OutOfMemoryException) { notes.Add($"{a.Clip} is not shown: {ex.Message}"); }
+				catch (Exception ex) when (ex is not OutOfMemoryException) { notes.Add($"{a.Clip} is not shown: {Lang.T(ex.Message)}"); }
 			}
 			if (IsDisposed || scene != currentScene) return;
 			var form = OwnPreview();
 			form.PlayScene(scene.Scene.Name, timeline, players, scene.Manager, problem =>
 				BeginInvoke(() => { if (scene == currentScene) report.AppendText("\r\n" + problem); }));
 			form.Text = scene.Scene.Name;
-			report.Text = $"Playing {scene.Scene.Name}: {players.Count} of {cast.Count} actors, {timeline.Note}, {timeline.Duration:0.0} s.\r\n"
+			report.Text = $"Playing {scene.Scene.Name}: {players.Count} of {cast.Count} actors, {Lang.T(timeline.Note)}, {timeline.Duration:0.0} s.\r\n"
 				+ string.Join("\r\n", notes.Distinct());
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
-			if (!IsDisposed) report.Text = "Cannot play the scene: " + ex.Message;
+			if (!IsDisposed) report.Text = "Cannot play the scene: " + Lang.T(ex.Message);
 		}
 		finally
 		{
@@ -395,7 +396,7 @@ public class CutsceneViewerForm : Form
 		var form = target.Form ?? OwnPreview();
 		form.PlayNativeClip(clip, form.FileManager ?? scene.Manager);
 		form.Text = $"{a.Clip} - {scene.Scene.Name}";
-		report.Text = $"Playing {a.Clip} of {scene.Scene.Name} on {target.Piece.Name}. {note}\r\n" + clip.Report.Replace("\n", "\r\n").Replace("\r\r", "\r");
+		report.Text = $"Playing {a.Clip} of {scene.Scene.Name} on {target.Piece.Name}.\r\n" + (string.IsNullOrEmpty(note) ? "" : note + "\r\n") + clip.Report.Replace("\n", "\r\n").Replace("\r\r", "\r");
 		if (target.Form != null) form.Activate();
 	});
 
@@ -432,7 +433,7 @@ public class CutsceneViewerForm : Form
 		}
 		catch (Exception ex) when (ex is ArgumentException or InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException or InvalidOperationException)
 		{
-			report.Text = failure + ex.Message;
+			report.Text = failure + Lang.T(ex.Message);
 		}
 		finally { Cursor = Cursors.Default; }
 	}

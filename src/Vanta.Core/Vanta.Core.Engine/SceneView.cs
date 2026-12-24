@@ -32,6 +32,9 @@ public class SceneView
 	/// <summary>Whether the last picture has everything; false when something it shows was still loading.</summary>
 	public bool LastRenderWhole = true;
 
+	/// <summary>Leaves the last picture as it is while a part of the model is not loaded, instead of drawing the rest.</summary>
+	public bool KeepWholePicture;
+
 	public SceneViewParams Params;
 
 	public List<SceneViewProjection> Projections;

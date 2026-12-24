@@ -77,4 +77,43 @@ public sealed class EditorPanelsAndWaterTests
 		Assert.Equal([a, b], MaterialBrowser.TexturesOf(piece));
 		Assert.Empty(MaterialBrowser.TexturesOf(null));
 	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void TabsFitTheirTextsAgainAfterTheLanguageChanges(bool vertical)
+	{
+		var before = UIText.Translate;
+		try
+		{
+			UITabStrip Strip()
+			{
+				var strip = new UITabStrip { IsVertical = vertical, TabButtonAutoSize = true, AutoSizeForButtons = true };
+				strip.AddButton("One");
+				strip.AddButton("Two");
+				return strip;
+			}
+			UIText.Translate = null;
+			var changed = Strip();
+			float old = vertical ? changed.TabButtons[1].Position.Y : changed.TabButtons[1].Position.X;
+			UIText.Translate = text => text + " and a longer text";
+			UIText.LanguageVersion++;
+			changed.Update();
+			var fresh = Strip();
+			Assert.True((vertical ? changed.TabButtons[1].Position.Y : changed.TabButtons[1].Position.X) > old);
+			Assert.Equal(fresh.Size, changed.Size);
+			for (int i = 0; i < 2; i++)
+			{
+				Assert.Equal(fresh.TabButtons[i].Position, changed.TabButtons[i].Position);
+				Assert.Equal(fresh.TabButtons[i].Size, changed.TabButtons[i].Size);
+				if (vertical)
+					Assert.Equal(fresh.TabButtons[i].VerticalText.Position, changed.TabButtons[i].VerticalText.Position);
+			}
+		}
+		finally
+		{
+			UIText.Translate = before;
+			UIText.LanguageVersion++;
+		}
+	}
 }

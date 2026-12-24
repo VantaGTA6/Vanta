@@ -198,4 +198,68 @@ public class LangTests
 		t.Join();
 		if (failed != null) throw new Exception(failed.Message, failed);
 	}
+
+	[Fact]
+	public void Messages_in_a_read_only_box_follow_the_language()
+	{
+		Exception failed = null;
+		var t = new Thread(() =>
+		{
+			string before = Lang.Current;
+			try
+			{
+				Lang.Use(Lang.Portuguese);
+				using var form = new Form();
+				var report = new TextBox { Multiline = true, ReadOnly = true };
+				form.Controls.Add(report);
+				Lang.FollowMessages(report);
+				report.Text = "Playing mcs_1: 2 of 3 actors, 5 camera cuts, 12.5 s.\r\nno camera";
+				Assert.Equal("Tocando mcs_1: 2 de 3 atores, 5 camera cuts, 12.5 s.\r\nsem câmera", report.Text);
+				report.AppendText("\r\nCannot play the scene: disk");
+				Assert.EndsWith("\r\nNão foi possível tocar a cena: disk", report.Text);
+
+				Lang.Use(Lang.English);
+				Lang.Apply(form);
+				Assert.Equal("Playing mcs_1: 2 of 3 actors, 5 camera cuts, 12.5 s.\r\nno camera\r\nCannot play the scene: disk", report.Text);
+				report.Text = "";
+				Assert.Equal("", report.Text);
+			}
+			catch (Exception e) { failed = e; }
+			finally { Lang.Use(before); }
+		});
+		t.SetApartmentState(ApartmentState.STA);
+		t.Start();
+		t.Join();
+		if (failed != null) throw new Exception(failed.Message, failed);
+	}
+
+	[Fact]
+	public void The_list_of_text_tables_changes_language_and_keeps_the_choice()
+	{
+		Exception failed = null;
+		var t = new Thread(() =>
+		{
+			string before = Lang.Current;
+			try
+			{
+				Lang.Use(Lang.English);
+				using var form = new TextTablesForm();
+				form.LoadTables([], "x");
+				_ = form.Handle;
+				var list = (ListBox)typeof(TextTablesForm).GetField("_tables", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(form);
+				_ = list.Handle;
+				Assert.Equal("All tables (0)", list.GetItemText(list.Items[0]));
+				Lang.Use(Lang.Portuguese);
+				Lang.Apply(form);
+				Assert.Equal("Todas as tabelas (0)", list.GetItemText(list.Items[0]));
+				Assert.Equal(0, list.SelectedIndex);
+			}
+			catch (Exception e) { failed = e; }
+			finally { Lang.Use(before); }
+		});
+		t.SetApartmentState(ApartmentState.STA);
+		t.Start();
+		t.Join();
+		if (failed != null) throw new Exception(failed.Message, failed);
+	}
 }
