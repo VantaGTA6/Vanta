@@ -35,4 +35,8 @@
     </ItemGroup>
     <Copy SourceFiles="@(GamePluginDlls)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
   </Target>
+  <ItemGroup>
+    <!-- Compact the managed heap when more than 20% of it is holes: loading a map leaves GBs of them. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="8" />
+  </ItemGroup>
 </Project>
