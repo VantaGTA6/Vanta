@@ -17,10 +17,12 @@ public class LangTests
 {
 	static string Pt(string s) => Lang.Translate(s, Lang.Portuguese);
 
-	[Fact]
-	public void The_table_is_well_formed()
+	[Theory]
+	[InlineData("pt", 500)]
+	[InlineData("en", 150)]
+	public void The_tables_are_well_formed(string language, int atLeast)
 	{
-		using var r = new StreamReader(typeof(Lang).Assembly.GetManifestResourceStream("Languages.pt.txt"));
+		using var r = new StreamReader(typeof(Lang).Assembly.GetManifestResourceStream($"Languages.{language}.txt"));
 		var seen = new HashSet<string>();
 		int n = 0;
 		foreach (var line in r.ReadToEnd().Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 0 && l[0] != '#'))
@@ -31,7 +33,7 @@ public class LangTests
 			Assert.Equal(Holes(parts[0]), Holes(parts[1]));
 			n++;
 		}
-		Assert.True(n > 400);
+		Assert.True(n > atLeast);
 		static string Holes(string s) => string.Join(",", Regex.Matches(s, @"\{\d\}").Select(m => m.Value).Distinct().Order());
 	}
 
@@ -45,6 +47,17 @@ public class LangTests
 		Assert.Equal("Peds", Lang.Translate("Peds", Lang.English));
 		// text a file or a user supplies keeps its own words inside a translated sentence
 		Assert.Equal("Abrindo Search...", Pt("Opening Search..."));
+	}
+
+	[Fact]
+	public void The_map_tools_are_shown_in_English_too()
+	{
+		string En(string s) => Lang.Translate(s, Lang.English);
+		Assert.Equal("Save project", En("Salvar projeto"));
+		Assert.Equal("Map project opened. a.json", En("Projeto de mapa aberto. a.json"));
+		Assert.Equal("Grid snap 1 m; angle snap off.", En("Snap à grade 1 m; snap de ângulo desligado."));
+		Assert.Equal("a.json\r\nMoved: 1   Added: 2   Deleted: 3   Unchanged: 4", En("a.json\r\nMovidos: 1   Adicionados: 2   Excluídos: 3   Sem mudança: 4"));
+		Assert.Equal("Salvar projeto", Pt("Salvar projeto"));
 	}
 
 	[Fact]

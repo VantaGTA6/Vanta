@@ -12,9 +12,10 @@ using Vanta.Core.Engine;
 namespace Vanta.Forms.Themes;
 
 /// <summary>
-/// The language of the interface. The code keeps its texts in English; <see cref="Apply"/> (called for every window by
+/// The language of the interface. The code has its texts in English; <see cref="Apply"/> (called for every window by
 /// <see cref="Theme.Apply"/>) shows them through the table of the chosen language and follows the texts set later, such as
-/// status messages. A text the table does not have stays as it is.
+/// status messages. A text the table does not have stays as it is. The map tools have their texts in Portuguese, so English
+/// has a table too.
 /// </summary>
 public static class Lang
 {
@@ -47,6 +48,16 @@ public static class Lang
 		Use(Resolve(setting, CultureInfo.InstalledUICulture));
 	}
 
+	/// <summary>A menu with the choices; the current one is ticked each time it opens.</summary>
+	public static ToolStripMenuItem Menu()
+	{
+		var menu = new ToolStripMenuItem("Language") { Name = "LanguageMenu" };
+		foreach (var (text, value) in new[] { ("Follow Windows", FollowWindows), ("English", English), ("Português", Portuguese) })
+			menu.DropDownItems.Add(new ToolStripMenuItem(text, null, (_, _) => Select(value)) { Tag = value });
+		menu.DropDownOpening += (_, _) => { foreach (ToolStripMenuItem i in menu.DropDownItems) i.Checked = (string)i.Tag == LanguageSetting.GetString(); };
+		return menu;
+	}
+
 	/// <summary>Shows the open windows in a language without storing the choice.</summary>
 	public static void Use(string language)
 	{
@@ -64,7 +75,7 @@ public static class Lang
 
 	public static string Translate(string text, string language)
 	{
-		if (string.IsNullOrEmpty(text) || language == English) return text;
+		if (string.IsNullOrEmpty(text)) return text;
 		lock (Tables)
 		{
 			if (!Tables.TryGetValue(language, out var t)) Tables[language] = t = Table.Load(language);
@@ -76,8 +87,6 @@ public static class Lang
 
 	public static void Apply(Control control)
 	{
-		// nothing was ever shown in another language: leave the windows alone
-		if (Current == English && Tables.Count == 0) return;
 		Show(control);
 		foreach (Control child in control.Controls) Apply(child);
 	}
@@ -170,7 +179,7 @@ public static class Lang
 				var l = line.TrimEnd('\r');
 				int at = l.IndexOf(" => ", StringComparison.Ordinal);
 				if (l.StartsWith('#') || at <= 0) continue;
-				string from = l[..at].Replace("\\n", "\n"), to = l[(at + 4)..].Replace("\\n", "\n");
+				string from = l[..at].Replace("\\r", "\r").Replace("\\n", "\n"), to = l[(at + 4)..].Replace("\\r", "\r").Replace("\\n", "\n");
 				if (from.Contains("{0}")) { patterns.Add((from, to)); continue; }
 				t._exact.TryAdd(from, to);
 				if (from.EndsWith(':')) t._starts.TryAdd(from, to);

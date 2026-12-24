@@ -1,3 +1,4 @@
+using Vanta.Forms.Themes;
 using System;
 using System.ComponentModel;
 using System.Drawing;
@@ -73,6 +74,7 @@ public partial class MainForm
 		mapUndo = AddMapCommand("Desfazer", state => ReplayMapEditAsync(state, redo: false));
 		mapRedo = AddMapCommand("Refazer", state => ReplayMapEditAsync(state, redo: true));
 		InitializeMapToolsMenu();
+		Lang.Apply(toolStrip);
 
 		components ??= new Container();
 		var editor = Editor;
@@ -281,7 +283,7 @@ public partial class MainForm
 	{
 		if (state?.IsDirty != true)
 			return true;
-		var answer = MessageBox.Show(this, "Salvar as alterações no projeto de mapa antes de continuar?",
+		var answer = MessageBox.Show(this, Lang.T("Salvar as alterações no projeto de mapa antes de continuar?"),
 			MapProjectTitle, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning,
 			MessageBoxDefaultButton.Button3);
 		return answer switch
@@ -423,13 +425,14 @@ public partial class MainForm
 		}
 		search.Click += async (_, _) => await SearchAsync();
 		dialog.Shown += async (_, _) => await SearchAsync();
+		Theme.Apply(dialog);
 		return dialog.ShowDialog(this) == DialogResult.OK && models.SelectedItem is MapEditAsset model ? model.ModelId : null;
 	}
 
 	private void ShowMapProjectError(Exception ex)
 	{
 		if (!IsDisposed && !Disposing)
-			MessageBox.Show(this, ex.Message, MapProjectTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
+			MessageBox.Show(this, Lang.T(ex.Message), Lang.T(MapProjectTitle), MessageBoxButtons.OK, MessageBoxIcon.Error);
 	}
 
 	protected override void OnFormClosing(FormClosingEventArgs e)

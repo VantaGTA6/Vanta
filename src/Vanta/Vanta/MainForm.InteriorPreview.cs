@@ -1,3 +1,4 @@
+using Vanta.Forms.Themes;
 using System;
 using System.Drawing;
 using System.Globalization;
@@ -31,7 +32,7 @@ public partial class MainForm
         });
         if (previews.Length == 0)
         {
-            MessageBox.Show(this, "Nenhum interior com grupos opcionais está próximo da câmera.", "Estados de interiores",
+            MessageBox.Show(this, Lang.T("Nenhum interior com grupos opcionais está próximo da câmera."), Lang.T("Estados de interiores"),
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -91,6 +92,7 @@ public partial class MainForm
         dialog.Controls.Add(body);
         dialog.AcceptButton = apply;
         dialog.CancelButton = cancel;
+        Theme.Apply(dialog);
         if (dialog.ShowDialog(this) != DialogResult.OK)
             return;
 
@@ -115,7 +117,7 @@ public partial class MainForm
         var manager = await UseMapSessionAsync(state, (session, _) => (session as IInteriorPreviewSession)?.InteriorFileManager);
         if (manager is not IInteriorProvider provider || string.IsNullOrEmpty(preview.Location))
         {
-            MessageBox.Show(this, "Este interior não tem um arquivo de mapa conhecido.", "Salas e portais", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Lang.T("Este interior não tem um arquivo de mapa conhecido."), Lang.T("Salas e portais"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         new Vanta.Forms.Explorer.InteriorViewerForm(provider, manager, null, preview.Location).Show(this);

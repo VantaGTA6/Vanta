@@ -1,3 +1,4 @@
+using Vanta.Forms.Themes;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -301,6 +302,7 @@ public partial class MainForm
 					search.Text = "Buscar";
 			}
 		};
+		Theme.Apply(dialog);
 		dialog.ShowDialog(this);
 		await Task.CompletedTask;
 	}
@@ -369,6 +371,7 @@ public partial class MainForm
 		dialog.Controls.Add(layout);
 		dialog.AcceptButton = ok;
 		dialog.CancelButton = cancel;
+		Theme.Apply(dialog);
 		return dialog.ShowDialog(this) == DialogResult.OK ? (float)radius.Value : 0f;
 	}
 
@@ -430,6 +433,7 @@ public partial class MainForm
 		body.Controls.Add(buttons, 0, 4);
 		dialog.Controls.Add(body);
 		dialog.CancelButton = cancel;
+		Theme.Apply(dialog);
 		return dialog.ShowDialog(this) == DialogResult.OK && preview.HasChanges;
 	}
 }
