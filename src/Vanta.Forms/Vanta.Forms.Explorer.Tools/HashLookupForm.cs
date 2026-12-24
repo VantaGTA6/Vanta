@@ -85,8 +85,8 @@ public class HashLookupForm : Form
 
 	private void LookupHashes()
 	{
-		string text = MultiAlgCombo.Text;
-		string text2 = MultiInputTypeCombo.Text;
+		string text = Lang.Source(MultiAlgCombo);
+		string text2 = Lang.Source(MultiInputTypeCombo);
 		string[] array = MultiInputTextBox.Text.Split('\n');
 		StringBuilder stringBuilder = new StringBuilder();
 		string[] array2 = array;
@@ -218,13 +218,13 @@ public class HashLookupForm : Form
 
 	private void SingleAlgCombo_SelectedIndexChanged(object sender, EventArgs e)
 	{
-		LowercaseCollisionsCheckBox.Visible = SingleAlgCombo.Text == "Jenkins";
+		LowercaseCollisionsCheckBox.Visible = Lang.Source(SingleAlgCombo) == "Jenkins";
 		LookupHash();
 	}
 
 	private void MultiAlgCombo_SelectedIndexChanged(object sender, EventArgs e)
 	{
-		LowercaseCollisionsCheckBox.Visible = MultiAlgCombo.Text == "Jenkins";
+		LowercaseCollisionsCheckBox.Visible = Lang.Source(MultiAlgCombo) == "Jenkins";
 		LookupHashes();
 	}
 

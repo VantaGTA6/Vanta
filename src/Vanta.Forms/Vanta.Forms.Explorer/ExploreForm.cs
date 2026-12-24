@@ -393,7 +393,7 @@ public partial class ExploreForm : Form
 		var manager = FileManagers?.FirstOrDefault(m => m is INativePedProvider);
 		if (manager == null)
 		{
-			MessageBox.Show(this, "No loaded game can list native peds. Set the game folder first.", "Native Peds", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			MessageBox.Show(this, Lang.T("No loaded game can list native peds. Set the game folder first."), Lang.T("Native Peds"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 			return;
 		}
 		ShowTool(new NativePedForm((INativePedProvider)manager, manager));
@@ -405,7 +405,7 @@ public partial class ExploreForm : Form
 		var manager = FileManagers?.FirstOrDefault(m => m is IVehicleProvider);
 		if (manager == null)
 		{
-			MessageBox.Show(this, "No loaded game can list vehicles. Set the game folder first.", "Vehicles", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			MessageBox.Show(this, Lang.T("No loaded game can list vehicles. Set the game folder first."), Lang.T("Vehicles"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 			return;
 		}
 		ShowTool(new VehicleViewerForm((IVehicleProvider)manager, manager));
@@ -418,7 +418,7 @@ public partial class ExploreForm : Form
 		if (dialog.ShowDialog(this) != DialogResult.OK) return;
 		try { OpenLocalProp(dialog.FileName); }
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or System.Text.Json.JsonException or NotSupportedException)
-		{ MessageBox.Show(this, ex.Message, "Cannot open local prop", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+		{ MessageBox.Show(this, Lang.T(ex.Message), Lang.T("Cannot open local prop"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
 	}
 
 	public PreviewForm OpenLocalProp(string path)
@@ -444,7 +444,7 @@ public partial class ExploreForm : Form
 		if (dialog.ShowDialog(this) != DialogResult.OK) return;
 		try { OpenLocalPed(dialog.FileName); }
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or System.Text.Json.JsonException or NotSupportedException)
-		{ MessageBox.Show(this, ex.Message, "Cannot open character", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+		{ MessageBox.Show(this, Lang.T(ex.Message), Lang.T("Cannot open character"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
 	}
 
 	/// <summary>Open a dedicated Explorer preview, independent of selection preview and map editor.</summary>
@@ -3423,7 +3423,7 @@ public partial class ExploreForm : Form
 		SearchFilterButton.Checked = !SearchFilterButton.Checked;
 		SearchTextBox.Text = text;
 		SearchButton.Image = SearchFilterButton.Image;
-		SearchButton.Text = SearchFilterButton.Text;
+		SearchButton.Text = Lang.Source(SearchFilterButton);
 		SearchButton.Checked = SearchFilterButton.Checked;
 		FilterUpdate();
 	}
@@ -3628,7 +3628,7 @@ public partial class ExploreForm : Form
 	{
 		if (ListContextMaterialInspectorMenu == null)
 		{
-			ListContextMaterialInspectorMenu = new ToolStripMenuItem("Inspecionar materiais...");
+			ListContextMaterialInspectorMenu = new ToolStripMenuItem("Inspect materials...");
 			ListContextMaterialInspectorMenu.Click += (_, _) =>
 			{
 				if (ListContextMaterialInspectorMenu.Tag is not MainListItem selected) return;
@@ -3649,12 +3649,12 @@ public partial class ExploreForm : Form
 
 	private ToolStripMenuItem ListContextBlenderMenu;
 
-	/// <summary>"Exportar para Blender" submenu: the game's file manager says which exports a file has.</summary>
+	/// <summary>"Export to Blender" submenu: the game's file manager says which exports a file has.</summary>
 	private void UpdateBlenderExportMenu(MainListItem item)
 	{
 		if (ListContextBlenderMenu == null)
 		{
-			ListContextBlenderMenu = new ToolStripMenuItem("Exportar para Blender");
+			ListContextBlenderMenu = new ToolStripMenuItem("Export to Blender");
 			int at = ListContextMenu.Items.IndexOf(ListContextExportXmlMenu);
 			ListContextMenu.Items.Insert(at + 1, ListContextBlenderMenu);
 		}
@@ -3703,7 +3703,7 @@ public partial class ExploreForm : Form
 			}
 			catch (Exception ex)
 			{
-				return "Falha ao exportar " + file.Name + ":\n" + ex.Message;
+				return "Cannot export " + file.Name + ":\n" + ex.Message;
 			}
 		}).ContinueWith(t => BeginInvoke(() =>
 		{
@@ -3906,8 +3906,8 @@ public partial class ExploreForm : Form
 			listViewItem.Text = mainListItem.Name;
 			listViewItem.ToolTipText = mainListItem.Path;
 			listViewItem.ImageIndex = ImageIndexOf(mainListItem, e.ItemIndex);
-			listViewItem.SubItems.Add(mainListItem.FileTypeText);
-			listViewItem.SubItems.Add(mainListItem.FileSizeText);
+			listViewItem.SubItems.Add(Lang.T(mainListItem.FileTypeText));
+			listViewItem.SubItems.Add(Lang.T(mainListItem.FileSizeText));
 			listViewItem.SubItems.Add(mainListItem.Attributes);
 			listViewItem.SubItems.Add(mainListItem.Path);
 		}

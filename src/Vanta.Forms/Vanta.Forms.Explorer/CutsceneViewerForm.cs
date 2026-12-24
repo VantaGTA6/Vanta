@@ -19,7 +19,7 @@ public class CutsceneViewerForm : Form
 {
 	private sealed record SceneItem(ICutsceneProvider Provider, FileManager Manager, CutsceneSummary Scene)
 	{
-		public override string ToString() => $"{Scene.Name}   ({Scene.Clips} clips, {Scene.Sections} sections)";
+		public override string ToString() => Lang.T($"{Scene.Name}   ({Scene.Clips} clips, {Scene.Sections} sections)");
 	}
 
 	private sealed record TargetItem(PreviewForm Form, PiecePack Pack, Piece Piece)

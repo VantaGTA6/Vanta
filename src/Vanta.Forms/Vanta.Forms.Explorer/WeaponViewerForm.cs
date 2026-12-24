@@ -75,9 +75,9 @@ public sealed class WeaponViewerForm : Form
         bar.Controls.AddRange(new Control[] { L("LOD"), _lod, _shell, _auto, _view, _reset, _export });
         bar.KeepPairs();
         var tip = new ToolTip();
-        tip.SetToolTip(_lod, "0 = <name>_hi (highest detail), 1 = _mid, 2 = the bare model. Every part uses the same level.");
-        tip.SetToolTip(_shell, "The base model carries a rough copy of the whole gun; it is hidden once parts are mounted.");
-        tip.SetToolTip(_reset, "Each socket back to the weapon's own first part that fits it; attachments off.");
+        tip.SetToolTip(_lod, Lang.T("0 = <name>_hi (highest detail), 1 = _mid, 2 = the bare model. Every part uses the same level."));
+        tip.SetToolTip(_shell, Lang.T("The base model carries a rough copy of the whole gun; it is hidden once parts are mounted."));
+        tip.SetToolTip(_reset, Lang.T("Each socket back to the weapon's own first part that fits it; attachments off."));
 
         _sockets.Columns.Add(new DataGridViewTextBoxColumn { Name = "socket", HeaderText = "Socket", Width = 170, ReadOnly = true });
         _sockets.Columns.Add(new DataGridViewTextBoxColumn { Name = "owner", HeaderText = "On", Width = 200, ReadOnly = true });
@@ -149,7 +149,7 @@ public sealed class WeaponViewerForm : Form
         _list.BeginUpdate();
         _list.Items.Clear();
         foreach (var w in _all.Where(w => words.All(x => w.Model.Contains(x, StringComparison.OrdinalIgnoreCase) || w.Class.Contains(x, StringComparison.OrdinalIgnoreCase))))
-            _list.Items.Add(new ListViewItem(new[] { w.Model, w.Class, w.Parts.ToString(), w.Lods.ToString() }) { Tag = w });
+            _list.Items.Add(new ListViewItem(new[] { w.Model, Lang.T(w.Class), w.Parts.ToString(), w.Lods.ToString() }) { Tag = w });
         _list.EndUpdate();
     }
 

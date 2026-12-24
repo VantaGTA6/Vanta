@@ -110,7 +110,7 @@ public sealed class PreviewPane : UserControl
 		shown = item;
 		open.Enabled = extract.Enabled = item != null;
 		title.Text = item?.Name ?? "";
-		details.Text = item == null ? "" : string.Join("   ", new[] { item.FileTypeText, item.FileSizeText, item.Attributes }.Where(s => !string.IsNullOrEmpty(s)));
+		details.Text = item == null ? "" : string.Join("   ", new[] { Lang.T(item.FileTypeText), Lang.T(item.FileSizeText), item.Attributes }.Where(s => !string.IsNullOrEmpty(s)));
 		if (item == null)
 		{
 			ShowMessage("Select a file to preview it here.");

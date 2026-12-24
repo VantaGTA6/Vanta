@@ -104,9 +104,9 @@ public class HexForm : Form
 			return;
 		}
 		Cursor = Cursors.WaitCursor;
-		if (LineSizeDropDown.Text != "Text")
+		if (Lang.Source(LineSizeDropDown) != "Text")
 		{
-			int num = int.Parse(LineSizeDropDown.Text);
+			int num = int.Parse(Lang.Source(LineSizeDropDown));
 			int num2 = data.Length / num + ((data.Length % num > 0) ? 1 : 0);
 			StringBuilder stringBuilder = new StringBuilder();
 			StringBuilder stringBuilder2 = new StringBuilder();

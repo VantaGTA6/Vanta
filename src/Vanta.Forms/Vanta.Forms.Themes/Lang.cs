@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Windows.Forms;
+using Vanta.Core.Engine;
+
+namespace Vanta.Forms.Themes;
+
+/// <summary>
+/// The language of the interface. The code keeps its texts in English; <see cref="Apply"/> (called for every window by
+/// <see cref="Theme.Apply"/>) shows them through the table of the chosen language and follows the texts set later, such as
+/// status messages. A text the table does not have stays as it is.
+/// </summary>
+public static class Lang
+{
+	public const string English = "en", Portuguese = "pt", FollowWindows = "windows";
+
+	public static readonly Setting LanguageSetting = Settings.Register("UI.Language", SettingType.String, FollowWindows,
+		"Interface language: en, pt or windows (follow Windows).", requireRestart: false, debugOnly: false, options: new[] { English, Portuguese, FollowWindows });
+
+	static string current;
+	static readonly Dictionary<string, Table> Tables = new();
+	/// <summary>The text as the code gave it, for the items shown in another language.</summary>
+	static readonly ConditionalWeakTable<object, Original> Originals = new();
+	static readonly ConditionalWeakTable<object, object> Followed = new();
+	sealed class Original { public string Text, Shown; }
+
+	/// <summary>The language shown: <see cref="English"/> or <see cref="Portuguese"/>.</summary>
+	public static string Current => current ??= Resolve(LanguageSetting.GetString(), CultureInfo.InstalledUICulture);
+
+	public static string Resolve(string setting, CultureInfo windows) => (setting ?? "").Trim().ToLowerInvariant() switch
+	{
+		English => English,
+		Portuguese => Portuguese,
+		_ => windows.TwoLetterISOLanguageName == Portuguese ? Portuguese : English,
+	};
+
+	/// <summary>Stores the language and shows the open windows in it.</summary>
+	public static void Select(string setting)
+	{
+		LanguageSetting.Set(setting);
+		Use(Resolve(setting, CultureInfo.InstalledUICulture));
+	}
+
+	/// <summary>Shows the open windows in a language without storing the choice.</summary>
+	public static void Use(string language)
+	{
+		current = language;
+		foreach (var form in Application.OpenForms.Cast<Form>().ToList()) Apply(form);
+	}
+
+	/// <summary>A text in the language shown.</summary>
+	public static string T(string text) => Translate(text, Current);
+
+	/// <summary>The English text of an item, for the code that goes by what an item says.</summary>
+	public static string Source(ToolStripItem item) => item != null && Originals.TryGetValue(item, out var o) && item.Text == o.Shown ? o.Text : item?.Text;
+	/// <summary>The chosen item of a list as the code filled it, not as shown.</summary>
+	public static string Source(ComboBox combo) => combo.DropDownStyle == ComboBoxStyle.DropDownList && combo.SelectedItem is string s ? s : combo.Text;
+
+	public static string Translate(string text, string language)
+	{
+		if (string.IsNullOrEmpty(text) || language == English) return text;
+		lock (Tables)
+		{
+			if (!Tables.TryGetValue(language, out var t)) Tables[language] = t = Table.Load(language);
+			return t.Find(text);
+		}
+	}
+
+	// ---- windows ------------------------------------------------------------------------------------
+
+	public static void Apply(Control control)
+	{
+		// nothing was ever shown in another language: leave the windows alone
+		if (Current == English && Tables.Count == 0) return;
+		Show(control);
+		foreach (Control child in control.Controls) Apply(child);
+	}
+
+	static void Show(Control c)
+	{
+		switch (c)
+		{
+		case ToolStrip strip:
+			Show(strip.Items);
+			break;
+		case ListView list:
+			foreach (ColumnHeader h in list.Columns) Set(h, h.Text, t => h.Text = t);
+			break;
+		case DataGridView grid:
+			foreach (DataGridViewColumn h in grid.Columns) Set(h, h.HeaderText, t => h.HeaderText = t);
+			break;
+		case ComboBox combo when combo.DropDownStyle == ComboBoxStyle.DropDownList && combo.DrawMode == DrawMode.Normal && combo.DataSource == null:
+			// the items stay as they are: only what is drawn changes
+			if (Followed.TryAdd(combo, combo)) { combo.FormattingEnabled = true; combo.Format += (_, e) => { if (e.ListItem is string s) e.Value = T(s); }; }
+			else if (combo.Items.Count > 0) { int i = combo.SelectedIndex; combo.FormattingEnabled = false; combo.FormattingEnabled = true; if (combo.SelectedIndex != i) combo.SelectedIndex = i; }
+			break;
+		case TextBox box:
+			Set(box, box.PlaceholderText, t => box.PlaceholderText = t);
+			break;
+		case Form or Label or ButtonBase or GroupBox or TabPage:
+			Set(c, c.Text, t => c.Text = t);
+			if (Followed.TryAdd(c, c)) c.TextChanged += (_, _) => Set(c, c.Text, t => c.Text = t);
+			break;
+		}
+		if (c.ContextMenuStrip is { } menu) Show(menu.Items);
+	}
+
+	static void Show(ToolStripItemCollection items)
+	{
+		foreach (ToolStripItem item in items)
+		{
+			if (item is ToolStripControlHost host)
+			{
+				if (host.Control is TextBox box) Set(box, box.PlaceholderText, t => box.PlaceholderText = t);
+			}
+			else
+			{
+				Set(item, item.Text, t => item.Text = t);
+				if (Followed.TryAdd(item, item)) item.TextChanged += (_, _) => Set(item, item.Text, t => item.Text = t);
+			}
+			if (!string.IsNullOrEmpty(item.ToolTipText)) Set(Tip(item), item.ToolTipText, t => item.ToolTipText = t);
+			if (item is ToolStripDropDownItem drop)
+			{
+				if (drop.HasDropDownItems) Show(drop.DropDownItems);
+				// menus filled when they open
+				if (!Followed.TryGetValue(drop.DropDown, out _)) { Followed.Add(drop.DropDown, drop); drop.DropDownOpened += (_, _) => Show(drop.DropDownItems); }
+			}
+		}
+	}
+
+	static readonly ConditionalWeakTable<object, object> Tips = new();
+	static object Tip(object item) => Tips.GetValue(item, _ => new object());
+
+	static void Set(object item, string text, Action<string> show)
+	{
+		if (string.IsNullOrEmpty(text)) return;
+		var o = Originals.GetOrCreateValue(item);
+		if (text != o.Shown) o.Text = text; // set by the code, not by us
+		string to = T(o.Text);
+		o.Shown = to;
+		if (to != text) show(to);
+	}
+
+	// ---- tables -------------------------------------------------------------------------------------
+
+	internal sealed class Table
+	{
+		readonly Dictionary<string, string> _exact = new(StringComparer.Ordinal), _starts = new(StringComparer.Ordinal), _found = new(StringComparer.Ordinal);
+		readonly List<(Regex Text, string To)> _patterns = new();
+
+		public static Table Load(string language)
+		{
+			using var s = typeof(Lang).Assembly.GetManifestResourceStream($"Languages.{language}.txt") ?? throw new FileNotFoundException("no language " + language);
+			using var r = new StreamReader(s, Encoding.UTF8);
+			return Parse(r.ReadToEnd());
+		}
+
+		public static Table Parse(string lines)
+		{
+			var t = new Table();
+			var patterns = new List<(string From, string To)>();
+			foreach (var line in lines.Split('\n'))
+			{
+				var l = line.TrimEnd('\r');
+				int at = l.IndexOf(" => ", StringComparison.Ordinal);
+				if (l.StartsWith('#') || at <= 0) continue;
+				string from = l[..at].Replace("\\n", "\n"), to = l[(at + 4)..].Replace("\\n", "\n");
+				if (from.Contains("{0}")) { patterns.Add((from, to)); continue; }
+				t._exact.TryAdd(from, to);
+				if (from.EndsWith(':')) t._starts.TryAdd(from, to);
+			}
+			// the most specific pattern first
+			foreach (var (from, to) in patterns.OrderByDescending(p => Regex.Replace(p.From, @"\{\d\}", "").Length))
+				t._patterns.Add((new Regex("^" + Regex.Replace(Regex.Escape(from), @"\\\{(\d)}", "(?<v$1>.*?)") + "$", RegexOptions.Singleline | RegexOptions.CultureInvariant), to));
+			return t;
+		}
+
+		public string Find(string text)
+		{
+			if (_exact.TryGetValue(text, out var to)) return to;
+			if (text.Length > 600) return text;
+			if (text.Contains('&') && _exact.TryGetValue(text.Replace("&", ""), out to)) return to; // keyboard letters belong to the English word
+			if (_found.TryGetValue(text, out to)) return to;
+			if (_found.Count > 4000) _found.Clear();
+			return _found[text] = Match(text) ?? text;
+		}
+
+		string Match(string text)
+		{
+			string core = text.Trim();
+			if (core.Length > 0 && core.Length != text.Length && _exact.TryGetValue(core, out var whole)) return text.Replace(core, whole);
+			foreach (var (pattern, to) in _patterns)
+				if (pattern.Match(text) is { Success: true } m)
+					return Regex.Replace(to, @"\{(\d)\}", x => m.Groups["v" + x.Groups[1].Value].Value);
+			for (int at = text.IndexOf(": ", StringComparison.Ordinal); at > 0; at = -1)
+				if (_starts.TryGetValue(text[..(at + 1)], out var start)) return start + text[(at + 1)..];
+			return null;
+		}
+	}
+}

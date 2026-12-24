@@ -10,13 +10,13 @@ namespace Vanta.Forms.Explorer;
 public sealed class MaterialInspectorForm : Form
 {
     private readonly DataGridView grid = new();
-    private readonly Button preview = new() { Text = "Visualizar textura", AutoSize = true, Enabled = false };
+    private readonly Button preview = new() { Text = "View texture", AutoSize = true, Enabled = false };
     private readonly Label status = new() { AutoSize = true, Padding = new Padding(8) };
 
     public MaterialInspectorForm(ExploreForm explorer, FileManager manager, GameArchiveFileInfo file,
         MaterialInspectionRow[] rows, bool previewInputs = false)
     {
-        Text = file.Name + (previewInputs ? " - Entradas do preview (CPU) - Vanta" : " - Material Inspector - Vanta");
+        Text = file.Name + (previewInputs ? " - Preview inputs (CPU) - Vanta" : " - Material Inspector - Vanta");
         Size = new Size(1200, 520);
         MinimumSize = new Size(640, 300);
         StartPosition = FormStartPosition.CenterScreen;
@@ -33,7 +33,7 @@ public sealed class MaterialInspectorForm : Form
             grid.Columns.Add(label, label);
         bool showMember = !previewInputs && Array.Exists(rows, r => !string.IsNullOrEmpty(r.DrawableMember));
         // Append to preserve the existing status-column contract.
-        if (showMember) grid.Columns.Add("DrawableMember", "Membro YDD");
+        if (showMember) grid.Columns.Add("DrawableMember", "YDD member");
         foreach (var row in rows)
         {
             int i = grid.Rows.Add(row.Material, row.Effect, row.Parameter, row.Role, row.Hash, row.Source,
@@ -43,7 +43,7 @@ public sealed class MaterialInspectorForm : Form
         }
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6) };
         toolbar.Controls.Add(preview);
-        var validate = new Button { Text = "Validar texturas", AutoSize = true };
+        var validate = new Button { Text = "Check textures", AutoSize = true };
         toolbar.Controls.Add(validate);
         validate.Click += (_, _) =>
         {
@@ -73,13 +73,13 @@ public sealed class MaterialInspectorForm : Form
                         default: failed++; break;
                     }
                 }
-                status.Text = $"Mip 0: {passed} OK / {unavailable} indisponiveis / {failed} falhas / {skipped} nao testadas";
+                status.Text = $"Mip 0: {passed} OK / {unavailable} unavailable / {failed} failed / {skipped} not tested";
             }
             finally { UseWaitCursor = false; }
         };
         if (previewInputs)
         {
-            var upload = new Button { Text = "Testar upload D3D11", AutoSize = true };
+            var upload = new Button { Text = "Test D3D11 upload", AutoSize = true };
             toolbar.Controls.Add(upload);
             upload.Click += (_, _) =>
             {
@@ -102,18 +102,18 @@ public sealed class MaterialInspectorForm : Form
                             default: failed++; break;
                         }
                     }
-                    status.Text = $"D3D11: {passed} OK / {unavailable} vazios / {failed} falhas / {skipped} nao testados. Sem teste de desenho.";
+                    status.Text = $"D3D11: {passed} OK / {unavailable} empty / {failed} failed / {skipped} not tested. Drawing is not tested.";
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, ex.Message, "D3D11 upload", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, Lang.T(ex.Message), Lang.T("D3D11 upload"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
                 finally { UseWaitCursor = false; }
             };
         }
         if (!previewInputs)
         {
-            var inspect = new Button { Text = "Entradas do preview (CPU)", AutoSize = true };
+            var inspect = new Button { Text = "Preview inputs (CPU)", AutoSize = true };
             toolbar.Controls.Add(inspect);
             inspect.Click += (_, _) =>
             {
@@ -126,7 +126,7 @@ public sealed class MaterialInspectorForm : Form
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, ex.Message, "Material Inspector", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, Lang.T(ex.Message), Lang.T("Material Inspector"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
                 finally { UseWaitCursor = false; }
             };
@@ -134,8 +134,8 @@ public sealed class MaterialInspectorForm : Form
         toolbar.Controls.Add(status);
         status.Text = previewInputs
             ? $"{rows.Length} slots preparados. Nao confirma upload ou uso pela GPU."
-            : rows.Length == 0 ? "Nenhum material decodificado." :
-                $"{rows.Length} referencias. Indexada nao significa vinculada ao renderizador.";
+            : rows.Length == 0 ? "No material decoded." :
+                $"{rows.Length} references. Indexed does not mean bound to the renderer.";
         Controls.Add(grid);
         Controls.Add(toolbar);
         MaterialInspectionRow Selected() => grid.CurrentRow?.Tag as MaterialInspectionRow;
@@ -149,10 +149,10 @@ public sealed class MaterialInspectorForm : Form
                 var texture = row.LoadTexture();
                 if (texture == null)
                 {
-                    grid.CurrentRow.Cells[8].Value = "Falha de decodificacao";
+                    grid.CurrentRow.Cells[8].Value = "Decoding failed";
                     return;
                 }
-                grid.CurrentRow.Cells[8].Value = "Decodificada (vinculo nao testado)";
+                grid.CurrentRow.Cells[8].Value = "Decoded (binding not tested)";
                 var pack = new TexturePack();
                 pack.BuildFromTextureList(new List<Texture> { texture });
                 var viewer = new TextureForm(explorer, inspectionOnly: true);
@@ -165,13 +165,13 @@ public sealed class MaterialInspectorForm : Form
                 {
                     viewer.Dispose();
                     grid.CurrentRow.Cells[8].Value = "Decodificada; erro de visualizacao";
-                    MessageBox.Show(this, ex.Message, "Material Inspector", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, Lang.T(ex.Message), Lang.T("Material Inspector"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
             catch (Exception e)
             {
-                grid.CurrentRow.Cells[8].Value = "Falha de decodificacao";
-                MessageBox.Show(this, e.Message, "Material Inspector", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                grid.CurrentRow.Cells[8].Value = "Decoding failed";
+                MessageBox.Show(this, Lang.T(e.Message), Lang.T("Material Inspector"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
         preview.Click += (_, _) => OpenTexture();

@@ -90,13 +90,13 @@ public sealed class VehicleViewerForm : Form
         bar.SetFlowBreak(_wheels, true);
         bar.KeepPairs();
         var tip = new ToolTip();
-        tip.SetToolTip(_lod, "0 = <name>_hi (highest detail), 1 = _mid, 2 = the bare model. Parts, rims and tyres use the same level.");
-        tip.SetToolTip(_auto, "Rebuild the preview after every change.");
-        tip.SetToolTip(_rim, "The configuration's rim; any other can be chosen.");
-        tip.SetToolTip(_config, "The vehicle's configurations from the game data: each fits its own rims, tyres and parts on their bones.");
-        tip.SetToolTip(_plate, "Plate text: A-Z, 0-9 and spaces, up to 8 characters. Empty = the plate's own sample text.");
-        tip.SetToolTip(_plateDesign, "Plate design from the game's plate table.");
-        tip.SetToolTip(_sirenSound, "Play the siren loop (again to stop).");
+        tip.SetToolTip(_lod, Lang.T("0 = <name>_hi (highest detail), 1 = _mid, 2 = the bare model. Parts, rims and tyres use the same level."));
+        tip.SetToolTip(_auto, Lang.T("Rebuild the preview after every change."));
+        tip.SetToolTip(_rim, Lang.T("The configuration's rim; any other can be chosen."));
+        tip.SetToolTip(_config, Lang.T("The vehicle's configurations from the game data: each fits its own rims, tyres and parts on their bones."));
+        tip.SetToolTip(_plate, Lang.T("Plate text: A-Z, 0-9 and spaces, up to 8 characters. Empty = the plate's own sample text."));
+        tip.SetToolTip(_plateDesign, Lang.T("Plate design from the game's plate table."));
+        tip.SetToolTip(_sirenSound, Lang.T("Play the siren loop (again to stop)."));
 
         _parts.Columns.Add(new DataGridViewCheckBoxColumn { Name = "on", HeaderText = "Fit", Width = 40 });
         _parts.Columns.Add(new DataGridViewTextBoxColumn { Name = "kind", HeaderText = "Kind", Width = 60, ReadOnly = true });

@@ -85,11 +85,11 @@ public sealed class ParticleViewerForm : Form
 		bar.Controls.AddRange(new Control[] { _play, _restart, _loop, L("Speed"), _speed, _grid, _blend, L("Seed"), _seed, _frame, _clock });
 		bar.KeepPairs();
 		var tip = new ToolTip();
-		tip.SetToolTip(_loop, "Keep the effect going: looping effects repeat, one-shot effects restart when their particles are gone.");
-		tip.SetToolTip(_blend, "Auto: additive for flames, sparks, glows and lights, alpha otherwise (the game's blend mode is not read yet).");
-		tip.SetToolTip(_seed, "Random seed of the particle picks (positions, sizes, colours between their min and max).");
-		tip.SetToolTip(_frame, "Fit the camera on the first seconds of the effect. Left drag orbits, right/middle drag pans, wheel zooms.");
-		tip.SetToolTip(_frames, "PNG per frame and/or one flipbook sheet, rendered from the effect's start.");
+		tip.SetToolTip(_loop, Lang.T("Keep the effect going: looping effects repeat, one-shot effects restart when their particles are gone."));
+		tip.SetToolTip(_blend, Lang.T("Auto: additive for flames, sparks, glows and lights, alpha otherwise (the game's blend mode is not read yet)."));
+		tip.SetToolTip(_seed, Lang.T("Random seed of the particle picks (positions, sizes, colours between their min and max)."));
+		tip.SetToolTip(_frame, Lang.T("Fit the camera on the first seconds of the effect. Left drag orbits, right/middle drag pans, wheel zooms."));
+		tip.SetToolTip(_frames, Lang.T("PNG per frame and/or one flipbook sheet, rendered from the effect's start."));
 
 		var centre = new Panel { Dock = DockStyle.Fill };
 		centre.Controls.Add(_viewport);
@@ -374,7 +374,7 @@ public sealed class ParticleViewerForm : Form
 			File.WriteAllText(dialog.FileName, kind == "json" ? _session.ToJson(effect) : _session.ToXml(effect));
 			_status.Text = "Written " + dialog.FileName;
 		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, ex.Message, "Export", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, Lang.T(ex.Message), Lang.T("Export"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
 	}
 
 	void ExportFrames()
@@ -396,11 +396,11 @@ public sealed class ParticleViewerForm : Form
 			Cursor = Cursors.WaitCursor;
 			string report = _player.ExportFrames(view, folder.SelectedPath, opts.FrameWidth, opts.FrameHeight, opts.Fps, opts.Frames, opts.Sequence, opts.Sheet);
 			_status.Text = report.Split('\n')[0];
-			MessageBox.Show(this, report, "Export frames", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			MessageBox.Show(this, Lang.T(report), Lang.T("Export frames"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
 		{
-			MessageBox.Show(this, ex.Message, "Export frames", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			MessageBox.Show(this, Lang.T(ex.Message), Lang.T("Export frames"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
 		}
 		finally { Cursor = Cursors.Default; _playing = wasPlaying; }
 	}

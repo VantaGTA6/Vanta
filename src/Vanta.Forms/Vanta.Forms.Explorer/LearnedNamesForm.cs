@@ -96,7 +96,7 @@ public class LearnedNamesForm : Form
 			int n = _learnFromSelection();
 			_store.Save();
 			Refilter();
-			_status.Text = $"Learned {n} new name(s). " + _status.Text;
+			_status.Text = Lang.T($"Learned {n} new name(s).") + " " + _status.Text;
 		}
 		catch (Exception ex)
 		{

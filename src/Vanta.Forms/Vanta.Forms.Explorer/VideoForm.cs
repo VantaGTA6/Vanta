@@ -67,7 +67,7 @@ public sealed class VideoForm : Form
 				{
 					v.Name, $"{v.Width} x {v.Height}", v.FrameRate.ToString("0.##", CultureInfo.InvariantCulture), v.Length.ToString(v.Length.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss"),
 					(v.Size / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture),
-					v.Sound.Count == 0 ? "none" : $"{v.Sound.Count} {(v.Sound.Count == 1 ? "track" : "tracks")}, {v.Sound[0].SampleRate} Hz{(v.Sound.All(s => s.Stereo) ? ", stereo" : v.Sound.Any(s => s.Stereo) ? ", stereo and mono" : ", mono")}", v.Format,
+					Lang.T(v.Sound.Count == 0 ? "no sound" : $"{v.Sound.Count} {(v.Sound.Count == 1 ? "track" : "tracks")}, {v.Sound[0].SampleRate} Hz{(v.Sound.All(s => s.Stereo) ? ", stereo" : v.Sound.Any(s => s.Stereo) ? ", stereo and mono" : ", mono")}"), v.Format,
 				}) { Tag = v });
 			Sort();
 			_status.Text = $"{videos.Count} videos, {TimeSpan.FromSeconds(videos.Sum(v => v.Length.TotalSeconds)):h\\:mm\\:ss} in all, {videos.Sum(v => v.Size) / 1073741824.0:0.0} GB";

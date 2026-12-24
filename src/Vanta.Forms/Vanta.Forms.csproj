@@ -16,6 +16,9 @@
     <RootNamespace />
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Languages\*.txt" LogicalName="Languages.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Vanta.Core.Engine.Console" Alias="Console" />
   </ItemGroup>
   <ItemGroup>

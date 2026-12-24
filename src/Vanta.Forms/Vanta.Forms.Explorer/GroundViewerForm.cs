@@ -78,8 +78,8 @@ public sealed class GroundViewerForm : Form
 		Controls.Add(_status);
 
 		var tip = new ToolTip();
-		tip.SetToolTip(_place, "Coordinates on the map, as the World Editor shows them. Empty = the middle of the map.");
-		tip.SetToolTip(_area, "Everything of the chosen kind around the place, together.");
+		tip.SetToolTip(_place, Lang.T("Coordinates on the map, as the World Editor shows them. Empty = the middle of the map."));
+		tip.SetToolTip(_area, Lang.T("Everything of the chosen kind around the place, together."));
 
 		_list.RetrieveVirtualItem += (_, e) => e.Item = Row(_shown[e.ItemIndex]);
 		_list.SelectedIndexChanged += async (_, _) =>
@@ -120,7 +120,7 @@ public sealed class GroundViewerForm : Form
 		var size = i.Max - i.Min;
 		return new ListViewItem(new[]
 		{
-			i.Kind.ToString(), Place(i.Centre),
+			Lang.T(i.Kind.ToString()), Place(i.Centre),
 			FormattableString.Invariant($"{size.X:0.#} x {size.Y:0.#} x {size.Z:0.#}"),
 			i.OnMap ? r.Distance.ToString("0", CultureInfo.InvariantCulture) + " m" : "", (i.Size / 1024).ToString(CultureInfo.InvariantCulture), i.Location,
 		});
@@ -214,7 +214,7 @@ public sealed class GroundViewerForm : Form
 				FillSurfaces(surfaces);
 				string what = items.Count == 1 ? $"{items[0].Kind} at {Place(items[0].Centre)}" : $"{items.Count} meshes within {view.Radius:0} m of {Place(view.Centre)}";
 				_status.Text = $"{what}: {surfaces.Sum(s => (long)s.Triangles):N0} triangles, {surfaces.Count} surfaces";
-				if (pack?.Piece == null) { _status.Text += ". Nothing to show: every surface is off."; return; }
+				if (pack?.Piece == null) { _status.Text += Lang.T(". Nothing to show: every surface is off."); return; }
 				if (_preview == null || _preview.IsDisposed)
 				{
 					_preview = new PreviewForm(null) { Width = Math.Min(1500, Screen.FromControl(this).WorkingArea.Width), Height = Math.Min(850, Screen.FromControl(this).WorkingArea.Height) };

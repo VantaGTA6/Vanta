@@ -1,3 +1,4 @@
+using Vanta.Forms.Themes;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows.Forms;
@@ -81,8 +82,8 @@ public static class GameFolderPrompt
 				return true;
 			}
 			DialogResult retry = MessageBox.Show(owner,
-				"This folder does not look like a " + game.Name + " game folder:\n" + folder + "\n\nPick the folder that holds the game's .rpf files (for example common.rpf).",
-				"Vanta - Game folder", MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning);
+				Lang.T("This folder does not look like a " + game.Name + " game folder:\n" + folder + "\n\nPick the folder that holds the game's .rpf files (for example common.rpf)."),
+				Lang.T("Vanta - Game folder"), MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning);
 			if (retry != DialogResult.Retry)
 			{
 				ShowCancelled(game, owner);
@@ -95,7 +96,7 @@ public static class GameFolderPrompt
 	private static void ShowCancelled(Game game, IWin32Window owner)
 	{
 		MessageBox.Show(owner,
-			"No game folder selected, so " + game.Name + " content will not be loaded.\n\nVanta stays open. You can set the folder later under Configure games (Vanta) or File > Configure Available Games (Explorer).",
-			"Vanta - Game folder", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			Lang.T("No game folder selected, so " + game.Name + " content will not be loaded.\n\nVanta stays open. You can set the folder later under Configure games (Vanta) or File > Configure Available Games (Explorer)."),
+			Lang.T("Vanta - Game folder"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 	}
 }

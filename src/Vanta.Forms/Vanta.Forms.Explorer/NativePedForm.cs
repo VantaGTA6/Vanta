@@ -92,22 +92,22 @@ public sealed class NativePedForm : Form
         });
         bar3.KeepPairs();
         var tip = new ToolTip();
-        tip.SetToolTip(_strict, "Never load a part whose archive entry was chosen by a ranking (same-name entries). Ambiguous parts stay out until you pick an entry.");
-        tip.SetToolTip(_lod, "0 = highest detail. Parts with several same-name entries are ranked by vertex count.");
-        tip.SetToolTip(_hide, "Hide the body and garments that other worn parts cover (the wardrobe's hide masks over the vertex regions).");
-        tip.SetToolTip(_hair, "Grow the strand hair (grooms) and draw it as thin ribbons in the preview. The export always writes .hair.glb when grooms are linked.");
-        tip.SetToolTip(_hairColour, "Hair colour preset of the game's appearance library. 'Outfit colours' uses each outfit's own presets.");
-        tip.SetToolTip(_live, "Rebuild the preview after every change.");
-        tip.SetToolTip(_change, "Replace the selected part with another drawable of the same slot and body fit (variations, other garments).");
-        tip.SetToolTip(_add, "Add something of the same body fit: pick the slot (top, shoes, hat, glasses ...), then the drawable.");
-        tip.SetToolTip(_previous, "Wear the previous drawable of this slot.");
-        tip.SetToolTip(_next, "Wear the next drawable of this slot.");
-        tip.SetToolTip(_variant, "The ways the game's own outfits colour the selected part.");
-        tip.SetToolTip(_dye, "Give the selected part a colour of your own. Hair takes its colour from Hair colour.");
-        tip.SetToolTip(_undye, "Back to the game's colour.");
-        tip.SetToolTip(_saveLook, "Save the character as it is now (parts, colours, hair) to open it again later. The game is not changed.");
-        tip.SetToolTip(_clipButton, "Pick a native clip to play on the ped (the Animation Viewer can also target the preview window).");
-        tip.SetToolTip(_export, "Write <model>/<model>.glb (+ .hair.glb) with the parts, hiding and hair colour shown here; with a clip chosen, also <model>__<clip>.glb with the animation.");
+        tip.SetToolTip(_strict, Lang.T("Never load a part whose archive entry was chosen by a ranking (same-name entries). Ambiguous parts stay out until you pick an entry."));
+        tip.SetToolTip(_lod, Lang.T("0 = highest detail. Parts with several same-name entries are ranked by vertex count."));
+        tip.SetToolTip(_hide, Lang.T("Hide the body and garments that other worn parts cover (the wardrobe's hide masks over the vertex regions)."));
+        tip.SetToolTip(_hair, Lang.T("Grow the strand hair (grooms) and draw it as thin ribbons in the preview. The export always writes .hair.glb when grooms are linked."));
+        tip.SetToolTip(_hairColour, Lang.T("Hair colour preset of the game's appearance library. 'Outfit colours' uses each outfit's own presets."));
+        tip.SetToolTip(_live, Lang.T("Rebuild the preview after every change."));
+        tip.SetToolTip(_change, Lang.T("Replace the selected part with another drawable of the same slot and body fit (variations, other garments)."));
+        tip.SetToolTip(_add, Lang.T("Add something of the same body fit: pick the slot (top, shoes, hat, glasses ...), then the drawable."));
+        tip.SetToolTip(_previous, Lang.T("Wear the previous drawable of this slot."));
+        tip.SetToolTip(_next, Lang.T("Wear the next drawable of this slot."));
+        tip.SetToolTip(_variant, Lang.T("The ways the game's own outfits colour the selected part."));
+        tip.SetToolTip(_dye, Lang.T("Give the selected part a colour of your own. Hair takes its colour from Hair colour."));
+        tip.SetToolTip(_undye, Lang.T("Back to the game's colour."));
+        tip.SetToolTip(_saveLook, Lang.T("Save the character as it is now (parts, colours, hair) to open it again later. The game is not changed."));
+        tip.SetToolTip(_clipButton, Lang.T("Pick a native clip to play on the ped (the Animation Viewer can also target the preview window)."));
+        tip.SetToolTip(_export, Lang.T("Write <model>/<model>.glb (+ .hair.glb) with the parts, hiding and hair colour shown here; with a clip chosen, also <model>__<clip>.glb with the animation."));
 
         _parts.Columns.Add(new DataGridViewCheckBoxColumn { Name = "on", HeaderText = "Show", Width = 45 });
         _parts.Columns.Add(new DataGridViewTextBoxColumn { Name = "slot", HeaderText = "Slot", Width = 80, ReadOnly = true });
@@ -194,7 +194,7 @@ public sealed class NativePedForm : Form
         _list.Items.Clear();
         foreach (var p in hits)
         {
-            _list.Items.Add(new ListViewItem(new[] { p.Model, p.Group, p.Outfits > 0 ? p.Outfits.ToString() : p.Source switch { NativePedSource.SharedWardrobe => "shared", NativePedSource.OwnParts => "own parts", _ => "head only" }, p.Drawables.ToString() }) { Tag = p });
+            _list.Items.Add(new ListViewItem(new[] { p.Model, Lang.T(p.Group), p.Outfits > 0 ? p.Outfits.ToString() : p.Source switch { NativePedSource.SharedWardrobe => Lang.T("shared"), NativePedSource.OwnParts => "own parts", _ => "head only" }, p.Drawables.ToString() }) { Tag = p });
         }
         _list.EndUpdate();
     }

@@ -1,3 +1,4 @@
+using Vanta.Forms.Themes;
 using System.Linq;
 using System.Windows.Forms;
 using Vanta.Core.Engine;
@@ -16,7 +17,7 @@ public partial class ExploreForm
 			var manager = FileManagers?.FirstOrDefault(m => m is IParticleProvider);
 			if (manager == null)
 			{
-				MessageBox.Show(this, "No loaded game can list particle effects. Set the game folder first.", "Particles", MessageBoxButtons.OK, MessageBoxIcon.Information);
+				MessageBox.Show(this, Lang.T("No loaded game can list particle effects. Set the game folder first."), Lang.T("Particles"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 				return null;
 			}
 			particleViewer = new ParticleViewerForm((IParticleProvider)manager);

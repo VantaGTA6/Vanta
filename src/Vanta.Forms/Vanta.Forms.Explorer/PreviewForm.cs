@@ -1,3 +1,4 @@
+using Vanta.Forms.Themes;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -183,7 +184,7 @@ public partial class PreviewForm : SceneForm
 		if (dialog.ShowDialog(this) != DialogResult.OK || generation != previewGeneration) return;
 		try { AssociatePreviewClip(dialog.FileName); }
 		catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException or System.IO.InvalidDataException)
-		{ MessageBox.Show(this, ex.Message, "Cannot associate clip", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+		{ MessageBox.Show(this, Lang.T(ex.Message), Lang.T("Cannot associate clip"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
 	}
 
 	/// <summary>Used by the local clip picker after the normal model preview opens.</summary>
@@ -204,7 +205,7 @@ public partial class PreviewForm : SceneForm
 		if (dialog.ShowDialog(this) != DialogResult.OK || generation != previewGeneration) return;
 		try { OpenPreviewClipSet(dialog.FileNames); }
 		catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException or System.IO.InvalidDataException)
-		{ MessageBox.Show(this, ex.Message, "Cannot open animation set", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+		{ MessageBox.Show(this, Lang.T(ex.Message), Lang.T("Cannot open animation set"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
 	}
 
 	/// <summary>Open a local clip collection for the current preview model. Validate all before changing the view.</summary>
@@ -392,7 +393,7 @@ public partial class PreviewForm : SceneForm
 			dictionaryPicker.Items.Clear();
 			dictionaryPicker.Visible=IsDictionaryPreview(pack);
 			if (!dictionaryPicker.Visible) return;
-			dictionaryPicker.Items.Add("Todos os membros");
+			dictionaryPicker.Items.Add("All members");
 			foreach(var piece in pack.Pieces.Values.Where(x=>x!=null))
 				dictionaryPicker.Items.Add(piece.Name);
 			dictionaryPicker.SelectedIndex=1;
@@ -498,7 +499,7 @@ public partial class PreviewForm : SceneForm
 	{
 		base.OnLoad(e);
 		InitScene();
-		dictionaryPicker=new ToolStripComboBox("DictionaryMemberPicker"){DropDownStyle=ComboBoxStyle.DropDownList,AutoSize=false,Width=280,Visible=false,ToolTipText="Membro do dicionário (ou todos)"};
+		dictionaryPicker=new ToolStripComboBox("DictionaryMemberPicker"){DropDownStyle=ComboBoxStyle.DropDownList,AutoSize=false,Width=280,Visible=false,ToolTipText="Dictionary member (or all)"};
 		dictionaryPicker.SelectedIndexChanged+=DictionaryPickerChanged;
 		MainToolbar.GetToolStrip().Items.Add(dictionaryPicker);
 		Editor.Notify+=DictionaryEditorNotify;

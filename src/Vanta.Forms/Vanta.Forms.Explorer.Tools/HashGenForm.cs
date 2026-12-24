@@ -132,8 +132,8 @@ public class HashGenForm : Form
 
 	private void GenerateHashes()
 	{
-		string text = MultiAlgCombo.Text;
-		string text2 = MultiOutputTypeCombo.Text;
+		string text = Lang.Source(MultiAlgCombo);
+		string text2 = Lang.Source(MultiOutputTypeCombo);
 		string[] array = MultiInputTextBox.Text.Split('\n');
 		StringBuilder stringBuilder = new StringBuilder();
 		string[] array2 = array;

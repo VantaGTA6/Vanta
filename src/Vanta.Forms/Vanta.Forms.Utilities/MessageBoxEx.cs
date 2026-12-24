@@ -11,7 +11,7 @@ public static class MessageBoxEx
 	{
 		if (owner == null)
 		{
-			return MessageBox.Show(text, caption, buttons, icon, defaultButton, options);
+			return MessageBox.Show(Lang.T(text), Lang.T(caption), buttons, icon, defaultButton, options);
 		}
 		Form form = new Form
 		{

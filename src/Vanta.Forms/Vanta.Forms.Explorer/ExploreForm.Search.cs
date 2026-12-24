@@ -1,3 +1,4 @@
+using Vanta.Forms.Themes;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -36,7 +37,7 @@ public partial class ExploreForm
 		SearchTextBox.KeyDown += SearchTextBox_KeyDown;
 		SearchGlobalButton.Text = "Search every folder";
 		SearchFilterButton.Text = "Filter this folder";
-		SearchButton.Text = SearchGlobalButton.Text;
+		SearchButton.Text = Lang.Source(SearchGlobalButton);
 		SearchButton.DropDownItems.Add(new ToolStripSeparator());
 		foreach (var (text, term) in new[]
 		{
@@ -106,7 +107,7 @@ public partial class ExploreForm
 			return;
 		}
 		SearchButton.Image = SearchGlobalButton.Image;
-		SearchButton.Text = SearchGlobalButton.Text;
+		SearchButton.Text = Lang.Source(SearchGlobalButton);
 		SearchButton.Checked = false;
 		SearchGlobalButton.Checked = true;
 		SearchFilterButton.Checked = false;

@@ -456,7 +456,7 @@ public class MainToolbar : UserControl
 			{
 				if (dropDownItem is ToolStripMenuItem toolStripMenuItem)
 				{
-					toolStripMenuItem.Checked = toolStripMenuItem.Text == Editor.SelectionMode;
+					toolStripMenuItem.Checked = Lang.Source(toolStripMenuItem) == Editor.SelectionMode;
 				}
 			}
 			MeshSelectionMode meshSelectionMode = Editor.MeshSelectionMode;
@@ -608,7 +608,7 @@ public class MainToolbar : UserControl
 
 	private void SelectionModeListButton_Click(object sender, EventArgs e)
 	{
-		Editor?.InvokeAction("SetSelectionMode", new BaseValue((sender as ToolStripItem)?.Text));
+		Editor?.InvokeAction("SetSelectionMode", new BaseValue(Lang.Source(sender as ToolStripItem)));
 	}
 
 	private void GizmoModeButton_ButtonClick(object sender, EventArgs e)

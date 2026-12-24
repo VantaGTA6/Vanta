@@ -329,6 +329,7 @@ public class Theme
 			else if (item is ThemePanel themePanel) themePanel.SetTheme(theme);
 		}
 		if (control is Form form) Themed.AddOrUpdate(form, theme);
+		Lang.Apply(control);
 		control.Invalidate(invalidateChildren: true);
 	}
 

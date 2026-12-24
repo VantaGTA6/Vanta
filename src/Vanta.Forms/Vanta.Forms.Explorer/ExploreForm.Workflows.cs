@@ -1,3 +1,4 @@
+using Vanta.Forms.Themes;
 using System.Linq;
 using System.Windows.Forms;
 using Vanta.Core.Engine;
@@ -32,7 +33,7 @@ public partial class ExploreForm
 		var manager = FileManagers?.FirstOrDefault(m => m is IInteriorProvider);
 		if (manager == null)
 		{
-			MessageBox.Show(this, "No loaded game can read interiors. Set the game folder first.", "Interiors", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			MessageBox.Show(this, Lang.T("No loaded game can read interiors. Set the game folder first."), Lang.T("Interiors"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 			return;
 		}
 		ShowTool(new InteriorViewerForm((IInteriorProvider)manager, manager, SelectedListFile()));
@@ -42,7 +43,7 @@ public partial class ExploreForm
 	{
 		if (FileManagers?.FirstOrDefault(m => m is IVideoProvider) is not IVideoProvider provider)
 		{
-			MessageBox.Show(this, "No loaded game can list videos. Set the game folder first.", "Videos", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			MessageBox.Show(this, Lang.T("No loaded game can list videos. Set the game folder first."), Lang.T("Videos"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 			return;
 		}
 		ShowTool(new VideoForm(provider));
@@ -53,7 +54,7 @@ public partial class ExploreForm
 		var manager = FileManagers?.FirstOrDefault(m => m is IGroundProvider);
 		if (manager == null)
 		{
-			MessageBox.Show(this, "No loaded game can read collision. Set the game folder first.", "Collision and navigation", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			MessageBox.Show(this, Lang.T("No loaded game can read collision. Set the game folder first."), Lang.T("Collision and navigation"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 			return;
 		}
 		ShowTool(new GroundViewerForm((IGroundProvider)manager, manager));
@@ -80,7 +81,7 @@ public partial class ExploreForm
 		var manager = FileManagers?.FirstOrDefault(m => m is IWeaponProvider);
 		if (manager == null)
 		{
-			MessageBox.Show(this, "No loaded game can list weapons. Set the game folder first.", "Weapons", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			MessageBox.Show(this, Lang.T("No loaded game can list weapons. Set the game folder first."), Lang.T("Weapons"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 			return;
 		}
 		ShowTool(new WeaponViewerForm((IWeaponProvider)manager, manager));

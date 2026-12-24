@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+using Vanta.Forms.Explorer;
+using Vanta.Forms.Themes;
+using Xunit;
+
+namespace Vanta.Games.GTA6.Integration.Tests.Forms;
+
+public class LangTests
+{
+	static string Pt(string s) => Lang.Translate(s, Lang.Portuguese);
+
+	[Fact]
+	public void The_table_is_well_formed()
+	{
+		using var r = new StreamReader(typeof(Lang).Assembly.GetManifestResourceStream("Languages.pt.txt"));
+		var seen = new HashSet<string>();
+		int n = 0;
+		foreach (var line in r.ReadToEnd().Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 0 && l[0] != '#'))
+		{
+			var parts = line.Split(" => ");
+			Assert.True(parts.Length == 2 && parts[0].Length > 0 && parts[1].Length > 0, line);
+			Assert.True(seen.Add(parts[0]), "twice: " + parts[0]);
+			Assert.Equal(Holes(parts[0]), Holes(parts[1]));
+			n++;
+		}
+		Assert.True(n > 400);
+		static string Holes(string s) => string.Join(",", Regex.Matches(s, @"\{\d\}").Select(m => m.Value).Distinct().Order());
+	}
+
+	[Fact]
+	public void Fixed_and_changing_texts_are_translated()
+	{
+		Assert.Equal("Personagens", Pt("Peds"));
+		Assert.Equal("515 vídeos, 3:56:21 no total, 8.2 GB", Pt("515 videos, 3:56:21 in all, 8.2 GB"));
+		Assert.Equal("Não foi possível ler: disk", Pt("Cannot read: disk"));
+		Assert.Equal("prop_unknown_01", Pt("prop_unknown_01"));
+		Assert.Equal("Peds", Lang.Translate("Peds", Lang.English));
+		// text a file or a user supplies keeps its own words inside a translated sentence
+		Assert.Equal("Abrindo Search...", Pt("Opening Search..."));
+	}
+
+	[Fact]
+	public void Every_section_has_a_translation()
+	{
+		var groups = (Array)typeof(ExploreForm).GetField("SectionGroups", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+		var same = new HashSet<string> { "Scripts" }; // the same word in both languages
+		int n = 0;
+		foreach (Array g in groups)
+			foreach (var s in g)
+				foreach (var p in new[] { "Name", "Hint" })
+				{
+					var text = (string)s.GetType().GetProperty(p).GetValue(s);
+					Assert.True(Pt(text) != text || same.Contains(text), text);
+					n++;
+				}
+		Assert.True(n >= 28);
+	}
+
+	[Theory]
+	[InlineData("en", "pt-BR", "en")]
+	[InlineData("pt", "en-US", "pt")]
+	[InlineData("windows", "pt-BR", "pt")]
+	[InlineData("windows", "de-DE", "en")]
+	[InlineData(null, "pt-PT", "pt")]
+	public void The_setting_picks_the_language(string setting, string windows, string expected)
+		=> Assert.Equal(expected, Lang.Resolve(setting, new CultureInfo(windows)));
+
+	[Fact]
+	public void A_window_changes_language_and_back()
+	{
+		Exception failed = null;
+		var t = new Thread(() =>
+		{
+			string before = Lang.Current;
+			try
+			{
+				using var form = new Form { Text = "Videos - Vanta" };
+				var status = new Label { Text = "Ready" };
+				var strip = new ToolStrip();
+				var menu = new ToolStripMenuItem("File");
+				menu.DropDownItems.Add(new ToolStripMenuItem("Open...") { ToolTipText = "Save" });
+				strip.Items.Add(menu);
+				var list = new ListView { View = View.Details };
+				list.Columns.Add("Name");
+				list.Items.Add("Peds"); // data, not interface
+				var search = new TextBox { PlaceholderText = "Filter this list", Text = "Search" };
+				var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+				combo.Items.AddRange(new object[] { "Text", "16" });
+				combo.SelectedIndex = 0;
+				form.Controls.AddRange(new Control[] { status, strip, list, search, combo });
+
+				Lang.Use(Lang.Portuguese);
+				Lang.Apply(form);
+				Assert.Equal("Vídeos - Vanta", form.Text);
+				Assert.Equal("Pronto", status.Text);
+				Assert.Equal("Arquivo", menu.Text);
+				Assert.Equal("Abrir...", menu.DropDownItems[0].Text);
+				Assert.Equal("Salvar", menu.DropDownItems[0].ToolTipText);
+				Assert.Equal("Nome", list.Columns[0].Text);
+				Assert.Equal("Peds", list.Items[0].Text);
+				Assert.Equal("Filtrar esta lista", search.PlaceholderText);
+				Assert.Equal("Search", search.Text);
+				Assert.Equal("Texto", combo.GetItemText(combo.SelectedItem));
+				Assert.Equal("Text", Lang.Source(combo));
+				Assert.Equal("File", Lang.Source(menu));
+
+				status.Text = "12 videos saved in X"; // set later by the code
+				Assert.Equal("12 vídeos salvos em X", status.Text);
+
+				Lang.Use(Lang.English);
+				Lang.Apply(form);
+				Assert.Equal("Videos - Vanta", form.Text);
+				Assert.Equal("12 videos saved in X", status.Text);
+				Assert.Equal("Open...", menu.DropDownItems[0].Text);
+				Assert.Equal("Name", list.Columns[0].Text);
+				Assert.Equal("Filter this list", search.PlaceholderText);
+				Assert.Equal("Text", combo.GetItemText(combo.SelectedItem));
+			}
+			catch (Exception e) { failed = e; }
+			finally { Lang.Use(before); }
+		});
+		t.SetApartmentState(ApartmentState.STA);
+		t.Start();
+		t.Join();
+		if (failed != null) throw new Exception(failed.Message, failed);
+	}
+}

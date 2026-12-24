@@ -1,3 +1,4 @@
+using Vanta.Forms.Themes;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -88,7 +89,7 @@ public partial class PreviewForm
 		}
 		catch (Exception ex) when (ex is ArgumentException or InvalidDataException or IOException or NotSupportedException or InvalidOperationException)
 		{
-			MessageBox.Show(this, ex.Message, "Cannot play the prop animation", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			MessageBox.Show(this, Lang.T(ex.Message), Lang.T("Cannot play the prop animation"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
 		}
 		finally { Cursor = Cursors.Default; }
 	}

@@ -111,7 +111,7 @@ public sealed class TextureToolsForm : Form
 
 		var exportBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(2) };
 		exportBar.Controls.AddRange(new Control[] { L("Export as"), _png, _dds, _slices, _exportSel, _exportAll, _stop, _replace, _undo, _mine });
-		new ToolTip().SetToolTip(_replace, "Show your own picture in place of this texture. It is converted to the same size, format and mips and saved as a DDS in the replacements folder; the game files are not changed. You can also drop a picture on the preview.");
+		new ToolTip().SetToolTip(_replace, Lang.T("Show your own picture in place of this texture. It is converted to the same size, format and mips and saved as a DDS in the replacements folder; the game files are not changed. You can also drop a picture on the preview."));
 
 		var split = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 640 };
 		split.Panel1.Controls.Add(left);
@@ -148,11 +148,11 @@ public sealed class TextureToolsForm : Form
 		Controls.Add(_status);
 
 		var tip = new ToolTip();
-		tip.SetToolTip(_source, "Each loaded archive that holds textures (.ttpf files, texture containers). Type to jump to one.");
-		tip.SetToolTip(_slices, "For texture arrays and cube maps: one file per slice (name_s<N>).");
-		tip.SetToolTip(_png, "PNG of mip 0, RGBA8. Two-channel BC5 normal maps get their blue channel rebuilt.");
-		tip.SetToolTip(_dds, "DDS with every mip, as decoded from the archive (BCPack and tiled layouts already undone).");
-		tip.SetToolTip(_glbEmbed, "Put every image inside the .glb so it does not need its _tex folder.");
+		tip.SetToolTip(_source, Lang.T("Each loaded archive that holds textures (.ttpf files, texture containers). Type to jump to one."));
+		tip.SetToolTip(_slices, Lang.T("For texture arrays and cube maps: one file per slice (name_s<N>)."));
+		tip.SetToolTip(_png, Lang.T("PNG of mip 0, RGBA8. Two-channel BC5 normal maps get their blue channel rebuilt."));
+		tip.SetToolTip(_dds, Lang.T("DDS with every mip, as decoded from the archive (BCPack and tiled layouts already undone)."));
+		tip.SetToolTip(_glbEmbed, Lang.T("Put every image inside the .glb so it does not need its _tex folder."));
 
 		_source.SelectedIndexChanged += async (_, _) => { if (_source.SelectedItem is TextureSourceItem s) await OpenSource(s); };
 		_searchBtn.Click += async (_, _) => await SearchAll();

@@ -82,10 +82,10 @@ public static class SetupWizard
 	{
 		string names = string.Join(", ", games.Select(g => g.Name));
 		MessageBox.Show(owner,
-			"No game folder is set for " + names + ", so its content will not be loaded.\n\n" +
+			Lang.T("No game folder is set for " + names + ", so its content will not be loaded.\n\n" +
 			"Vanta stays open. Start it with " + SetupArgument + " to open this setup again, or set the folder under " +
-			"Configure games (World Editor) or File > Configure Available Games (Explorer).",
-			"Vanta setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			"Configure games (World Editor) or File > Configure Available Games (Explorer)."),
+			Lang.T("Vanta setup"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 	}
 
 	private sealed class SetupWizardForm : Form
@@ -346,8 +346,8 @@ public static class SetupWizard
 		private void OnClosing(object sender, FormClosingEventArgs e)
 		{
 			if (_building == null) return;
-			if (MessageBox.Show(this, "The index is still being built. Stop it? What is finished is kept and the next build continues from there.",
-				"Vanta setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+			if (MessageBox.Show(this, Lang.T("The index is still being built. Stop it? What is finished is kept and the next build continues from there."),
+				Lang.T("Vanta setup"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 			{
 				_closeWhenStopped = true;
 				_building.Cancel();
@@ -482,8 +482,8 @@ public static class SetupWizard
 			if (badOptional.Count > 0)
 			{
 				if (MessageBox.Show(this,
-					"The path for " + string.Join(" and ", badOptional) + " is not valid and will be saved as empty.\n\nContinue?",
-					"Vanta setup", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK)
+					Lang.T("The path for " + string.Join(" and ", badOptional) + " is not valid and will be saved as empty.\n\nContinue?"),
+					Lang.T("Vanta setup"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK)
 				{
 					return;
 				}
@@ -502,8 +502,8 @@ public static class SetupWizard
 				}
 			}
 			if (!gamesOk && MessageBox.Show(this,
-				"The game folder is not set or not valid. Continue without game content?",
-				"Vanta setup", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+				Lang.T("The game folder is not set or not valid. Continue without game content?"),
+				Lang.T("Vanta setup"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
 			{
 				return;
 			}

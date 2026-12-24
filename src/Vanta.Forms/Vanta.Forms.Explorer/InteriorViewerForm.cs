@@ -106,9 +106,9 @@ public sealed class InteriorViewerForm : Form
 		};
 
 		var tip = new ToolTip();
-		tip.SetToolTip(_markers, "A small box, coloured by room, at each entity whose model is not shown.");
-		tip.SetToolTip(_models, "Load entity models (needs archive entries with names). Off = markers only, much faster.");
-		tip.SetToolTip(_where, "Open the interiors of a map file by location, e.g. levels.rpf@1e1c8f010 (the World Editor and map tools give this form).");
+		tip.SetToolTip(_markers, Lang.T("A small box, coloured by room, at each entity whose model is not shown."));
+		tip.SetToolTip(_models, Lang.T("Load entity models (needs archive entries with names). Off = markers only, much faster."));
+		tip.SetToolTip(_where, Lang.T("Open the interiors of a map file by location, e.g. levels.rpf@1e1c8f010 (the World Editor and map tools give this form)."));
 
 		_interiors.SelectedIndexChanged += async (_, _) => { if (!_busy && _interiors.SelectedItem is InteriorListItem i) await OpenInterior(i); };
 		_open.Click += async (_, _) => await OpenLocation(_where.Text);
@@ -149,7 +149,7 @@ public sealed class InteriorViewerForm : Form
 			return () => { _known.SetItems(rows); _status.Text = $"{rows.Count} interiors"; };
 		});
 		if (!string.IsNullOrWhiteSpace(_location)) { _where.Text = _location; await OpenLocation(_location); return; }
-		if (_file == null) { _status.Text += ". Choose one on the left, or type a location (levels.rpf@hexoffset) and press Open."; return; }
+		if (_file == null) { _status.Text += Lang.T(". Choose one on the left, or type a location (levels.rpf@hexoffset) and press Open."); return; }
 		await Run($"Reading {_file.Name}...", () =>
 		{
 			var list = _provider.InteriorsIn(_file);
