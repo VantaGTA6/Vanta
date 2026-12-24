@@ -49,6 +49,27 @@ public sealed class EditorPanelsAndWaterTests
 	}
 
 	[Fact]
+	public void TexturesAreSavedAsPngAndOneBadDoesNotStopTheRest()
+	{
+		string folder = System.IO.Directory.CreateTempSubdirectory("vanta-textures-").FullName;
+		try
+		{
+			Texture Make(string name) => Texture.Create(name, 8, 4, (x, y) => 0xFF0000FFu, mips: false);
+			var files = MaterialBrowser.FilesFor([Make("a:b"), new Texture { Name = "empty", Width = 4, Height = 4 }, Make("a:b")], folder);
+			Assert.Equal(["a_b.png", "empty.png", "a_b_2.png"], files.ConvertAll(f => System.IO.Path.GetFileName(f.Path)));
+			var (saved, error) = MaterialBrowser.Save(files);
+			Assert.Equal(2, saved);
+			Assert.NotNull(error);
+			Assert.Equal((8, 4), Vanta.Core.Utilities.TexturePng.PngSize(System.IO.File.ReadAllBytes(files[2].Path)));
+			Assert.False(System.IO.File.Exists(files[1].Path));
+		}
+		finally
+		{
+			System.IO.Directory.Delete(folder, recursive: true);
+		}
+	}
+
+	[Fact]
 	public void ATextureUsedByTwoMeshesIsListedOnce()
 	{
 		Texture a = new() { Name = "a", Width = 4, Height = 4 }, b = new() { Name = "b", Width = 4, Height = 4 };
