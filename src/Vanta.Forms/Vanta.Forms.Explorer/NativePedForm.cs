@@ -363,7 +363,7 @@ public sealed class NativePedForm : Form
                     _preview = new PreviewForm(null) { Width = Math.Min(1500, Screen.FromControl(this).WorkingArea.Width), Height = Math.Min(850, Screen.FromControl(this).WorkingArea.Height) };
                     ExploreForm.ShowModelPreview(_preview, this);
                 }
-                string played = null;
+                string played = null, unplayed = null;
                 if (clip is { } c && _manager is INativeClipProvider clips && pack.Pieces.Count == 1)
                 {
                     try
@@ -374,7 +374,7 @@ public sealed class NativePedForm : Form
                         played = c.Label;
                         _report.AppendText(Environment.NewLine + "clip: " + c.Label + Environment.NewLine + native.Report.Replace("\r\n", "\n").Replace("\n", Environment.NewLine));
                     }
-                    catch (Exception ex) { _report.AppendText(Environment.NewLine + "clip not played: " + ex.Message); }
+                    catch (Exception ex) { unplayed = ex.Message; _report.AppendText(Environment.NewLine + "clip not played: " + ex.Message); }
                 }
                 if (played == null)
                 {
@@ -385,7 +385,7 @@ public sealed class NativePedForm : Form
                 }
                 _preview.Text = $"{session.Model} - Native Ped Preview";
                 _preview.Activate();
-                _status.Text = $"{session.Model}: assembled{(played != null ? $", playing {played}" : "")}.";
+                _status.Text = $"{session.Model}: assembled{(played != null ? $", playing {played}" : unplayed != null ? $"; the clip was not played: {unplayed}" : "")}.";
             };
         });
         if (_rebuildPending) Changed(force: true);

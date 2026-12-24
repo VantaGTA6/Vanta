@@ -248,6 +248,7 @@ public partial class PreviewForm : SceneForm
 		activeClipDuration = clip.Duration;
 		animationTimeline.Value = 0;
 		animationTime.Text = $"0.00 / {activeClipDuration:0.00} s";
+		playOnLoad = true;
 		LoadPiecePackCore(PiecePack, FileManager, clip.CreateAnimator);
 	}
 
@@ -271,9 +272,42 @@ public partial class PreviewForm : SceneForm
 		animationTime.Text = $"{time:0.00} / {activeClipDuration:0.00} s";
 	}
 
+	private bool playOnLoad;
+	private bool facingAway;
+	private ToolStrip embeddedPlayback;
+
+	/// <summary>Inside a viewer the main toolbar is hidden, so the playback controls get a strip of their own under the picture.</summary>
+	private void ShowEmbeddedPlayback(bool available)
+	{
+		if (!IsEmbedded) return;
+		if (embeddedPlayback == null)
+		{
+			if (!available) return;
+			embeddedPlayback = new ToolStrip { Name = "PreviewPlayback", Dock = DockStyle.Bottom, GripStyle = ToolStripGripStyle.Hidden, Visible = false };
+			embeddedPlayback.Items.AddRange(new ToolStripItem[] { animationPlay, animationPause, animationRestart, animationTimelineHost,
+				animationTime, animationSpeed, animationLoop, animationBones });
+			Controls.Add(embeddedPlayback);
+			embeddedPlayback.SendToBack();
+			Vanta.Forms.Themes.Theme.Apply(embeddedPlayback);
+		}
+		embeddedPlayback.Visible = available;
+	}
+
+	/// <summary>Clips turn a ped to the game's forward, its back to the camera: walk round to its face, and back for the next model.</summary>
+	private void FaceCamera(Skeleton skeleton)
+	{
+		var head = skeleton?.Bones?.FirstOrDefault(b => b?.Name == "SKEL_Head");
+		bool away = head != null && Vector3.TransformNormal(Vector3.UnitY, head.SkinTransform).Y < 0f;
+		if (away == facingAway) return;
+		facingAway = away;
+		Scene.Camera.TargetRotation.X = Vanta.Core.Numerics.FloatUtil.WrapAngle(Scene.Camera.TargetRotation.X + MathF.PI);
+		Scene.Camera.CurrentRotation.X = Scene.Camera.TargetRotation.X;
+	}
+
 	private void SetAnimationControls(bool available)
 	{
 		if (animationPlay == null) return;
+		ShowEmbeddedPlayback(available);
 		clothToggle.Visible=available&&localPedPack!=null&&previewAnimator is ILocalClothAnimator { HasLocalCloth:true };
 		clothToggle.Text=localClothEnabled?"Cloth ON":"Cloth OFF";
 		animationAssociate.Visible = CanAssociateClip;
@@ -524,6 +558,8 @@ public partial class PreviewForm : SceneForm
 		long generation=++previewGeneration;
 		SetAnimationControls(false);
 		ConfigureDictionaryPicker(pcp);
+		bool play = playOnLoad;
+		playOnLoad = false;
 		Editor.Invoke(()=>{
 		if(generation!=previewGeneration || !ReferenceEquals(PiecePack,pcp))return;
 		loadedDictionary=null;
@@ -555,6 +591,7 @@ public partial class PreviewForm : SceneForm
 						previewAnimator = animatorFactory(entity);
 						entity.Animator = previewAnimator;
 						if (previewAnimator is IAnimationPlaybackControl playback) { playback.Speed = playbackSpeed; playback.Loop = playbackLoop; }
+						if (play && previewAnimator != null) previewAnimator.Playing = true;
 						if(localPedPack!=null&&previewAnimator is ILocalClothAnimator cloth&&cloth.HasLocalCloth)
 							cloth.SetLocalClothEnabled(localClothEnabled);
 					}
@@ -593,6 +630,7 @@ public partial class PreviewForm : SceneForm
 		float frameDistance = num * ((localPedPack != null && ReferenceEquals(localPedPack, pcp)) ? 2.8f : 1.6f);
 		Scene.Camera.TargetDistance = frameDistance;
 		Scene.Camera.CurrentDistance = frameDistance;
+		FaceCamera(previewAnimator?.Target?.Skeleton);
 		Scene.Player.FirstPersonMode = false;
 		Editor.EnableSelectionEntityOutline = false;
 		Editor.EnableEntityDefaultGizmo = false;

@@ -112,6 +112,9 @@ public class SceneForm : Form, DXForm
 
 	private bool embedded;
 
+	/// <summary>True when the window lives inside another one, with its own toolbars hidden.</summary>
+	protected bool IsEmbedded => embedded;
+
 	// Read by the render thread, which must not ask the control itself.
 	private volatile bool embeddedVisible, embeddedHover;
 
