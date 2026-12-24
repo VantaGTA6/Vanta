@@ -440,6 +440,11 @@ public class Level : Entity
 		materials.AddRange(Material.BaseMaterials);
 	}
 
+	/// <summary>Selects the object a simplified model stands for (<see cref="DistantModel.OneObject"/>), once it is loaded.</summary>
+	public virtual void SelectDetail(Vanta.Core.Editor.EditorScene editor, Entity distant, bool add)
+	{
+	}
+
 	public virtual string[] GetSelectionModes()
 	{
 		return null;

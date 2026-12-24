@@ -836,6 +836,8 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 			Streamer.FarLodDistance = maxDrawDist;
 
 		bool cellChanged = Streamer.Update(StreamPosition);
+		UpdateShownDetails();
+		var streamedFiles = FilesToStream();
 
 		float cellSpan = (radius + 0.5f) * 60f;
 
@@ -843,7 +845,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 		if (cellChanged && _entityPool.Count > 0)
 		{
 			_activeFileIds.Clear();
-			foreach (var mf in Streamer.Files)
+			foreach (var mf in streamedFiles)
 				_activeFileIds.Add(mf.Id);
 
 			var staleKeys = new List<string>();
@@ -891,7 +893,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 
 		// Pass 1: Bucket all valid renderable entities by LOD tier (0=HD/ORPHAN, 1=LOD, 2=SLOD1, 3=SLOD2, 4=SLOD3, 5=SLOD4)
 		// and count linked renderable children per parent so parents only hide once their children actually render.
-		foreach (var mf in Streamer.Files)
+		foreach (var mf in streamedFiles)
 		{
 			var ents = mf.Entities;
 			_editedSourceIndices.TryGetValue(mf.Id, out var editedIndices);
@@ -957,6 +959,9 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 				float evalDist = isOrphan
 					? dist2d
 					: (tier <= 2 ? MathF.Min(dist, MathF.Max(dist2d, dist * 0.65f)) : dist);
+
+				if (tier == 0 && _shownDetails.Count > 0 && _shownDetails.ContainsKey((mf.Id, i)))
+					effLodDist = MathF.Max(effLodDist, dist * 1.5f);
 
 				bool inspect = decisions != null && (string.IsNullOrWhiteSpace(inspection.Filter)
 					? dist2d <= 350f

@@ -10,6 +10,9 @@ public abstract class EditorRayTool : EditorTool
 
 	public EditorSelectionItem HoveredItem;
 
+	/// <summary>The mouse is over a simplified model of several objects, seen from afar.</summary>
+	public bool TooFarToSelect;
+
 	public float SelectNextDistance;
 
 	public EditorRayTool(EditorScene editor, string id, string name, string desc)
@@ -37,6 +40,11 @@ public abstract class EditorRayTool : EditorTool
 			HoveredItem = EditorSelectionItem.Create(in RayIntersection, Editor.SelectionModeHash, Editor.MeshSelectionMode);
 		}
 		else
+		{
+			HoveredItem = default;
+		}
+		TooFarToSelect = HoveredItem is { Type: EditorSelectionType.Entity, Entity.Distant: DistantModel.ManyObjects };
+		if (TooFarToSelect)
 		{
 			HoveredItem = default;
 		}
@@ -108,6 +116,14 @@ public abstract class EditorRayTool : EditorTool
 
 	protected void TryDoSelect(in InputBindingState sel, bool add)
 	{
+		if (HoveredItem is { Type: EditorSelectionType.Entity, Entity: { Distant: DistantModel.OneObject, Level: { } level } distant })
+		{
+			if (sel.ButtonJustPressed)
+			{
+				level.SelectDetail(Editor, distant, add);
+			}
+			return;
+		}
 		bool flag = EditorScene.EnableSelectDragSetting.GetBool();
 		if (flag ? sel.ButtonPressed : sel.ButtonJustPressed)
 		{

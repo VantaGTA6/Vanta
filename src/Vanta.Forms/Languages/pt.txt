@@ -1090,6 +1090,7 @@ Add to project => Adicionar ao projeto
 Select => Selecionar
 Select objects => Selecionar objetos
 Select Items => Selecionar
+Too far away: move closer to select => Longe demais: chegue mais perto para selecionar
 Select Mesh Faces => Selecionar faces da malha
 Select Mesh Edges => Selecionar arestas da malha
 Select Mesh Vertices => Selecionar vértices da malha

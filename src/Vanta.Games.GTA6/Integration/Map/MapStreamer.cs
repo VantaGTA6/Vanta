@@ -408,6 +408,52 @@ public sealed class MapStreamer
             : null;
     }
 
+    /// <summary>What the simplified model of a placement stands for.</summary>
+    internal static DistantModel GetDistantModel(EntityLod lod) => GetLodTier(lod?.Level) switch
+    {
+        0 => DistantModel.None,
+        1 => lod.NumChildren <= 1 ? DistantModel.OneObject : DistantModel.ManyObjects,
+        _ => lod.NumChildren == 1 ? DistantModel.OneObject : DistantModel.ManyObjects,
+    };
+
+    /// <summary>
+    /// The detailed placement a simplified one stands for, or null when there is none or more than one. Its file is read
+    /// from disk when the camera is too far for it to be loaded.
+    /// </summary>
+    public (MapFile File, int Index)? FindDetail(MapFile file, int index)
+    {
+        // Practically every detailed placement shares the pivot of its simplified one.
+        const float reach = 5f;
+        for (int level = 0; level < 6; level++)
+        {
+            var pivot = file.Entities[index].Position;
+            (MapFile File, int Index)? child = null;
+            foreach (var info in _world)
+            {
+                if (pivot.X < info.BoundsMin.X - reach || pivot.Y < info.BoundsMin.Y - reach
+                    || pivot.X > info.BoundsMax.X + reach || pivot.Y > info.BoundsMax.Y + reach
+                    || IsPreviewExcluded(info.Id))
+                    continue;
+                var candidates = _loaded.TryGetValue(info.Id, out var loaded) ? loaded : _dump.ReadMapFileIfAvailable(info.Id);
+                for (int i = 0; i < (candidates?.Entities.Count ?? 0); i++)
+                {
+                    var entity = candidates.Entities[i];
+                    if (entity is not { Render: true } || string.IsNullOrEmpty(entity.ModelId)
+                        || GetLodParentKey(entity) is not { } parent || parent.Index != index
+                        || !string.Equals(parent.MapId, file.Id, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (child.HasValue)
+                        return null;
+                    child = (candidates, i);
+                }
+            }
+            if (child is not { } found || GetLodTier(found.File.Entities[found.Index].Lod?.Level) == 0)
+                return child;
+            (file, index) = found;
+        }
+        return null;
+    }
+
     private void RebuildLodParentOverrides()
     {
         // The placement dump sometimes resolves a valid parent index in the wrong map.

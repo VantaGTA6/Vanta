@@ -291,7 +291,11 @@ public partial class GTA6Map : IMapAuthoredTerrainSession
 	{
 		var placement = GetBasePlacement(key, entry);
 		if (key.StartsWith("mlo:", StringComparison.Ordinal) || MapStreamer.GetLodTier(entry.Lod?.Level) != 0)
-			return new Entity(piece, placement.Position, placement.Rotation, placement.Scale) { EditorLocked = true, Name = placement.Name };
+			return new Entity(piece, placement.Position, placement.Rotation, placement.Scale) 
+			{
+				EditorLocked = true, Name = placement.Name,
+				Distant = key.StartsWith("mlo:", StringComparison.Ordinal) ? DistantModel.None : MapStreamer.GetDistantModel(entry.Lod)
+			};
 		return new EditablePlacement(this, _streamEditGeneration, placement, piece, placement);
 	}
 
@@ -334,9 +338,10 @@ public partial class GTA6Map : IMapAuthoredTerrainSession
 
 		var replaced = new HashSet<(string MapId, int Index)>();
 		var files = Streamer.Files.ToDictionary(file => file.Id, StringComparer.OrdinalIgnoreCase);
+		int reads = 8;
 		foreach (var (map, indices) in _editedSourceIndices)
 		{
-			if (!files.TryGetValue(map, out var file))
+			if (FindEditedFile(map, files, ref reads) is not { } file)
 				continue;
 			foreach (int index in indices)
 			{

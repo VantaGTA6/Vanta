@@ -114,7 +114,7 @@ public partial class GTA6Map : IMapEditorToolsSession
 		return results;
 	}
 
-	private sealed record FocusRequest(string Key, EditorScene Editor, Vector3 CameraPosition, long Until);
+	private sealed record FocusRequest(string Key, EditorScene Editor, Vector3? CameraPosition, long Until, bool Add = false, ShownDetail Detail = null);
 
 	/// <summary>The placement to select when the map shows it.</summary>
 	private volatile FocusRequest _focus;
@@ -138,11 +138,14 @@ public partial class GTA6Map : IMapEditorToolsSession
 		{
 			// The user went somewhere else in the meantime.
 			if (Environment.TickCount64 > focus.Until || focus.Editor.CurrentPlayer is not { } player
-				|| Vector3.Distance(player.Position, focus.CameraPosition) > 1f
+				|| (focus.CameraPosition is { } camera && Vector3.Distance(player.Position, camera) > 1f)
 				|| (entity is EditablePlacement placement && !Owns(placement)))
 				return;
-			focus.Editor.Select(new EditorSelectionItem(this, entity));
-			focus.Editor.FrameSelection();
+			focus.Editor.Select(new EditorSelectionItem(this, entity), focus.Add);
+			if (focus.Detail != null)
+				focus.Detail.Selected = entity;
+			else
+				focus.Editor.FrameSelection();
 		});
 	}
 

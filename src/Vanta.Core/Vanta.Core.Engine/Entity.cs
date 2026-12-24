@@ -103,6 +103,9 @@ public class Entity : BaseObject
 	/// <summary>The object this helper is shown in place of: a click on the helper selects that object.</summary>
 	public Entity StandsInFor;
 
+	/// <summary>Set on the simplified models a level draws from afar.</summary>
+	public DistantModel Distant;
+
 	public virtual bool EditorLocked { get; set; }
 
 	public bool DisablePhysics;

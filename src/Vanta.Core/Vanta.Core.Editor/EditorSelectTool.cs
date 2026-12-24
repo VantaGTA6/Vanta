@@ -132,12 +132,16 @@ public class EditorSelectTool : EditorRayTool
 		}
 	}
 
+	private static readonly (string, string)[] SelectHints = [("Select", "Select Items")];
+
+	private static readonly (string, string)[] TooFarHints = [("", "Too far away: move closer to select")];
+
 	public SelectToolUI UI;
 
 	public EditorSelectTool(EditorScene editor)
 		: base(editor, "Select", "Select", "Select objects")
 	{
-		InputHints = new (string, string)[1] { ("Select", "Select Items") };
+		InputHints = SelectHints;
 		OptionsUI = (UI = new SelectToolUI(this));
 		IconTexture = Player.GetHotbarIcon("HotbarMouse");
 	}
@@ -147,6 +151,7 @@ public class EditorSelectTool : EditorRayTool
 		InputBindingState sel = input.GetState("Select");
 		bool add = input.IsButtonPressed("SelectAdd");
 		UpdateHoveredItem(input, sel.ButtonJustReleased);
+		UpdateInputHints(TooFarToSelect ? TooFarHints : SelectHints);
 		TryDoSelect(in sel, add);
 	}
 }
