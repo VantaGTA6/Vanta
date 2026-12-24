@@ -145,6 +145,7 @@ public sealed class VehicleLoader
         var piece = Gta6DrawableDecoder.BuildPiece(r.Drawable, TextureResolver, TexturesByHash,
             vehiclePartLook: look?.PartColours!, geometryAlbedo: look?.GeometryAlbedo!)
             ?? throw new InvalidDataException("The material builder returned no piece.");
+        SeeThrough.DrawAfterSky(piece);
         // meshes follow the skeleton, so the preview can open doors and turn wheels
         if (r.Drawable.Skeleton != null && piece.Skeleton != null)
             try { Vanta.Games.GTA6.Integration.Anim.NativeSkinPreview.Apply(r.Drawable, piece); }

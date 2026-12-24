@@ -34,6 +34,7 @@ public static class NativePedPreview
         var pictures = colours?.Ped(d, assembled.ShaderParts);
         var piece = Gta6DrawableDecoder.BuildPiece(d, textureResolver, texturesByHash, geometryAlbedo: g => pictures?.GetValueOrDefault(g.Name)!)
             ?? throw new InvalidDataException("The material builder returned no piece.");
+        SeeThrough.DrawAfterSky(piece);
         var warnings = new List<string>();
         int skinned = 0, stat = 0, dropped = 0, meshes = 0;
         var skeleton = piece.Skeleton;

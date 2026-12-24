@@ -1591,7 +1591,7 @@ public static class Gta6DrawableDecoder
             bool isCutout = !isOpaqueArch && !isDecal
                 && (isFoliage || (!isOpaqueMultilayer && ((g.RenderBucket & 0x08) != 0 || fxLower.Contains("cutout"))));
             bool isGlass = fxLower.Contains("glass") && !fxLower.Contains("looking_glass_tube");
-            // The see-through ghost is drawn solid: the sky overwrites the deferred alpha pass where nothing solid is behind.
+            // The ghost is drawn solid: blended, the plain body under its clothes shows through.
             bool isGhost = effectHash == 0xB8916043u; // ped_standard_emissive_layer_alpha
             bool isAlpha = !isGhost && !isOpaqueMultilayer && !isOpaqueArch && !isDecal && !isCutout && ((g.RenderBucket & 0x02) != 0 || isGlass || fxLower.Contains("water") || fxLower.Contains("alpha"));
 
@@ -2292,6 +2292,7 @@ public static class Gta6DrawableDecoder
                     inputs.SetUInt32(JenkHash.GenHash("DecalMode"), 1u);
                     inputs.SetFloat(JenkHash.GenHash("AlphaScale"), (isGlass && albedo != null) ? 0.65f : 1.0f);
                     inputs.SetFloat4(JenkHash.GenHash("DecalMasks"), new Vector4(1f, normal != null ? 1f : 0f, 0f, 0f));
+                    if (mesh.ShaderBucket == Vanta.Core.Shaders.ShaderBucket.Translucency) SeeThrough.Show(inputs);
                 }
                 else if (isCutout)
                 {
