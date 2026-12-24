@@ -319,13 +319,18 @@ public partial class GTA6Map : IMapEditorToolsSession
 			else
 				placements[key] = target;
 		}
-		ClearClothPreview();
-		editor?.ClearSelection();
-		editor?.ClearUndoHistory();
 		// A new generation rebuilds the streamed entities from the new placements; the saved snapshot stays, so the project is dirty.
-		Volatile.Write(ref _editState, new EditState(state.Generation + 1, state.Path, placements.ToImmutable(), originals.ToImmutable(),
-			new(StringComparer.OrdinalIgnoreCase)));
-		StreamUpdateRequest = true;
+		var after = new EditState(NextGeneration(), state.Path, placements.ToImmutable(), originals.ToImmutable(), new(StringComparer.OrdinalIgnoreCase));
+		RestoreEditState(after);
+		// Each state keeps its generation and entities, so the undo steps before and after this one stay valid.
+		editor?.AddStateStep("Blender", redo => RestoreEditState(redo ? after : state));
 		return token.Diff.Changes.Count;
+	}
+
+	private void RestoreEditState(EditState target)
+	{
+		ClearClothPreview();
+		Volatile.Write(ref _editState, target with { Path = Volatile.Read(ref _editState).Path });
+		StreamUpdateRequest = true;
 	}
 }

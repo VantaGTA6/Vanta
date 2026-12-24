@@ -233,6 +233,7 @@ public class EditorScene : Scene
 		inputMan.RegisterKeyShortcut("Delete", Delete, InputKeys.Delete, InputKeys.Shift);
 		inputMan.RegisterKeyShortcut("DeleteSelected", Delete, InputKeys.Delete, InputKeys.None);
 		inputMan.RegisterKeyShortcut("FrameSelection", () => Invoke(() => FrameSelection()), InputKeys.Home, InputKeys.None);
+		inputMan.RegisterKeyShortcut("DropSelection", () => Invoke(() => DropSelectionToGround()), InputKeys.End, InputKeys.None);
 		inputMan.RegisterKeyShortcut("Save", () => SaveProject(), InputKeys.S, InputKeys.Control);
 		inputMan.RegisterKeyShortcut("SaveAll", () => SaveProject(saveAll: true), InputKeys.S, InputKeys.Shift | InputKeys.Control);
 	}
@@ -955,6 +956,65 @@ public class EditorScene : Scene
 		// The box of one sphere has a longer diagonal than the sphere.
 		float size = items.Length == 1 ? (max.X - min.X) * 0.5f : Vector3.Distance(min, max) * 0.5f;
 		return FrameView((min + max) * 0.5f, size) != null;
+	}
+
+	/// <summary>Drops each selected object on what is right below it. Returns how many were moved.</summary>
+	public int DropSelectionToGround()
+	{
+		if (CurrentPlayer is not { Mode: PlayerMode.Editor } player || CurrentSelection?.Items is not { Length: > 0 } items)
+			return 0;
+		Vector3 unitUp = Vector3.UnitY;
+		Vector3 up = player.Orientation.Multiply(in unitUp);
+		var selected = new HashSet<Entity>();
+		foreach (EditorSelectionItem item in items)
+			if (item.Type == EditorSelectionType.Entity && item.Entity != null)
+				selected.Add(item.Entity);
+		var moves = new List<(int Index, Vector3 Offset)>();
+		for (int i = 0; i < items.Length; i++)
+		{
+			if (items[i].Type != EditorSelectionType.Entity || items[i].InstanceID >= 0
+				|| items[i].Entity is not { Piece: not null, EditorLocked: false } entity)
+				continue;
+			float offset = 0f;
+			foreach (float height in EditorGround.StartHeights(entity.BoundingBox, up))
+			{
+				float nearest = float.MaxValue;
+				foreach (Ray ray in EditorGround.DownRays(entity.BoundingBox, up, height))
+				{
+					var hit = new SceneRayIntersection { Ray = ray, MaxHitDist = 2000f };
+					foreach (Entity other in entity.Level?.RenderData?.Entities ?? new List<Entity>())
+						if (other != null && !other.DisableMouseSelect && other.RenderInMainView
+							&& !selected.Contains(other.StandsInFor ?? other) && other.RayIntersect(hit))
+							nearest = MathF.Min(nearest, hit.CurrentHitDist);
+				}
+				if (nearest < float.MaxValue)
+				{
+					offset = height - nearest;
+					break;
+				}
+			}
+			if (MathF.Abs(offset) > 1e-3f)
+				moves.Add((i, up * offset));
+		}
+		if (moves.Count == 0)
+			return 0;
+		SelectionTransformDrag(EditorActions.Move, dragging: true);
+		foreach (var (index, offset) in moves)
+		{
+			Transform transform = CurrentSelection.Items[index].UndoTransform;
+			transform.Position += offset;
+			CurrentSelection.Items[index].UndoTransform = transform;
+		}
+		SelectionTransformDrag(EditorActions.Move, dragging: false);
+		return moves.Count;
+	}
+
+	/// <summary>Records a change already made to the whole project as one undo step.</summary>
+	public void AddStateStep(string name, Action<bool> apply)
+	{
+		SelectionItems.Clear();
+		CreateUndoStage(new EditorStateAction(name, apply), undoSnapshot: true, redoSnapshot: true);
+		RaiseNotify(EditorNotifyType.SelectionChanged, CurrentSelection);
 	}
 
 	public void SetSelectionMode(params string[] args)

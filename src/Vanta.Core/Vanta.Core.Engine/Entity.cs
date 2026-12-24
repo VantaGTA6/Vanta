@@ -100,6 +100,9 @@ public class Entity : BaseObject
 
 	public bool DisableMouseSelect;
 
+	/// <summary>The object this helper is shown in place of: a click on the helper selects that object.</summary>
+	public Entity StandsInFor;
+
 	public virtual bool EditorLocked { get; set; }
 
 	public bool DisablePhysics;

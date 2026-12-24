@@ -45,6 +45,7 @@ public partial class Rpf9FileManager : IInteriorProvider
 	{
 		string? path = IndexStore.SearchDirs(GTA6Game.DumpsFolder).Select(d => Path.Combine(d, "map", "placements", "levels", "interiors.jsonl")).FirstOrDefault(File.Exists);
 		var list = new List<(string Name, string Where, string Location)>();
+		var unnamed = new HashSet<string>();
 		if (path == null) return list;
 		var seen = new HashSet<string>();
 		foreach (string line in File.ReadLines(path))
@@ -54,9 +55,11 @@ public partial class Rpf9FileManager : IInteriorProvider
 			if (!r.TryGetProperty("interior_file", out var file) || r.GetProperty("archetype").GetString() is not { } hash || !seen.Add(hash)) continue;
 			var p = r.GetProperty("position");
 			string name = uint.TryParse(hash, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint h) ? Meta7a.LookupName(h) ?? hash : hash;
+			if (name == hash) unnamed.Add(name);
 			list.Add((name, $"{p[0].GetDouble():0}, {p[1].GetDouble():0}, {p[2].GetDouble():0}", file.GetString()!));
 		}
-		return list.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
+		// The ones without a known name show their hash: after the named ones.
+		return list.OrderBy(i => unnamed.Contains(i.Name)).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
 	}
 
 	/// <summary>"levels.rpf@1e1c8f010" → ("levels.rpf", 0x1e1c8f010).</summary>

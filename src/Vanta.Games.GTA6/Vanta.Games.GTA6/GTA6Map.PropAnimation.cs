@@ -63,6 +63,26 @@ public partial class GTA6Map : IMapPropAnimationSession
 		StreamUpdateRequest = true;
 	}
 
+	/// <summary>Keeps the animated copies over their objects, and ends those whose object was deleted or replaced.</summary>
+	private void UpdatePropAnimations()
+	{
+		if (_propAnimations.Count == 0)
+			return;
+		foreach (var a in _propAnimations.Values.ToArray())
+		{
+			if (a.Source is EditablePlacement placement && (!Owns(placement) || placement.Accepted.Deleted))
+			{
+				RemoveStreamExtra(a.Animated);
+				a.Animated.Animator = null;
+				SetSourceVisible(a.Source, true);
+				_propAnimations.Remove(a.Source);
+				StreamUpdateRequest = true;
+			}
+			else if (a.Animated.Position != a.Source.Position || a.Animated.Orientation != a.Source.Orientation || a.Animated.Scale != a.Source.Scale)
+				a.Animated.SetTransform(a.Source.Position, a.Source.Orientation, a.Source.Scale);
+		}
+	}
+
 	private bool IsAnimatedCopy(Entity e) => _propAnimations.Values.Any(a => ReferenceEquals(a.Animated, e));
 
 	private static void SetSourceVisible(Entity e, bool visible)
@@ -93,6 +113,7 @@ public partial class GTA6Map : IMapPropAnimationSession
 			Level = this,
 			Name = source.Name,
 			EditorLocked = true,
+			StandsInFor = source,
 			DisablePhysics = true,
 			StreamAutoCleanup = false,
 		};

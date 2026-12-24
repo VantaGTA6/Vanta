@@ -106,6 +106,8 @@ public sealed class InteriorViewerForm : Form
 		};
 
 		var tip = new ToolTip();
+		_interiors.FormattingEnabled = true;
+		_interiors.Format += (_, e) => e.Value = Lang.T(e.ListItem?.ToString() ?? "");
 		tip.SetToolTip(_markers, Lang.T("A small box, coloured by room, at each entity whose model is not shown."));
 		tip.SetToolTip(_models, Lang.T("Load entity models (needs archive entries with names). Off = markers only, much faster."));
 		tip.SetToolTip(_where, Lang.T("Open the interiors of a map file by location, e.g. levels.rpf@1e1c8f010 (the World Editor and map tools give this form)."));
@@ -206,12 +208,12 @@ public sealed class InteriorViewerForm : Form
 		if (_session != null)
 		{
 			foreach (var r in _session.Rooms)
-				_rooms.Items.Add(new ListViewItem(new[] { $"{r.Index}: {r.Name}", r.Entities.ToString(), r.SetEntities.ToString(), r.Info }) { Tag = r, Checked = _session.VisibleRooms.Contains(r.Index) });
+				_rooms.Items.Add(new ListViewItem(new[] { $"{r.Index}: {r.Name}", r.Entities.ToString(), r.SetEntities.ToString(), Lang.T(r.Info) }) { Tag = r, Checked = _session.VisibleRooms.Contains(r.Index) });
 			foreach (var s in _session.EntitySets)
 				_sets.Items.Add(new ListViewItem(new[] { s.Name, s.Entities.ToString(), s.Rooms }) { Tag = s, Checked = _session.VisibleEntitySets.Contains(s.Index) });
 			string RoomName(int i) => i >= 0 && i < _session.Rooms.Count ? $"{i}: {_session.Rooms[i].Name}" : i.ToString();
 			foreach (var p in _session.Portals)
-				_portals.Items.Add(new ListViewItem(new[] { p.Index.ToString(), RoomName(p.RoomFrom), RoomName(p.RoomTo), p.Kind, p.Entities.ToString() }) { Tag = p });
+				_portals.Items.Add(new ListViewItem(new[] { p.Index.ToString(), RoomName(p.RoomFrom), RoomName(p.RoomTo), Lang.T(p.Kind), p.Entities.ToString() }) { Tag = p });
 		}
 		_rooms.EndUpdate(); _sets.EndUpdate(); _portals.EndUpdate();
 		_filling = false;
@@ -251,7 +253,7 @@ public sealed class InteriorViewerForm : Form
 			var (pack, report) = session.Build();
 			return () =>
 			{
-				_report.Text = report.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
+				_report.Text = string.Join(Environment.NewLine, report.Replace("\r\n", "\n").Split('\n').Select(Lang.T));
 				if (pack?.Piece == null) { _status.Text = "Nothing to show."; return; }
 				if (_preview == null || _preview.IsDisposed)
 				{

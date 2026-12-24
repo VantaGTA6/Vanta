@@ -27,6 +27,7 @@ public partial class MainForm
 	private ToolStripMenuItem mapAngleSnap;
 	private ToolStripMenuItem mapCopyText;
 	private ToolStripMenuItem mapFrame;
+	private ToolStripMenuItem mapDrop;
 	private readonly List<ToolStripMenuItem> mapGridStepItems = new();
 	private readonly List<ToolStripMenuItem> mapAngleStepItems = new();
 
@@ -42,6 +43,12 @@ public partial class MainForm
 		AddMapCommand("Onde está… (buscar placements)", FindMapPlacementsAsync);
 		mapFrame = AddMapCommand("Enquadrar seleção", state => OnMapEditorThreadAsync(editor => editor.FrameSelection()));
 		mapFrame.ShortcutKeyDisplayString = "Home";
+		mapDrop = AddMapCommand("Encostar no chão", async state =>
+		{
+			int moved = await OnMapEditorThreadAsync(editor => editor.DropSelectionToGround());
+			UpdateStatus(moved == 0 ? "Nada a mover: já está no chão ou não há nada embaixo." : $"{moved} objeto(s) encostados no chão.");
+		});
+		mapDrop.ShortcutKeyDisplayString = "End";
 
 		var snapping = new ToolStripMenuItem("Snap");
 		mapGridSnap = new ToolStripMenuItem("Snap à grade") { CheckOnClick = false };
@@ -133,6 +140,8 @@ public partial class MainForm
 			mapCopyText.Enabled = ready && mapEditorState?.CanEditSelection == true;
 		if (mapFrame != null)
 			mapFrame.Enabled = ready && mapEditorState?.HasSelection == true;
+		if (mapDrop != null)
+			mapDrop.Enabled = ready && mapEditorState?.CanEditSelection == true;
 	}
 
 	private static IMapEditorToolsSession MapTools(MapEditorState state) =>

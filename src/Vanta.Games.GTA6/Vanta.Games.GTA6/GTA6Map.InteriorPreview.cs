@@ -30,7 +30,7 @@ public partial class GTA6Map : IInteriorPreviewSession
                 var groups = InteriorEntityPreview.GetGroups(x.instance, file);
                 var selected = previews.GetValueOrDefault(x.id)?.SetHashes.ToArray();
                 string single = selected?.Length switch { 0 => string.Empty, 1 => selected[0], _ => null };
-                return new InteriorPreview(x.id, x.instance.Name ?? x.instance.InteriorFile, x.distance, single, groups)
+                return new InteriorPreview(x.id, InteriorName(x.instance), x.distance, single, groups)
                     { SelectedSets = selected, AuthoredSets = x.instance.AuthoredEntitySets?.ToArray(), Location = x.instance.InteriorFile };
             })
             .Where(x => x.EntitySets.Length != 0)
@@ -72,6 +72,11 @@ public partial class GTA6Map : IInteriorPreviewSession
         float diameter = Vector3.Distance(instance.BoundsMin, instance.BoundsMax);
         return 85f + (float.IsFinite(diameter) && diameter > 1f ? Math.Clamp(diameter * 0.5f, 10f, 250f) : 40f);
     }
+
+    /// <summary>The name the map gives, the known name of its archetype, or the archetype hash.</summary>
+    internal static string InteriorName(InteriorInstance instance) =>
+        !string.IsNullOrEmpty(instance.Name) ? instance.Name
+            : Vanta.Games.GTA6.Integration.Ped.Meta7a.LookupName(instance.Archetype) ?? $"Interior {instance.Archetype:x8}";
 
     private static Quaternion NormalizeInteriorRotation(Quaternion rotation)
     {

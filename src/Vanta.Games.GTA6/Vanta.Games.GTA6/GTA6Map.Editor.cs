@@ -35,6 +35,7 @@ public partial class GTA6Map : IMapAuthoredTerrainSession
 	private MapEditAsset[] _searchableAssets;
 	private MapEditPlacement[] _copiedPlacements = [];
 	private int _streamEditGeneration;
+	private int _lastGeneration;
 	private ImmutableDictionary<string, MapEditPlacement> _indexedEdits;
 	private readonly MapEditSpatialIndex _editSpatialIndex = new();
 	private readonly List<(MapEditPlacement Placement, float Distance)> _pendingProjectLoads = new();
@@ -98,13 +99,15 @@ public partial class GTA6Map : IMapAuthoredTerrainSession
 		Volatile.Write(ref _editState, state with { Path = path });
 	}
 
+	/// <summary>Undo can bring an older generation back, so a new one never reuses a number.</summary>
+	private int NextGeneration() => Interlocked.Increment(ref _lastGeneration);
+
 	private void ReplaceProject(string path, ImmutableDictionary<string, MapEditPlacement> placements,
 		ImmutableDictionary<string, MapEditPlacement> originals)
 	{
 		ClearClothPreview();
-		var previous = Volatile.Read(ref _editState);
 		_savedPlacements = placements;
-		Volatile.Write(ref _editState, new EditState(previous.Generation + 1, path, placements, originals, new(StringComparer.OrdinalIgnoreCase)));
+		Volatile.Write(ref _editState, new EditState(NextGeneration(), path, placements, originals, new(StringComparer.OrdinalIgnoreCase)));
 		var editor = Scene?.SceneMan?.EditorScene as EditorScene;
 		editor?.ClearSelection();
 		editor?.ClearUndoHistory();

@@ -213,3 +213,7 @@ Projetos de mapa Vanta (*.vanta-map.json)|*.vanta-map.json => Vanta map projects
 Cena Vanta para Blender (*.vanta-blender.json)|*.vanta-blender.json => Vanta scene for Blender (*.vanta-blender.json)|*.vanta-blender.json
 Cena de autoria SixM (*.sixm-scene.json)|*.sixm-scene.json => SixM authoring scene (*.sixm-scene.json)|*.sixm-scene.json
 Terreno autoral Vanta (*.vanta-terrain.json)|*.vanta-terrain.json => Vanta authored terrain (*.vanta-terrain.json)|*.vanta-terrain.json
+Encostar no chão => Drop to ground
+Nada a mover: já está no chão ou não há nada embaixo. => Nothing to move: already on the ground, or nothing below.
+{0} objeto(s) encostados no chão. => {0} object(s) dropped to the ground.
+O formato do SixM não guarda {0} alteração(ões) no mapa base e {1} objeto(s) com escala. Exportar sem isso? => The SixM format cannot hold {0} change(s) to the base map and {1} scaled object(s). Export without them?

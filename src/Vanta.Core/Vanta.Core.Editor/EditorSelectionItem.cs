@@ -173,6 +173,10 @@ public struct EditorSelectionItem
 		{
 			return default;
 		}
+		if (selectionModeHash == 950613734u && ri.CurrentHitEntity.StandsInFor is { } shown)
+		{
+			return new EditorSelectionItem(shown.Level ?? ri.CurrentHitProjection?.Level, shown);
+		}
 		EditorSelectionType editorSelectionType = EditorSelectionType.Part;
 		switch (selectionModeHash)
 		{

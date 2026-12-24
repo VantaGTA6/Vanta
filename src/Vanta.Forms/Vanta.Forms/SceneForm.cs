@@ -71,6 +71,10 @@ public class SceneForm : Form, DXForm
 
 	private ToolStripStatusLabel StatusLabel;
 
+	private ToolStripLabel ToolbarMessage;
+
+	private Timer ToolbarMessageTimer;
+
 	private ToolStripStatusLabel MousedLabel;
 
 	private ToolStripStatusLabel StatsLabel;
@@ -177,6 +181,12 @@ public class SceneForm : Form, DXForm
 				themes.DropDownItems.Add(Lang.Menu());
 				MainToolbar.GetToolStrip().Items.Add(themes);
 			}
+			// Right items go from the edge inwards: the first one ends up after the theme button, so no button moves.
+			ToolbarMessage = new ToolStripLabel { Name = "ToolbarMessage", Visible = false, Alignment = ToolStripItemAlignment.Right, Margin = new Padding(12, 1, 0, 2) };
+			ToolbarMessageTimer = new Timer { Interval = 8000 };
+			ToolbarMessageTimer.Tick += (_, _) => { ToolbarMessageTimer.Stop(); ToolbarMessage.Visible = false; };
+			Disposed += (_, _) => ToolbarMessageTimer.Dispose();
+			MainToolbar.GetToolStrip().Items.Insert(0, ToolbarMessage);
 			MainContainer.TopToolStripPanel.Controls.Clear();
 			MainContainer.TopToolStripPanel.Controls.Add(MainToolbar.GetToolStrip());
 			DockExtender = new DockExtender(MainContainer.ContentPanel);
@@ -541,10 +551,6 @@ public class SceneForm : Form, DXForm
 			FormBorderSetting.Set(FormBorderStyle.ToString());
 		}
 		ToolbarVisibleSetting.Set(MainContainer.TopToolStripPanelVisible);
-		if (FormBorderStyle != FormBorderStyle.None && WindowState != FormWindowState.Maximized)
-		{
-			StatusVisibleSetting.Set(StatusStrip.Visible);
-		}
 		if (InfoDockWindow != null)
 		{
 			InfoVisibleSetting.Set(InfoDockWindow.DockVisible);
@@ -620,6 +626,27 @@ public class SceneForm : Form, DXForm
 		}
 	}
 
+	/// <summary>The status bar is hidden in a maximised window (and by F1): the message shows at the end of the toolbar for a while.</summary>
+	private void ShowToolbarMessage(string message)
+	{
+		if (ToolbarMessage?.Owner is not { } strip)
+			return;
+		string text = StatusStrip.Visible || string.IsNullOrWhiteSpace(message) ? "" : Lang.T(message);
+		int room = (strip.Parent?.ClientSize.Width ?? strip.Width) - 40;
+		foreach (ToolStripItem item in strip.Items)
+			if (item != ToolbarMessage && item.Available)
+				room -= item.Width + item.Margin.Horizontal;
+		ToolbarMessage.ToolTipText = text;
+		string shown = text;
+		while (shown.Length > 0 && TextRenderer.MeasureText(shown, ToolbarMessage.Font).Width > room)
+			shown = shown.Length > 12 ? shown[..^2].TrimEnd('…', ' ') + "…" : "";
+		ToolbarMessage.Text = shown;
+		ToolbarMessage.Visible = shown.Length > 0;
+		ToolbarMessageTimer.Stop();
+		if (shown.Length > 0)
+			ToolbarMessageTimer.Start();
+	}
+
 	public void UpdateStatus(string message)
 	{
 		try
@@ -634,6 +661,7 @@ public class SceneForm : Form, DXForm
 			else
 			{
 				StatusLabel.Text = message;
+				ShowToolbarMessage(message);
 			}
 		}
 		catch

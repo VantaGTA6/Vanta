@@ -1177,3 +1177,16 @@ The clipboard has no scene text. => A área de transferência não tem texto de 
 The scene text has no valid objects. => O texto da cena não tem objetos válidos.
 The Blender scene has no valid version. => A cena do Blender não tem uma versão válida.
 The text is not a Vanta scene (no "{0} {1}" line). => O texto não é uma cena do Vanta (falta a linha "{0} {1}").
+# -- interior viewer, second part
+{0}  ({1} rooms, {2} portals, {3} sets, {4} entities) => {0}  ({1} salas, {2} portais, {3} conjuntos, {4} entidades)
+outside the interior => fora do interior
+{0} m, floor {1}, {2} portals => {0} m, andar {1}, {2} portais
+{0} m, floor {1}, {2} portals, timecycle {3} => {0} m, andar {1}, {2} portais, iluminação {3}
+mirror => espelho
+to outside => para fora
+between rooms => entre salas
+Building {0}... => Montando {0}...
+{0}: {1} rooms, {2} portals, {3} entity sets, {4} entities ({5} base) => {0}: {1} salas, {2} portais, {3} conjuntos, {4} entidades ({5} da base)
+shown: {0} entities in {1} rooms and {2} entity sets; {3} models placed, {4} as markers => à mostra: {0} entidades em {1} salas e {2} conjuntos; {3} modelos posicionados, {4} como marcadores
+No entity model was found by name in the loaded archives: the entities are drawn as markers coloured by room. => Nenhum modelo foi achado pelo nome nos arquivos carregados: as entidades aparecem como marcadores na cor da sala.
+colours: each room has its own colour (boxes, markers); portals: green between rooms, orange to the outside, blue mirrors. => cores: cada sala tem a sua (caixas, marcadores); portais: verde entre salas, laranja para fora, azul espelhos.

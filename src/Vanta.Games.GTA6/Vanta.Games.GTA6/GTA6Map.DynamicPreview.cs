@@ -130,6 +130,7 @@ public partial class GTA6Map : IMapPhysicsPreviewSession
 			}
 		}
 
+		UpdatePropAnimations();
 		base.Update(elapsed);
 
 		if (_dynamicPreview is { } updated)
