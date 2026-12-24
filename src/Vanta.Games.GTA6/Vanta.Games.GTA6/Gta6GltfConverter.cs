@@ -768,6 +768,13 @@ public static class Gta6GltfConverter
         }
         int ta = textureFor(albedo);
         if (ta >= 0) pbrDict["baseColorTexture"] = new Dictionary<string, object> { ["index"] = ta };
+        else if (fxName.StartsWith("water"))
+        {
+            // Water has no colour picture; the glTF default would be opaque white.
+            pbrDict["baseColorFactor"] = new[] { 0.03f, 0.16f, 0.2f, 0.7f };
+            pbrDict["roughnessFactor"] = 0.05f;
+            mat["alphaMode"] = "BLEND";
+        }
         int tn = textureFor(normal);
         if (tn >= 0) mat["normalTexture"] = new Dictionary<string, object> { ["index"] = tn };
 

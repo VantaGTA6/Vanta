@@ -137,6 +137,10 @@ class SceneRoundTrip(unittest.TestCase):
             mat = {"extras": {"slots": [{"hash": h, "role": "Albedo", "param": h} for h in ("01", "02", "03")]}}
             self.assertEqual([own, shared, None], [s[2] for s in addon.material_slots(mat, d, "a")])
 
+    def test_flat_filler_pictures_do_not_glow(self):
+        self.assertTrue(addon.is_placeholder((4, 4)))
+        self.assertFalse(addon.is_placeholder((256, 512)))
+
     def test_safe_file_stem(self):
         self.assertEqual("levels.rpf_35a818010", addon.safe_file_stem("levels.rpf@35a818010"))
         self.assertEqual("modelo", addon.safe_file_stem(""))

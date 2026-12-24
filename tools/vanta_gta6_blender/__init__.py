@@ -138,6 +138,11 @@ def linked(sock):
     return sock is not None and sock.is_linked
 
 
+def is_placeholder(size):
+    """The game fills unused slots with a flat 4x4 picture; as emission a white one would make a whole wall glow."""
+    return max(size) <= 8
+
+
 def build_material(mat, slots):
     """Image node per slot; wire base colour / normal / emissive where the glTF importer did not."""
     nt = mat.node_tree
@@ -170,7 +175,7 @@ def build_material(mat, slots):
             nm.location = (bsdf.location.x - 300, bsdf.location.y - 400)
             nt.links.new(tex.outputs["Color"], nm.inputs["Color"])
             nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
-        elif role == "Emissive":
+        elif role == "Emissive" and not is_placeholder(tex.image.size):
             sock = bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission")
             if sock is not None and not linked(sock):
                 nt.links.new(tex.outputs["Color"], sock)
