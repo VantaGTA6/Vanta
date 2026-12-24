@@ -18,6 +18,9 @@ public partial class ExploreForm
 		var interiorMenu = new ToolStripMenuItem("Interiors...") { Name = "InteriorViewerMenu" };
 		interiorMenu.Click += (_, _) => OpenInteriors();
 		ToolsMenu.DropDownItems.Add(interiorMenu);
+		var groundMenu = new ToolStripMenuItem("Collision and navigation...") { Name = "GroundViewerMenu" };
+		groundMenu.Click += (_, _) => OpenGround();
+		ToolsMenu.DropDownItems.Add(groundMenu);
 	}
 
 	/// <summary>Interior viewer on the selected map meta file (or empty, to type a location).</summary>
@@ -30,6 +33,17 @@ public partial class ExploreForm
 			return;
 		}
 		ShowTool(new InteriorViewerForm((IInteriorProvider)manager, manager, SelectedListFile()));
+	}
+
+	void OpenGround()
+	{
+		var manager = FileManagers?.FirstOrDefault(m => m is IGroundProvider);
+		if (manager == null)
+		{
+			MessageBox.Show(this, "No loaded game can read collision. Set the game folder first.", "Collision and navigation", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			return;
+		}
+		ShowTool(new GroundViewerForm((IGroundProvider)manager, manager));
 	}
 
 	/// <summary>The file selected in the Explorer list, if exactly one.</summary>

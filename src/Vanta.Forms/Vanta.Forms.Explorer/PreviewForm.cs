@@ -331,6 +331,18 @@ public partial class PreviewForm : SceneForm
 		facedAngle = turned;
 	}
 
+	/// <summary>Where the camera looks from: turn, tilt and distance.</summary>
+	[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+	internal (Vector3 Rotation, float Distance) CameraView
+	{
+		get => (Scene.Camera.TargetRotation, Scene.Camera.TargetDistance);
+		set
+		{
+			Scene.Camera.TargetRotation = Scene.Camera.CurrentRotation = value.Rotation;
+			Scene.Camera.TargetDistance = Scene.Camera.CurrentDistance = value.Distance;
+		}
+	}
+
 	private void SetAnimationControls(bool available)
 	{
 		if (animationPlay == null) return;

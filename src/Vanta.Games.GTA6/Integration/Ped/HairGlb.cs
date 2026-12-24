@@ -196,7 +196,7 @@ public static class HairGlb
         return total;
     }
 
-    static void WriteGlb(string path, byte[] json, byte[] bin)
+    internal static void WriteGlb(string path, byte[] json, byte[] bin)
     {
         int jl = (json.Length + 3) & ~3;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);

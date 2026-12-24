@@ -133,6 +133,9 @@ public sealed class PackEntries : IDisposable
     /// <summary>Only the system page (graphics pages can be tens of MB).</summary>
     public PedResource LoadSys(IndexEntry e) => new() { Sys = ReadSys(e).Sys };
 
+    /// <summary>Raw bytes right after the entry's last stream (16-byte aligned), where small pages lie uncompressed.</summary>
+    public byte[] After(IndexEntry e, int count) => ReadRaw((e.Streams[^1][0] + e.Streams[^1][1] + 15) & ~15L, count);
+
     /// <summary>
     /// A meta (0x7a) resource: system page and graphics pages. Small graphics pages are stored uncompressed right after
     /// the last stream (16-byte aligned), where the stream index does not see them; when the last stream fills whole

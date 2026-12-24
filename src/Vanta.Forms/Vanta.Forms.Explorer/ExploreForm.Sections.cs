@@ -26,6 +26,7 @@ public partial class ExploreForm
 			new("Vehicles", "\uE804", "VehicleViewerMenu", "Vehicles and their parts"),
 			new("Weapons", "\uE81D", "WeaponViewerMenu", "Weapons and attachments"),
 			new("Interiors", "\uE80F", "InteriorViewerMenu", "Rooms, portals and entity sets"),
+			new("Collision", "\uE81E", "GroundViewerMenu", "Collision and navigation of the map"),
 		},
 		new Section[]
 		{
