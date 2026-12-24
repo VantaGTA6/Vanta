@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
@@ -32,6 +33,13 @@ public interface IMapEditorToolsSession
 	/// </summary>
 	int ExportBlenderScene(string path, Vector3 center, float radius);
 
+	/// <summary>
+	/// Writes the game models of an exported Blender scene, with their textures, to a folder next to it, and links them in the
+	/// scene file. Slow: call it off the editor thread. The models nearest to the centre come first; stopping it keeps those done.
+	/// <paramref name="textureSize"/> limits the long side of the textures, in pixels.
+	/// </summary>
+	MapSceneModelsResult ExportBlenderModels(string scenePath, int textureSize, IProgress<(int Done, int Total, long Bytes)> progress, CancellationToken cancellation);
+
 	/// <summary>Reads a scene file edited in Blender and compares it with the project, without changing anything.</summary>
 	MapSceneImportPreview PreviewBlenderImport(string path);
 
@@ -40,6 +48,9 @@ public interface IMapEditorToolsSession
 }
 
 public sealed record MapPlacementMatch(string Key, string Name, string ModelId, Vector3 Position, bool Edited);
+
+/// <summary>Skipped = models that could not be read or were not reached (cubes in Blender).</summary>
+public sealed record MapSceneModelsResult(int Written, int Skipped, string Folder);
 
 public sealed record MapScenePasteResult(int Created, int SkippedLines);
 

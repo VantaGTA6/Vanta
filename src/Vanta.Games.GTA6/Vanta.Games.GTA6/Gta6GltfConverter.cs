@@ -65,6 +65,11 @@ public static class Gta6GltfConverter
         public Func<ulong, byte[]> TexturePng { get; init; }
         /// <summary>Folder (relative to the .glb) the PNGs are written to. Default "&lt;glb name&gt;_tex".</summary>
         public string TextureFolder { get; init; }
+        /// <summary>
+        /// Texture hash -> path (relative to the .glb) of a picture that is already written, for models that share a texture
+        /// folder. Null result = <see cref="TexturePng"/> or the texture embedded in the drawable.
+        /// </summary>
+        public Func<ulong, string> TextureFile { get; init; }
         /// <summary>Extra key/values for the scene's extras (source archive, offset ...).</summary>
         public Dictionary<string, object> SceneExtras { get; init; }
         /// <summary>Texture entries by hash, for the format-based role heuristic when the effect is not in the dump.</summary>
@@ -251,6 +256,11 @@ public static class Gta6GltfConverter
             if (hash == 0) return -1;
             if (!imageByHash.TryGetValue(hash, out int img))
             {
+                if (opt.TextureFile?.Invoke(hash) is { } shared)
+                {
+                    images.Add(new Dictionary<string, object> { ["uri"] = shared, ["name"] = $"{hash:x16}" });
+                    return imageByHash[hash] = images.Count - 1;
+                }
                 byte[] png = null;
                 try { png = opt.TexturePng?.Invoke(hash); }
                 catch (Exception ex) { warnings.Add($"texture 0x{hash:X16}: {ex.Message}"); }
@@ -261,7 +271,9 @@ public static class Gta6GltfConverter
                 string rel = $"{texFolder}/{hash:x16}.png";
                 string full = Path.Combine(glbDir, texFolder, $"{hash:x16}.png");
                 Directory.CreateDirectory(Path.GetDirectoryName(full));
-                File.WriteAllBytes(full, png);
+                try { File.WriteAllBytes(full, png); }
+                // Another model of the same export is writing the same embedded texture.
+                catch (IOException) when (opt.TextureFile != null && File.Exists(full)) { }
                 images.Add(new Dictionary<string, object> { ["uri"] = rel, ["name"] = $"{hash:x16}" });
                 img = images.Count - 1;
                 imageByHash[hash] = img;

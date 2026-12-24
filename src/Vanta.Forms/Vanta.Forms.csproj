@@ -17,6 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Languages\*.txt" LogicalName="Languages.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\tools\vanta_gta6_blender\__init__.py" LogicalName="Blender.__init__.py" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Vanta.Core.Engine.Console" Alias="Console" />

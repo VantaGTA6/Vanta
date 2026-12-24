@@ -115,6 +115,28 @@ class SceneRoundTrip(unittest.TestCase):
         self.assertEqual(["k1"], doc["scope"])
         self.assertEqual([1.0, 2.0, 3.0], doc["origin"])
 
+    def test_models_of_the_scene_stay_inside_its_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            scene = os.path.join(d, "scene")
+            os.makedirs(os.path.join(scene, "rua-modelos"))
+            for path in (os.path.join(scene, "rua-modelos", "a.glb"), os.path.join(d, "fora.glb")):
+                open(path, "wb").close()
+            found = addon.scene_model_files({"models": {
+                "levels.rpf@1": "rua-modelos/a.glb", "levels.rpf@2": "../fora.glb", "levels.rpf@3": "rua-modelos/none.glb",
+                "levels.rpf@4": os.path.join(d, "fora.glb"), "levels.rpf@5": 7, "levels.rpf@6": "rua-modelos/a.exe"}}, scene)
+            self.assertEqual(["levels.rpf@1"], list(found))
+            self.assertEqual({}, addon.scene_model_files({}, scene))
+
+    def test_slots_find_the_shared_texture_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            for folder in ("a_tex", "textures"):
+                os.makedirs(os.path.join(d, folder))
+            own, shared = os.path.join(d, "a_tex", "01.png"), os.path.join(d, "textures", "02.png")
+            for path in (own, shared):
+                open(path, "wb").close()
+            mat = {"extras": {"slots": [{"hash": h, "role": "Albedo", "param": h} for h in ("01", "02", "03")]}}
+            self.assertEqual([own, shared, None], [s[2] for s in addon.material_slots(mat, d, "a")])
+
     def test_safe_file_stem(self):
         self.assertEqual("levels.rpf_35a818010", addon.safe_file_stem("levels.rpf@35a818010"))
         self.assertEqual("modelo", addon.safe_file_stem(""))

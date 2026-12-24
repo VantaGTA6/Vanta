@@ -7,13 +7,14 @@ Importa os arquivos gerados por "Exportar para Blender" no Vanta (GTA6):
 E faz o vai-e-volta de cenas com o editor de mapa do Vanta (`*.vanta-blender.json`).
 
 ## Instalar
+0. No World Editor do Vanta: Mapa > Blender > "Salvar complemento do Blender…" grava o `.zip` pronto para o passo 1.
 1. Blender > Edit > Preferences > Add-ons > Install from Disk, e escolha `__init__.py` desta pasta. Também dá para zipar a pasta e instalar o `.zip`.
 2. Ative "Importar GTA6 do Vanta".
 3. Use File > Import > GTA6 do Vanta (.glb) e escolha o `.glb` do modelo. O `.hair.glb` ao lado entra junto.
 
 ## Cena do editor de mapa (ida e volta)
 1. No Vanta: Mapa > Blender > "Exportar edições do projeto…" (só o que o projeto mudou) ou "Exportar área ao redor da câmera…" (tudo que é editável num raio).
-2. No Blender: File > Import > Cena do Vanta (.vanta-blender.json). Cada placement vira um objeto (cubo de referência, ou o modelo se você indicar uma pasta com `<nome>.glb` exportados pelo Vanta). A cena fica perto da origem do Blender; o deslocamento é guardado e devolvido na exportação.
+2. No Blender: File > Import > Cena do Vanta (.vanta-blender.json). Cada placement vira um objeto com o modelo do jogo, se você deixou marcado "Levar os modelos do jogo" na exportação (eles ficam na pasta `<cena>-modelos`, ao lado do arquivo, com o tamanho de textura escolhido). Sem os modelos, vira um cubo de referência. A cena fica perto da origem do Blender; o deslocamento é guardado e devolvido na exportação.
 3. Mova, gire, escale, duplique (Shift+D) ou apague objetos. Para um objeto novo use a aba **Vanta** da barra lateral (N) > "Novo placement do Vanta" (pede o ID do modelo, ex. `levels.rpf@35a818010`).
 4. File > Export > Cena do Vanta (.vanta-blender.json).
 5. No Vanta: Mapa > Blender > "Importar alterações do Blender…". Aparece a lista de movidos, adicionados e excluídos, com avisos; nada muda até você clicar em "Aplicar ao projeto". Depois salve o projeto (o anterior fica como `.bak`).

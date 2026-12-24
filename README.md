@@ -125,9 +125,13 @@ Start `Vanta.exe --diagnostics` to capture the viewport and inspect the camera a
 
 ## Blender add-on
 
-Install `tools/vanta_gta6_blender/__init__.py` from **Edit → Preferences → Add-ons → Install from Disk**, enable
+In the World Editor, **Mapa → Blender → Salvar complemento do Blender…** saves the add-on as a `.zip` (its source is
+`tools/vanta_gta6_blender`). Install it from **Edit → Preferences → Add-ons → Install from Disk**, enable
 "Importar GTA6 do Vanta", then use **File → Import → GTA6 do Vanta (.glb)**. A `.hair.glb` next to a ped export is
 imported with it.
+
+The same menu exports the area around the camera, or the edits of the project, with the game models. Open it in Blender with
+**File → Import → Cena do Vanta**, move, copy or delete objects, export it back and import the changes in the World Editor.
 
 ## Tests
 

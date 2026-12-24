@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Vanta.Core.Numerics;
 
 namespace Vanta.Games.GTA6.Integration.Map;
 
@@ -84,6 +86,33 @@ public static class MapBlenderScene
             json.WriteEndObject();
         }
         File.Move(temporary, target, overwrite: true);
+    }
+
+    /// <summary>
+    /// Adds "models" (model id => .glb path relative to the scene file) to a written scene. The Blender add-on shows those
+    /// models in place of the cubes; reading the scene back ignores them.
+    /// </summary>
+    public static void WriteModels(string path, IReadOnlyDictionary<string, string> models)
+    {
+        string target = Path.GetFullPath(path);
+        var root = JsonNode.Parse(File.ReadAllText(target)) as JsonObject
+            ?? throw new InvalidDataException("Not a Vanta Blender scene.");
+        var list = new JsonObject();
+        foreach (var (id, file) in models.OrderBy(m => m.Key, StringComparer.OrdinalIgnoreCase))
+            list[id] = file;
+        root["models"] = list;
+        string temporary = target + ".tmp";
+        File.WriteAllText(temporary, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        File.Move(temporary, target, overwrite: true);
+    }
+
+    /// <summary>Whether the box of the model, placed on the map, comes within <paramref name="radius"/> of a point.</summary>
+    public static bool Touches(MapEditPlacement placement, BoundingBox box, Vector3 point, float radius)
+    {
+        // The box in map units but still unrotated, and the point turned into its axes.
+        Vector3 a = box.Minimum * placement.Scale, b = box.Maximum * placement.Scale;
+        var local = Vector3.Transform(point - placement.Position, Quaternion.Conjugate(placement.Rotation));
+        return Vector3.DistanceSquared(local, Vector3.Clamp(local, Vector3.Min(a, b), Vector3.Max(a, b))) <= radius * radius;
     }
 
     /// <summary>Whole-metre centre of the placements, used as the Blender origin.</summary>

@@ -1190,3 +1190,4 @@ Building {0}... => Montando {0}...
 shown: {0} entities in {1} rooms and {2} entity sets; {3} models placed, {4} as markers => à mostra: {0} entidades em {1} salas e {2} conjuntos; {3} modelos posicionados, {4} como marcadores
 No entity model was found by name in the loaded archives: the entities are drawn as markers coloured by room. => Nenhum modelo foi achado pelo nome nos arquivos carregados: as entidades aparecem como marcadores na cor da sala.
 colours: each room has its own colour (boxes, markers); portals: green between rooms, orange to the outside, blue mirrors. => cores: cada sala tem a sua (caixas, marcadores); portais: verde entre salas, laranja para fora, azul espelhos.
+A Blender scene holds at most {0} placements; export a smaller area. => Uma cena do Blender guarda no máximo {0} objetos. Escolha um raio menor.

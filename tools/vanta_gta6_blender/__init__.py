@@ -13,8 +13,8 @@ File > Import > GTA6 do Vanta (.glb). Imports the glTF with Blender's own import
 
 Scene round-trip with the Vanta World Editor (Mapa > Blender):
 - File > Import > Cena do Vanta (.vanta-blender.json): one object per placement, relative to the file's origin,
-  with the placement metadata in custom properties (vanta_key, vanta_model, vanta_name). A proxy cube stands in for
-  each model unless a folder of models exported by Vanta (<name>.glb) is given.
+  with the placement metadata in custom properties (vanta_key, vanta_model, vanta_name). The models Vanta wrote next to
+  the scene ("models" in the file, or a folder of <name>.glb) are shown; a proxy cube stands in for the rest.
 - Move, rotate, scale, duplicate (Shift+D) or delete objects; add new ones with "Novo placement do Vanta".
 - File > Export > Cena do Vanta (.vanta-blender.json) writes the result back; Vanta shows a diff before applying it.
 
@@ -26,7 +26,7 @@ Also runs headless, for tests:
 bl_info = {
     "name": "Importar GTA6 do Vanta",
     "author": "Vanta GTA6 integration",
-    "version": (1, 1, 0),
+    "version": (1, 2, 0),
     "blender": (4, 2, 0),
     "location": "File > Import/Export > GTA6 do Vanta / Cena do Vanta; 3D View > Sidebar > Vanta",
     "description": "Import GTA VI models exported by Vanta (objects) or by the Vanta ped export, with materials and strand hair; round-trip World Editor scenes",
@@ -84,8 +84,9 @@ def material_slots(mat_json, glb_dir, glb_stem):
     if isinstance(ex.get("slots"), list):  # Vanta
         folder = os.path.join(glb_dir, glb_stem + "_tex")
         for s in ex["slots"]:
-            p = os.path.join(folder, f"{s.get('hash')}.png")
-            out.append((s.get("role") or "Unknown", s.get("param") or f"slot{s.get('slot')}", p if os.path.isfile(p) else None))
+            # a single model has its own folder; the models of a scene share one
+            cands = [os.path.join(d, f"{s.get('hash')}.png") for d in (folder, os.path.join(glb_dir, "textures"))]
+            out.append((s.get("role") or "Unknown", s.get("param") or f"slot{s.get('slot')}", next((p for p in cands if os.path.isfile(p)), None)))
     elif isinstance(ex.get("textures"), list):  # ped export layout
         for t in ex["textures"]:
             role = {"base_color": "Albedo", "normal": "Normal"}.get(t.get("role_guess"), None)
@@ -492,6 +493,26 @@ def build_scene_doc(meta, placements):
     }
 
 
+def scene_model_files(doc, scene_dir):
+    """{model id: .glb path} of the models Vanta wrote with the scene. Only files inside the scene's own folder count."""
+    models = doc.get("models")
+    if not isinstance(models, dict):
+        return {}
+    root = os.path.realpath(scene_dir)
+    out = {}
+    for model_id, rel in models.items():
+        if not isinstance(rel, str) or not rel.lower().endswith(".glb"):
+            continue
+        path = os.path.realpath(os.path.join(root, rel))
+        try:
+            inside = os.path.commonpath([root, path]) == root
+        except ValueError:  # another drive
+            inside = False
+        if inside and os.path.isfile(path):
+            out[model_id] = path
+    return out
+
+
 def safe_file_stem(name):
     return "".join(c if c.isalnum() or c in "._-" else "_" for c in name)[:120] or "modelo"
 
@@ -502,21 +523,28 @@ def _scene_collections():
     return [c for c in bpy.data.collections if SCENE_META in c.keys()]
 
 
-def _proxy_template(model_id, name, models_dir, cache):
-    """A collection holding the model's GLB (imported once) when models_dir has <name>.glb, else None."""
-    if not models_dir:
-        return None
+def _proxy_template(model_id, name, models_dir, cache, files, failed):
+    """A collection holding the model's GLB (imported once): the scene's own file, or <name>.glb in models_dir; else None."""
     if model_id in cache:
         return cache[model_id]
     found = None
-    for stem in (name, safe_file_stem(name or ""), safe_file_stem(model_id)):
+    for stem in (name, safe_file_stem(name or ""), safe_file_stem(model_id)) if models_dir else ():
         if stem and os.path.isfile(os.path.join(models_dir, stem + ".glb")):
             found = os.path.join(models_dir, stem + ".glb")
             break
+    found = found or files.get(model_id)
     coll = None
     if found:
         before = set(bpy.data.objects)
-        import_vanta_glb(found, with_hair=False)
+        try:
+            import_vanta_glb(found, with_hair=False)
+        except Exception as ex:  # noqa: BLE001 - this model stays a cube, the scene still opens
+            print(f"vanta_gta6: {found}: {ex}")
+            failed.append(model_id)
+            for o in [o for o in bpy.data.objects if o not in before]:
+                bpy.data.objects.remove(o, do_unlink=True)
+            cache[model_id] = None
+            return None
         imported = [o for o in bpy.data.objects if o not in before]
         coll = bpy.data.collections.new(f"vanta_model {name or model_id}")
         for o in imported:
@@ -542,7 +570,8 @@ def import_vanta_scene(path, models_dir=None):
         "origin": list(origin), "scope": doc["scope"],
     })
     templates = bpy.data.collections.get("Vanta modelos")
-    cache, created, skipped = {}, 0, 0
+    cache, failed, created, skipped = {}, [], 0, 0
+    files = scene_model_files(doc, os.path.dirname(os.path.abspath(path)))
     for p in doc["placements"]:
         if not isinstance(p, dict):
             skipped += 1
@@ -553,7 +582,7 @@ def import_vanta_scene(path, models_dir=None):
             continue
         model_id = p["modelId"]
         name = p.get("name") if isinstance(p.get("name"), str) else model_id
-        template = _proxy_template(model_id, name, models_dir, cache)
+        template = _proxy_template(model_id, name, models_dir, cache, files, failed)
         obj = bpy.data.objects.new(name, None)
         if template is not None:
             if templates is None:
@@ -577,7 +606,8 @@ def import_vanta_scene(path, models_dir=None):
         obj["vanta_name"] = name
         obj["vanta_object"] = obj.name
         created += 1
-    return {"collection": root.name, "objects": created, "skipped": skipped, "origin": list(origin)}
+    return {"collection": root.name, "objects": created, "skipped": skipped, "origin": list(origin),
+            "models": sum(1 for c in cache.values() if c is not None), "failed": len(failed)}
 
 
 def _scene_collection_for(context):
@@ -624,7 +654,7 @@ class IMPORT_SCENE_OT_vanta_scene(bpy.types.Operator, ImportHelper):
     filename_ext = ".json"
     filter_glob: StringProperty(default="*.vanta-blender.json", options={"HIDDEN"})
     models_dir: StringProperty(name="Pasta de modelos (.glb)", subtype="DIR_PATH",
-                               description="Opcional: pasta com <nome>.glb exportados pelo Vanta; sem ela cada objeto vira um cubo")
+                               description="Opcional: pasta com <nome>.glb seus, usada antes dos modelos que o Vanta exportou com a cena")
 
     def execute(self, context):
         try:
@@ -632,7 +662,9 @@ class IMPORT_SCENE_OT_vanta_scene(bpy.types.Operator, ImportHelper):
         except Exception as ex:  # noqa: BLE001 - report to the user
             self.report({"ERROR"}, str(ex))
             return {"CANCELLED"}
-        self.report({"INFO"}, f"{r['objects']} objetos em '{r['collection']}'" + (f", {r['skipped']} ignorados" if r["skipped"] else ""))
+        self.report({"INFO"}, f"{r['objects']} objetos e {r['models']} modelos em '{r['collection']}'"
+                    + (f", {r['skipped']} ignorados" if r["skipped"] else "")
+                    + (f", {r['failed']} modelos não abriram" if r["failed"] else ""))
         return {"FINISHED"}
 
 

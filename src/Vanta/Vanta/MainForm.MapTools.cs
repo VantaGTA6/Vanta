@@ -1,3 +1,4 @@
+using Vanta.Forms;
 using Vanta.Forms.Themes;
 using System;
 using System.Collections.Generic;
@@ -86,6 +87,8 @@ public partial class MainForm
 		AddMapSubCommand(blender, "Exportar edições do projeto para Blender…", state => ExportBlenderSceneAsync(state, area: false));
 		AddMapSubCommand(blender, "Exportar área ao redor da câmera para Blender…", state => ExportBlenderSceneAsync(state, area: true));
 		AddMapSubCommand(blender, "Importar alterações do Blender…", ImportBlenderSceneAsync);
+		blender.DropDownItems.Add(new ToolStripSeparator());
+		AddMapSubCommand(blender, "Salvar complemento do Blender…", SaveBlenderAddonAsync);
 		items.Add(blender);
 
 		var show = new ToolStripMenuItem("Mostrar no mapa");
@@ -361,13 +364,9 @@ public partial class MainForm
 	private async Task ExportBlenderSceneAsync(MapEditorState state, bool area)
 	{
 		var tools = MapTools(state);
-		float radius = 0f;
-		if (area)
-		{
-			radius = PromptRadius();
-			if (radius <= 0f)
-				return;
-		}
+		if (PromptBlenderExport(area) is not { } options)
+			return;
+		float radius = options.Radius;
 		using var dialog = new SaveFileDialog
 		{
 			Title = Lang.T("Exportar cena para Blender"),
@@ -389,39 +388,131 @@ public partial class MainForm
 			var center = editor.CurrentPlayer?.Camera?.Position ?? Vector3.Zero;
 			return tools.ExportBlenderScene(path, center, radius);
 		});
-		UpdateStatus($"{count} objeto(s) exportados para o Blender. {Path.GetFileName(path)}");
+		if (!options.Models)
+		{
+			UpdateStatus($"{count} objeto(s) exportados para o Blender. {Path.GetFileName(path)}");
+			return;
+		}
+		var models = await ExportBlenderModelsAsync(tools, path, options.TextureSize);
+		if (models.Skipped > 0)
+			UpdateStatus($"{count} objeto(s) e {models.Written} modelo(s) exportados para o Blender; {models.Skipped} modelo(s) ficaram de fora. {Path.GetFileName(path)}");
+		else
+			UpdateStatus($"{count} objeto(s) e {models.Written} modelo(s) exportados para o Blender. {Path.GetFileName(path)}");
 	}
 
-	private float PromptRadius()
+	/// <summary>Writes the models behind a progress window. Stopping it keeps the models already written.</summary>
+	private async Task<MapSceneModelsResult> ExportBlenderModelsAsync(IMapEditorToolsSession tools, string path, int textureSize)
 	{
 		using var dialog = new Form
 		{
-			Text = "Área para o Blender",
+			Text = "Exportando modelos",
 			FormBorderStyle = FormBorderStyle.FixedDialog,
 			StartPosition = FormStartPosition.CenterParent,
-			ClientSize = new Size(340, 110),
+			ClientSize = new Size(380, 110),
 			MaximizeBox = false,
 			MinimizeBox = false,
 			ShowInTaskbar = false,
 			AutoScaleMode = AutoScaleMode.Font,
 		};
-		var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 2, RowCount = 2 };
+		var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 1, RowCount = 3 };
+		var text = new Label { Text = "Lendo os modelos do jogo…", AutoSize = true };
+		var bar = new ProgressBar { Dock = DockStyle.Fill, Height = 18 };
+		var cancel = new Button { Text = "Parar aqui", AutoSize = true, Anchor = AnchorStyles.Right };
+		layout.Controls.Add(text, 0, 0);
+		layout.Controls.Add(bar, 0, 1);
+		layout.Controls.Add(cancel, 0, 2);
+		dialog.Controls.Add(layout);
+		dialog.CancelButton = cancel;
+		Theme.Apply(dialog);
+		using var stop = new CancellationTokenSource();
+		bool finished = false;
+		var progress = new Progress<(int Done, int Total, long Bytes)>(p =>
+		{
+			if (finished || dialog.IsDisposed)
+				return;
+			bar.Maximum = Math.Max(1, p.Total);
+			bar.Value = Math.Clamp(Math.Max(bar.Value, p.Done), 0, bar.Maximum);
+			text.Text = Lang.T($"Modelo {bar.Value} de {p.Total}, {p.Bytes / 1048576} MB");
+		});
+		void Stop() { cancel.Enabled = false; stop.Cancel(); }
+		cancel.Click += (_, _) => Stop();
+		// Closing asks the export to stop; the window goes away when it has.
+		dialog.FormClosing += (_, e) => { if (!finished) { e.Cancel = true; Stop(); } };
+		var work = Task.Run(() => tools.ExportBlenderModels(path, textureSize, progress, stop.Token));
+		dialog.Shown += async (_, _) =>
+		{
+			try { await work; } catch { }
+			finished = true;
+			dialog.Close();
+		};
+		dialog.ShowDialog(this);
+		return await work;
+	}
+
+	/// <summary>Saves the Blender add-on that opens these scenes, ready for Blender's "Install from Disk".</summary>
+	private async Task SaveBlenderAddonAsync(MapEditorState state)
+	{
+		using var dialog = new SaveFileDialog
+		{
+			Title = Lang.T("Salvar complemento do Blender"),
+			Filter = "Zip (*.zip)|*.zip",
+			DefaultExt = "zip",
+			RestoreDirectory = true,
+			FileName = "vanta_gta6_blender.zip",
+		};
+		if (dialog.ShowDialog(this) != DialogResult.OK)
+			return;
+		await using (var file = File.Create(dialog.FileName))
+			BlenderAddon.WriteZip(file);
+		MessageBox.Show(this, Lang.T("Complemento salvo. No Blender: Edit > Preferences > Add-ons > Install from Disk, escolha o .zip e ative \"Importar GTA6 do Vanta\". Depois use File > Import > Cena do Vanta."),
+			Lang.T("Salvar complemento do Blender"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+	}
+
+	/// <summary>What to export; null when cancelled. Radius 0 = the edits of the project.</summary>
+	private (float Radius, bool Models, int TextureSize)? PromptBlenderExport(bool area)
+	{
+		using var dialog = new Form
+		{
+			Text = area ? "Área para o Blender" : "Edições para o Blender",
+			FormBorderStyle = FormBorderStyle.FixedDialog,
+			StartPosition = FormStartPosition.CenterParent,
+			ClientSize = new Size(380, area ? 170 : 140),
+			MaximizeBox = false,
+			MinimizeBox = false,
+			ShowInTaskbar = false,
+			AutoScaleMode = AutoScaleMode.Font,
+		};
+		var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 2, RowCount = 4 };
 		layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 		layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 		var radius = new NumericUpDown { Minimum = 5, Maximum = 500, Value = 50, Increment = 10, Dock = DockStyle.Fill };
-		layout.Controls.Add(new Label { Text = "Raio ao redor da câmera (m)", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
-		layout.Controls.Add(radius, 1, 0);
+		if (area)
+		{
+			layout.Controls.Add(new Label { Text = "Raio ao redor da câmera (m)", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+			layout.Controls.Add(radius, 1, 0);
+		}
+		var models = new CheckBox { Text = "Levar os modelos do jogo (ocupa mais espaço)", AutoSize = true, Checked = true };
+		layout.Controls.Add(models, 0, 1);
+		layout.SetColumnSpan(models, 2);
+		int[] sizes = [512, 1024, int.MaxValue];
+		var textures = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+		textures.Items.AddRange(["Até 512 px (leve)", "Até 1024 px", "Tamanho original"]);
+		textures.SelectedIndex = 0;
+		models.CheckedChanged += (_, _) => textures.Enabled = models.Checked;
+		layout.Controls.Add(new Label { Text = "Texturas", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 2);
+		layout.Controls.Add(textures, 1, 2);
 		var actions = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill };
 		var ok = new Button { Text = "Continuar…", DialogResult = DialogResult.OK, AutoSize = true };
 		var cancel = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, AutoSize = true };
 		actions.Controls.AddRange([ok, cancel]);
-		layout.Controls.Add(actions, 0, 1);
+		layout.Controls.Add(actions, 0, 3);
 		layout.SetColumnSpan(actions, 2);
 		dialog.Controls.Add(layout);
 		dialog.AcceptButton = ok;
 		dialog.CancelButton = cancel;
 		Theme.Apply(dialog);
-		return dialog.ShowDialog(this) == DialogResult.OK ? (float)radius.Value : 0f;
+		return dialog.ShowDialog(this) == DialogResult.OK
+			? (area ? (float)radius.Value : 0f, models.Checked, sizes[Math.Max(0, textures.SelectedIndex)]) : null;
 	}
 
 	private async Task ImportBlenderSceneAsync(MapEditorState state)

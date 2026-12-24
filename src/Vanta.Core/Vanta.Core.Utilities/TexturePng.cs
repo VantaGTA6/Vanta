@@ -91,11 +91,19 @@ public static class TexturePng
 		{
 			using (var z = new ZLibStream(raw, CompressionLevel.Fastest, leaveOpen: true))
 			{
+				// Filter 2: each byte as the difference from the one above, about a quarter smaller for game textures.
 				int stride = width * 4;
+				var row = new byte[stride + 1];
 				for (int y = 0; y < height; y++)
 				{
-					z.WriteByte(0);
-					z.Write(rgba, y * stride, stride);
+					int at = y * stride;
+					row[0] = (byte)(y == 0 ? 0 : 2);
+					if (y == 0)
+						Buffer.BlockCopy(rgba, 0, row, 1, stride);
+					else
+						for (int x = 0; x < stride; x++)
+							row[x + 1] = (byte)(rgba[at + x] - rgba[at + x - stride]);
+					z.Write(row);
 				}
 			}
 			WriteChunk(ms, "IDAT", raw.ToArray());

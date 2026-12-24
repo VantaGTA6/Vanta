@@ -9,6 +9,7 @@ using System.Threading;
 using Vanta.Core.Editor;
 using Vanta.Core.Engine;
 using Vanta.Core.Numerics;
+using Vanta.Games.GTA6.Export;
 using Vanta.Games.GTA6.Integration.Map;
 using Vanta.Games.GTA6.Integration.Names;
 
@@ -211,8 +212,11 @@ public partial class GTA6Map : IMapEditorToolsSession
 		}
 		else
 		{
-			float radiusSquared = radius * radius;
-			placements.AddRange(state.Placements.Values.Where(p => !p.Deleted && Vector3.DistanceSquared(p.Position, center) <= radiusSquared)
+			// The origin of a building or a floor is often far from the part next to the camera: the size of its model counts too,
+			// when it is loaded, as it is for what is drawn nearby.
+			bool InArea(MapEditPlacement p) => Vector3.DistanceSquared(p.Position, center) <= radius * radius
+				|| Cache.TryGetCachedPiece(p.ModelId, out var piece) && MapBlenderScene.Touches(p, piece.BoundingBox, center, radius);
+			placements.AddRange(state.Placements.Values.Where(p => !p.Deleted && InArea(p))
 				.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase));
 			foreach (var file in SnapshotLoadedFiles().OrderBy(file => file.Id, StringComparer.OrdinalIgnoreCase))
 			{
@@ -223,10 +227,11 @@ public partial class GTA6Map : IMapEditorToolsSession
 					var entity = file.Entities[i];
 					string key = $"{file.Id}#{i}";
 					if (entity is not { Render: true } || MapStreamer.GetLodTier(entity.Lod?.Level) != 0
-						|| !MapEditProject.IsValidModelId(entity.ModelId) || state.Placements.ContainsKey(key)
-						|| Vector3.DistanceSquared(entity.Position, center) > radiusSquared)
+						|| !MapEditProject.IsValidModelId(entity.ModelId) || state.Placements.ContainsKey(key))
 						continue;
-					placements.Add(GetBasePlacement(key, entity));
+					var placement = GetBasePlacement(key, entity);
+					if (InArea(placement))
+						placements.Add(placement);
 				}
 			}
 		}
@@ -239,6 +244,36 @@ public partial class GTA6Map : IMapEditorToolsSession
 			: MapBlenderScene.SuggestOrigin(placements);
 		MapBlenderScene.Write(path, state.Path, origin, placements);
 		return placements.Count;
+	}
+
+	public MapSceneModelsResult ExportBlenderModels(string scenePath, int textureSize, IProgress<(int Done, int Total, long Bytes)> progress, CancellationToken cancellation)
+	{
+		if (FileManager == null)
+			throw new InvalidOperationException("Os arquivos do jogo não estão carregados.");
+		string path = Path.GetFullPath(scenePath);
+		string stem = Path.GetFileName(path);
+		if (stem.EndsWith(MapBlenderScene.Extension, StringComparison.OrdinalIgnoreCase))
+			stem = stem[..^MapBlenderScene.Extension.Length];
+		string folder = $"{stem}-modelos";
+		var scene = MapBlenderScene.Read(path);
+		var models = scene.Entries.OrderBy(e => Vector3.DistanceSquared(e.Position, scene.Origin)).Select(e => (e.ModelId, e.Name)).ToList();
+		var files = SceneModelExport.Write(models, Path.Combine(Path.GetDirectoryName(path), folder), DecodeModel,
+			FileManager.TryLoadTextureByHash, textureSize, progress, cancellation);
+		MapBlenderScene.WriteModels(path, files.ToDictionary(f => f.Key, f => $"{folder}/{f.Value}"));
+		int total = models.Select(m => m.ModelId).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+		return new MapSceneModelsResult(files.Count, total - files.Count, folder);
+	}
+
+	private Gta6DecodedDrawable DecodeModel(string modelId, string name)
+	{
+		if (!GTA6MapFileCache.TryParseModelId(modelId, out var archiveName, out var offset, out var member)
+			|| Cache.GetArchive(archiveName) is not { } rpf)
+			return null;
+		var (d1, d2) = rpf.LoadResourceSegments(offset);
+		if (d1.Length == 0)
+			return null;
+		var members = string.IsNullOrEmpty(member) ? null : Gta6DrawableDecoder.FindDictionaryMembers(d1);
+		return Gta6DrawableDecoder.DecodeDrawable(d1, d2, name ?? modelId, member, members);
 	}
 
 	private sealed record BlenderImportToken(EditState State, MapSceneDiff Diff, IReadOnlyDictionary<string, MapEditPlacement> Bases);

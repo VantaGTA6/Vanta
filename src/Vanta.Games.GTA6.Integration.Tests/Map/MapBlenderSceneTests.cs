@@ -6,6 +6,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Vanta.Core.Numerics;
 using Vanta.Games.GTA6.Integration.Map;
 using Xunit;
 
@@ -35,6 +36,19 @@ public sealed class MapBlenderSceneTests : IDisposable
     {
         int next = 0;
         return () => $"new:{++next:x32}";
+    }
+
+    [Theory]
+    [InlineData(0f, 95f, 5f, true)]   // the far end of a 100 m wall, turned to run along Y and doubled in height
+    [InlineData(95f, 0f, 5f, false)]  // where the wall would be without its rotation
+    [InlineData(0f, 0f, 27f, true)]   // 7 m above the 20 m top
+    [InlineData(0f, 0f, 31f, false)]
+    public void ALargeModelCountsByTheSpaceItTakes(float x, float y, float z, bool expected)
+    {
+        var wall = new MapEditPlacement("levels.rpf@1#0", Model, "Muro", new Vector3(1000f, 2000f, 50f),
+            Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2f), new Vector3(1f, 1f, 2f), false);
+        var box = new BoundingBox(new Vector3(0f, -1f, 0f), new Vector3(100f, 1f, 10f));
+        Assert.Equal(expected, MapBlenderScene.Touches(wall, box, wall.Position + new Vector3(x, y, z), 10f));
     }
 
     /// <summary>Simulates the Blender add-on: read the export, edit the placements array, write it back.</summary>
