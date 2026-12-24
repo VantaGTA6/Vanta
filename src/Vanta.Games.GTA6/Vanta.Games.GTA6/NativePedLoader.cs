@@ -75,9 +75,34 @@ public sealed class NativePedLoader
     SurfaceColours? _colours;
 
     public List<PedCatalogEntry> Catalog() =>
-        _catalog ??= PedCatalog.Build(Index.DrawableNames, PedLook.LoadModels(Ped.IndexFile("ped_models.json")!));
+        _catalog ??= PedCatalog.Build(Index.DrawableNames, table: PedModelTable.Load(Ped.IndexFile("ped_models.json")!));
 
-    public Look LoadLook(string model) => Ped.LoadLook(model);
+    public Look LoadLook(string model)
+    {
+        var look = Ped.LoadLook(model);
+        PutFaces(look);
+        return look;
+    }
+
+    /// <summary>A face for the heads whose wardrobe item names none that is stored.</summary>
+    void PutFaces(Look look)
+    {
+        if (TexturesByHash is null || Ped.GameDir is null || Ped.IndexFile("packs.json") is not { } packs) return;
+        bool Stored(ulong h) => TexturesByHash.ContainsKey(h);
+        var bare = look.Outfits.SelectMany(o => o.Parts).Where(p => p.Slot == "head"
+            && !p.Skins.Any(s => ulong.TryParse(s.Albedo, System.Globalization.NumberStyles.HexNumber, null, out var h) && Stored(h))).ToList();
+        if (bare.Count == 0) return;
+        _faces ??= HeadSkins.Open(Ped.GameDir, packs);
+        bool borrowed = false;
+        foreach (var p in bare)
+        {
+            if (_faces.Choose(p.Drawable, Stored) is not { } face) continue;
+            p.Skins = new() { (face.Skin.Albedo.ToString("x16"), face.Skin.Normal.ToString("x16")) };
+            borrowed |= !face.Own;
+        }
+        if (borrowed) look.Note = (look.Note is null ? "" : look.Note + " ") + "The game files name no face picture for this head: that of a head of the same kind stands in.";
+    }
+    HeadSkins? _faces;
 
     public (Gta6DecodedDrawable Drawable, List<PedOwnBone> Own) Decode(long offset, string name)
     {

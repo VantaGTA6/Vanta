@@ -117,6 +117,9 @@ public static class PedLook
         return best;
     }
 
+    /// <summary>Whether an item word belongs to an outfit slot (accessories do not).</summary>
+    internal static bool IsOutfitWord(string item) => SlotOf(item) is not null;
+
     static readonly (string Word, string Group)[] AccessoryGroups =
     {
         ("hat", "hat"), ("cap", "hat"), ("helmet", "hat"), ("beanie", "hat"), ("sunglasses", "glasses"), ("glasses", "glasses"),
@@ -189,7 +192,7 @@ public static class PedLook
 
     // ---- escolha do drawable ------------------------------------------------------------------------
 
-    static string? WholeBody(string word, string fit, Func<string, bool> exists) =>
+    internal static string? WholeBody(string word, string fit, Func<string, bool> exists) =>
         new[] { "nude_cull", "full", "nude_full" }.Select(s => $"{word}_{fit}_000_{s}").FirstOrDefault(exists);
 
     /// <summary>O drawable de uma peca do guarda-roupa: o nome que o item da, senao o que divide mais texturas (empate: o encaixe do modelo e <c>_full</c>).</summary>

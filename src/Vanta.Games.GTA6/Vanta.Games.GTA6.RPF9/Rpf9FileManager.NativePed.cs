@@ -37,7 +37,7 @@ public partial class Rpf9FileManager : INativePedProvider
     public string NativePedsUnavailableReason => PedLoader() == null ? _pedUnavailable ?? _pedLastWhy : null;
 
     public IReadOnlyList<NativePedListItem> ListNativePeds() =>
-        PedLoader()?.Catalog().Select(e => new NativePedListItem(e.Model, e.GroupLabel, e.OutfitCount, e.DrawableCount)).ToList()
+        PedLoader()?.Catalog().Select(e => new NativePedListItem(e.Model, e.GroupLabel, e.OutfitCount, e.DrawableCount, e.Source)).ToList()
         ?? (IReadOnlyList<NativePedListItem>)Array.Empty<NativePedListItem>();
 
     public NativePedSession OpenNativePed(string model) =>

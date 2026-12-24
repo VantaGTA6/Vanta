@@ -54,7 +54,7 @@ public static class PedTables
         return res;
     }
 
-    static void WriteAtomic(string path, Action<Stream> write)
+    internal static void WriteAtomic(string path, Action<Stream> write)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var tmp = path + ".tmp";
@@ -165,6 +165,39 @@ public static class PedTables
             t.ByModel[model] = new PedModelRow((ulong)best, outfits);
         }
         return t;
+    }
+
+    /// <summary>The face each wardrobe preset puts on the heads it lists (tag <c>4bfd27dd</c>; the albedo and normal map of its "base" state).</summary>
+    public static HeadSkins BuildHeadSkins(IndexContext ctx, ArchiveIndex ix)
+    {
+        using var pe = new PackEntries(ctx.ArchivePath(Packs));
+        string key = F(NameHash.JoaatExact("Key")), item = F(NameHash.JoaatExact("Item"));
+        static ulong Hex(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) && ulong.TryParse(s, System.Globalization.NumberStyles.HexNumber, null, out var h) ? h : 0;
+        var found = ForAll(ix.Entries.Where(e => e.Sub == "7a").ToList(), ctx, "head faces", e =>
+        {
+            var v = new List<(uint Head, FaceSkin Skin)>();
+            if (Meta7a.Parse(pe.LoadMeta(e)) is not { } m) return v;
+            foreach (var o in m.Objects(Item))
+            {
+                var p = m.Object(Item, o, 3);
+                var heads = Arr(At(p, F(TagsField))).Where(t => Wardrobe.U64(At(t, key)) is 0x4bfd27dd).SelectMany(t => Arr(At(t, item)))
+                    .Select(x => Wardrobe.U64(x)).OfType<ulong>().Select(x => (uint)x).ToList();
+                if (heads.Count == 0) continue;
+                foreach (var s in Arr(At(p, F(0xebacf18c))))
+                {
+                    if (Wardrobe.U64(At(s, F(0x3eaddcd7))) is not 0x44e21c90) continue; // the "base" state
+                    var t = At(s, F(0xe7cb9e1b));
+                    var skin = new FaceSkin(Hex(At(t, F(0xead733fc))), Hex(At(t, F(0xd689b17f))));
+                    if (skin.Albedo != 0) v.AddRange(heads.Select(h => (h, skin)));
+                }
+            }
+            return v;
+        });
+        var names = new Dictionary<uint, string>();
+        foreach (var e in ix.Entries) if (e.Name is { Length: > 0 } n) names[NameHash.Joaat(n)] = n;
+        var r = new HeadSkins();
+        foreach (var (h, s) in found.SelectMany(x => x)) r.Add(names, h, s);
+        return r;
     }
 
     public static void SaveModels(Models t, string path) => WriteAtomic(path, fs =>

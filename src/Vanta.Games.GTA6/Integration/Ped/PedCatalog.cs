@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Vanta.Core.Engine;
 using Vanta.Games.GTA6.Integration.Names;
 
 namespace Vanta.Games.GTA6.Integration.Ped;
@@ -9,7 +10,7 @@ namespace Vanta.Games.GTA6.Integration.Ped;
 public enum PedGroup { Protagonist, StoryCharacter, Ambient, Animal, Other }
 
 /// <summary>One ped model the Explorer can list.</summary>
-public sealed record PedCatalogEntry(string Model, PedGroup Group, bool HasOutfitList, int OutfitCount, int DrawableCount)
+public sealed record PedCatalogEntry(string Model, PedGroup Group, bool HasOutfitList, int OutfitCount, int DrawableCount, NativePedSource Source = NativePedSource.OutfitList)
 {
     public string GroupLabel => Group switch
     {
@@ -69,25 +70,29 @@ public static class PedCatalog
     /// <summary>
     /// Build the catalog. <paramref name="drawables"/>: drawable names (any case, extension allowed).
     /// <paramref name="outfitRows"/>: <c>ped_models.json</c> rows by joaat(model), or null.
+    /// <paramref name="table"/>: the whole of it, to tell how the other models are dressed.
     /// Only models with a head drawable or an outfit row are listed (a bare prefix is not a character).
     /// </summary>
-    public static List<PedCatalogEntry> Build(IEnumerable<string> drawables, IReadOnlyDictionary<uint, PedModelRow>? outfitRows = null)
+    public static List<PedCatalogEntry> Build(IEnumerable<string> drawables, IReadOnlyDictionary<uint, PedModelRow>? outfitRows = null, PedModelTable? table = null)
     {
-        var count = new Dictionary<string, int>(StringComparer.Ordinal);
+        outfitRows ??= table?.ByModel;
+        var parts = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var withHead = new HashSet<string>(StringComparer.Ordinal);
         foreach (var d in drawables)
         {
             if (ModelOf(d) is not string m) continue;
-            count[m] = count.GetValueOrDefault(m) + 1;
+            if (!parts.TryGetValue(m, out var own)) parts[m] = own = new();
+            own.Add(d.ToLowerInvariant().Split('.')[0]);
             if (PedLook.ItemWord(d.ToLowerInvariant().Split('.')[0]) == "head") withHead.Add(m);
         }
         var list = new List<PedCatalogEntry>();
-        foreach (var (m, n) in count)
+        foreach (var (m, own) in parts)
         {
             PedModelRow? row = null;
             outfitRows?.TryGetValue(NameHash.Joaat(m), out row);
             if (!withHead.Contains(m) && row is null) continue;
-            list.Add(new PedCatalogEntry(m, GroupOf(m), row is not null, row?.Outfits.Count ?? 0, n));
+            list.Add(new PedCatalogEntry(m, GroupOf(m), row is not null, row?.Outfits.Count ?? 0, own.Count,
+                table is not null ? PedLinks.Source(table, m, own) : row is not null ? NativePedSource.OutfitList : NativePedSource.HeadOnly));
         }
         return list.OrderBy(e => e.Group).ThenBy(e => e.Model, StringComparer.Ordinal).ToList();
     }

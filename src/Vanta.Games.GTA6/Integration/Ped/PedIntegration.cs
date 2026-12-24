@@ -24,7 +24,7 @@ public sealed class PedIntegration : IGta6Integration
 
     public static PedIntegration? Instance { get; private set; }
 
-    Dictionary<uint, PedModelRow>? _models;
+    PedModelTable? _models;
     TexUsers? _tu;
     (HashSet<string> Drawables, List<string> RageObj)? _names;
     MatLib? _lib;
@@ -86,17 +86,47 @@ public sealed class PedIntegration : IGta6Integration
     /// <summary>Os outfits de um modelo da lista do jogo (<c>player_story000_00</c>, <c>cs_ali</c>), com tints e cores de preset.</summary>
     public Look LoadLook(string model)
     {
-        _models ??= PedLook.LoadModels(Idx("ped_models.json"));
-        if (!_models.TryGetValue(NameHash.Joaat(model.ToLowerInvariant()), out var row))
-            throw new KeyNotFoundException($"the game files list no outfit for {model}, so it cannot be assembled");
+        _models ??= PedModelTable.Load(Idx("ped_models.json"));
+        model = model.ToLowerInvariant();
         _names ??= PedLook.LoadPackNames(Idx("packs.json"));
         // without the texture users an item is found only by its name tags and asset GUID (no texture match, no texture remap)
         if (_tu is null && IndexFile("texture_users.jsonl.gz") is { } tu) _tu = TexUsers.Load(tu);
         _ = Materials;
         if (_assets is null && IndexFile("asset_drawables.json") is { } ad) _assets = AssetDrawables.Load(ad);
+        if (_models.ByModel.TryGetValue(NameHash.Joaat(model), out var listed)) return LookOf(model, listed);
+
+        // Listed under another model: the outfits that wear this character's own head.
+        var drawables = _names.Value.Drawables;
+        var own = drawables.Where(n => n.StartsWith(model + "_", StringComparison.Ordinal) && PedCatalog.ModelOf(n) == model).ToHashSet();
+        Look? look = null;
+        foreach (var row in PedLinks.RowsByHead(_models, own))
+        {
+            Look other;
+            try { other = LookOf(model, row); } catch (InvalidOperationException) { continue; }
+            other.Outfits.RemoveAll(o => !o.Parts.Any(p => p.Slot == "head" && own.Contains(p.Drawable)) || look?.Outfits.Any(x => x.Id == o.Id) == true);
+            if (other.Outfits.Count == 0) continue;
+            if (look is null) look = other; else look.Outfits.AddRange(other.Outfits);
+        }
+        if (look is not null) return PedLook.DressedFirst(look);
+
+        if (PedLinks.SamePerson(_models, model) is { } person)
+        {
+            look = LookOf(model, person.Row);
+            var (head, was) = PedLinks.WearOwnHead(look, own);
+            look.Note = $"{model} is not in the outfit list. The outfits of the model named after \"{person.Name}\" ({was}) are shown"
+                + (head is null ? ", head included." : " with this character's own head.") + (look.Note is null ? "" : " " + look.Note);
+            return look;
+        }
+        return PedLinks.OwnLook(model, own, drawables.Contains)
+            ?? throw new KeyNotFoundException($"the game files list no outfit and no head for {model}, so it cannot be assembled");
+    }
+
+    /// <summary>The outfits of one row of the outfit list, for <paramref name="model"/>.</summary>
+    Look LookOf(string model, PedModelRow row)
+    {
         var res = PedResource.Load(Game("packs.rpf"), (long)row.Resource);
         var meta = Meta7a.Parse(res) ?? throw new InvalidDataException("recurso do guarda-roupa nao e meta7a");
-        var vars = Wardrobe.Variations(meta, Wardrobe.Prefixes(_names.Value.RageObj), _tu, "packs.rpf");
-        return PedLook.Build(model.ToLowerInvariant(), row.Resource, row.Outfits, vars, _names.Value.Drawables, _lib, _assets);
+        var vars = Wardrobe.Variations(meta, Wardrobe.Prefixes(_names!.Value.RageObj), _tu, "packs.rpf");
+        return PedLook.Build(model, row.Resource, row.Outfits, vars, _names.Value.Drawables, _lib, _assets);
     }
 }

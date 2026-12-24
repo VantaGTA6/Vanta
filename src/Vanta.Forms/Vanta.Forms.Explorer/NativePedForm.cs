@@ -162,7 +162,7 @@ public sealed class NativePedForm : Form
         _list.Items.Clear();
         foreach (var p in hits)
         {
-            _list.Items.Add(new ListViewItem(new[] { p.Model, p.Group, p.Outfits > 0 ? p.Outfits.ToString() : "-", p.Drawables.ToString() }) { Tag = p });
+            _list.Items.Add(new ListViewItem(new[] { p.Model, p.Group, p.Outfits > 0 ? p.Outfits.ToString() : p.Source switch { NativePedSource.SharedWardrobe => "shared", NativePedSource.OwnParts => "own parts", _ => "head only" }, p.Drawables.ToString() }) { Tag = p });
         }
         _list.EndUpdate();
     }

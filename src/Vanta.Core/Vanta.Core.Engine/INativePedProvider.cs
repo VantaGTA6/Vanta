@@ -15,7 +15,10 @@ public interface INativePedProvider
 }
 
 /// <summary>One row of the ped list: model name, catalog group and how many outfits the game lists for it.</summary>
-public sealed record NativePedListItem(string Model, string Group, int Outfits, int Drawables);
+public sealed record NativePedListItem(string Model, string Group, int Outfits, int Drawables, NativePedSource Source = NativePedSource.OutfitList);
+
+/// <summary>Where a character's clothes come from: its own outfit list, the wardrobe of another model that has its head or name, its own parts, or nowhere (only a head is stored).</summary>
+public enum NativePedSource { OutfitList, SharedWardrobe, OwnParts, HeadOnly }
 
 /// <summary>One selectable archive entry of a part (several when entries share the drawable's name).</summary>
 public sealed record NativePedCandidateView(string ResourceId, string Label);

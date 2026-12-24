@@ -271,8 +271,10 @@ public static class PedAssembler
             }
 
             int unresolved = 0, verts = 0, tris = 0, gi = 0;
-            foreach (var g in geoms)
+            var onWrist = OnWrist(skel, own, notes);
+            foreach (var g0 in geoms)
             {
+                var g = onWrist is { } w ? Moved(g0, w.Move) : g0;
                 uint[]? pal = null;
                 if (g.BonePalette is { } src)
                 {
@@ -280,7 +282,7 @@ public static class PedAssembler
                     for (int i = 0; i < src.Length; i++)
                     {
                         int ui = masterKey.TryGetValue(src[i], out var mi) ? mi : ownMap.TryGetValue(src[i], out var oi) ? oi : -1;
-                        pal[i] = ui >= 0 ? BoneKey(skel.Bones[ui]) : 0u;
+                        pal[i] = onWrist is { } at ? BoneKey(skel.Bones[at.Bone]) : ui >= 0 ? BoneKey(skel.Bones[ui]) : 0u;
                     }
                     unresolved += CountUnresolved(g, pal);
                 }
@@ -412,11 +414,33 @@ public static class PedAssembler
         return t with { Rgba = rgba };
     }
 
-    static Gta6DecodedGeometry Copy(Gta6DecodedGeometry g, string name, int shader, uint[]? palette, ushort[] indices) => new()
+    /// <summary>
+    /// A watch is stored round its own <c>Watch_Root</c>, which the body skeleton keeps on the ground, and names the place on each wrist it is
+    /// worn at (<c>Watch_L_Wrist</c>, <c>Watch_R_Wrist</c>). Returns the left one and the way there; which wrist an outfit uses is not known.
+    /// </summary>
+    static (int Bone, Matrix4x4 Move)? OnWrist(Gta6DecodedSkeleton skel, IReadOnlyList<PedOwnBone>? own, List<string> notes)
+    {
+        const string end = "_L_Wrist";
+        if (own?.FirstOrDefault(b => b.Name.EndsWith(end, StringComparison.Ordinal))?.Name is not { } name) return null;
+        int root = skel.Bones.FindIndex(b => b.Name == name[..^end.Length] + "_Root"), wrist = skel.Bones.FindIndex(b => b.Name == name);
+        if (root < 0 || wrist < 0 || !Matrix4x4.Invert(skel.Bones[wrist].BindPoseInv, out var bind)) return null;
+        notes.Add("worn on the left wrist");
+        return (wrist, skel.Bones[root].BindPoseInv * bind);
+    }
+
+    static Gta6DecodedGeometry Moved(Gta6DecodedGeometry g, Matrix4x4 m)
+    {
+        return Copy(g, g.Name, g.ShaderIndex, g.BonePalette, g.Indices, g.Positions.Select(p => Vector3.Transform(p, m)).ToArray(),
+            g.Normals.Select(n => Vector3.TransformNormal(n, m)).ToArray(),
+            g.Tangents?.Select(t => new Vector4(Vector3.TransformNormal(new Vector3(t.X, t.Y, t.Z), m), t.W)).ToArray());
+    }
+
+    static Gta6DecodedGeometry Copy(Gta6DecodedGeometry g, string name, int shader, uint[]? palette, ushort[] indices,
+        Vector3[]? positions = null, Vector3[]? normals = null, Vector4[]? tangents = null) => new()
     {
         Name = name, LodIndex = 0, NativeModelIndex = g.NativeModelIndex, NativeModelMask = g.NativeModelMask,
         NativeModelGeometryCount = g.NativeModelGeometryCount, GeomIndex = g.GeomIndex, ShaderIndex = shader,
-        RenderBucket = g.RenderBucket, MinorAxis = g.MinorAxis, Positions = g.Positions, Normals = g.Normals, Tangents = g.Tangents,
+        RenderBucket = g.RenderBucket, MinorAxis = g.MinorAxis, Positions = positions ?? g.Positions, Normals = normals ?? g.Normals, Tangents = tangents ?? g.Tangents,
         NormalsFromGame = g.NormalsFromGame, Uv0 = g.Uv0, Colors0 = g.Colors0, Colors1 = g.Colors1, Uv1 = g.Uv1, Indices = indices, Regions = g.Regions,
         HasSkinning = g.HasSkinning, BonePalette = palette, Joints0 = g.Joints0, Weights0 = g.Weights0, Joints1 = g.Joints1,
         Weights1 = g.Weights1, CurtainBindings = g.CurtainBindings,

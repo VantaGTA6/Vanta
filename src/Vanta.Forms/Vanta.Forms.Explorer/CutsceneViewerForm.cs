@@ -254,7 +254,7 @@ public class CutsceneViewerForm : Form
 		{
 			var peds = scene.Manager as INativePedProvider ?? throw new InvalidDataException("People need the ped index of the game archives.");
 			if (peds.NativePedsUnavailableReason is { } why) throw new InvalidDataException(why);
-			var cast = CutsceneCast.Find(model, a.Kind == "Woman", peds.ListNativePeds().Where(p => p.Outfits > 0).Select(p => p.Model).ToList())
+			var cast = CutsceneCast.Find(model, a.Kind == "Woman", peds.ListNativePeds().Where(p => p.Source != NativePedSource.HeadOnly).Select(p => p.Model).ToList())
 				?? throw new InvalidDataException($"No ped found for {model}.");
 			note = cast.StandIn ? $"No ped to assemble for {model}: {cast.Model} stands in." : $"{model} is {cast.Model}.";
 			model = cast.Model;
