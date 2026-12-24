@@ -350,6 +350,7 @@ public class RenderableSceneView : Renderable<SceneView>
 		}
 		RenderCompleted |= ok;
 		Item.RenderCompleted |= ok;
+		Item.LastRenderWhole = ok;
 	}
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]

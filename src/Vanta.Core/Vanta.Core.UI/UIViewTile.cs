@@ -131,6 +131,12 @@ public class UIViewTile : UIItem
 		AnimateCamera();
 		goto IL_004d;
 		IL_004d:
+		// The model may have been unloaded since the first picture: draw again until it is all there.
+		if (num == 0 && !View.LastRenderWhole)
+		{
+			View.RenderThisFrame = true;
+			num = 1;
+		}
 		if (num != 0 || !View.RenderCompleted)
 		{
 			Canvas.AdditionalViews.Add(View);

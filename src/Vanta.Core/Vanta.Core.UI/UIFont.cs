@@ -957,6 +957,8 @@ public class UIFont
 		texture.MipLevels = 1;
 		texture.Data = data;
 		texture.Name = FullName;
+		// Never waits in the queue behind the map: without it every text disappears.
+		texture.ImmediateLoad = true;
 		Texture = texture;
 	}
 

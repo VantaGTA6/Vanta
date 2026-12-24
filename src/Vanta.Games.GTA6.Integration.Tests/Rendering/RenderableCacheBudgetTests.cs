@@ -71,6 +71,7 @@ public class RenderableCacheBudgetTests
 			lookup.Get($"i{i}", i);
 		lookup.LoadProc(null, 10);
 		Assert.Equal(1000, lookup.CacheUse);
+		lookup.RenderThreadSync(1.5);
 		lookup.RenderThreadSync(2);
 		// Items 0..2 are drawn this frame and must survive.
 		for (int i = 0; i < 3; i++)
@@ -85,6 +86,26 @@ public class RenderableCacheBudgetTests
 		for (int i = 0; i < 8; i++)
 			Assert.True(lookup.CacheItems[$"i{i}"].IsLoaded);
 	}
+
+	[Fact]
+	public void WhatThePreviousFrameShowedStaysWhileItFits()
+	{
+		var lookup = Lookup(1000);
+		for (int i = 0; i < 10; i++)
+			lookup.Get($"i{i}", i);
+		lookup.LoadProc(null, 10);
+		lookup.RenderThreadSync(2);
+		lookup.UnloadProc(); // in the middle of the frame, before anything asked for its items
+		Assert.Equal(0, lookup.EvictedItems);
+
+		for (int i = 0; i < 12; i++)
+			lookup.Get($"i{i}", i); // two more, near enough to load above the limit
+		lookup.LoadProc(null, 10);
+		lookup.RenderThreadSync(3);
+		lookup.UnloadProc();
+		Assert.Equal(2, lookup.EvictedItems);
+	}
+
 	[Fact]
 	public void NearItemsLoadAboveTheLimitFarOnesDoNot()
 	{

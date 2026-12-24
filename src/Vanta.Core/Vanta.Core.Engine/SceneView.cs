@@ -29,6 +29,9 @@ public class SceneView
 
 	public bool RenderCompleted;
 
+	/// <summary>Whether the last picture has everything; false when something it shows was still loading.</summary>
+	public bool LastRenderWhole = true;
+
 	public SceneViewParams Params;
 
 	public List<SceneViewProjection> Projections;

@@ -22,6 +22,9 @@ public abstract class RenderableCacheLookup
 
 	protected double LastFrameTime;
 
+	/// <summary>Time of the frame before the last one: what was drawn then is most likely still on screen.</summary>
+	protected double PreviousFrameTime;
+
 	public abstract int QueueLength { get; }
 
 	/// <summary>Bytes evicted early because use passed <see cref="EvictHighWater"/> of the limit.</summary>
@@ -256,7 +259,8 @@ public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVa
 	}
 
 	/// <summary>Above <see cref="EvictHighWater"/> of the limit, unloads items not drawn this frame, least
-	/// recently used and farthest first, until use is under <see cref="EvictLowWater"/>.</summary>
+	/// recently used and farthest first, until use is under <see cref="EvictLowWater"/>. This runs while a frame is being
+	/// drawn, so what the previous frame showed goes only while use is above the limit itself.</summary>
 	private void EvictOverBudget()
 	{
 		long use = Interlocked.Read(in CacheUse);
@@ -279,6 +283,8 @@ public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVa
 			if (use <= target)
 				break;
 			var item = node.Value;
+			if (use <= CacheLimit && Volatile.Read(ref item.LastUseTime) >= PreviousFrameTime)
+				break;
 			LoadedItems.Remove(node);
 			ItemsToUnload.Enqueue(item);
 			use -= item.DataSize;
@@ -289,6 +295,8 @@ public class RenderableCacheLookup<TKey, TVal> : RenderableCacheLookup where TVa
 
 	public override void RenderThreadSync(double currentTime)
 	{
+		if (currentTime != LastFrameTime)
+			PreviousFrameTime = LastFrameTime;
 		LastFrameTime = currentTime;
 		TVal result;
 		while (ItemsToUnload.TryDequeue(out result))
