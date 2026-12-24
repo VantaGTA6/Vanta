@@ -4473,6 +4473,10 @@ public partial class ExploreForm : Form
 				string xml = fileManager.ConvertToXml(fileManager.CreateFileEntry(Path.GetFileName(path), path, ref bytes), bytes, out _, out _);
 				return (xml, Path.GetFileName(path));
 			});
+			if (fileManager?.AllArchives is { } archives)
+				form.ShowFiles(archives.SelectMany(a => a.AllEntries ?? new List<GameArchiveEntry>()).OfType<GameArchiveFileInfo>()
+					.Where(f => MetadataViewerForm.IsMetadata(f.Name)).ToList(),
+					f => fileManager.ConvertToXml(f, f.Archive.ExtractFile(f), out _, out _));
 			ShowTool(form);
 			var selected = MainListView.SelectedIndices.Count == 1 ? SelectedFileData().FirstOrDefault() : default;
 			if (selected.Item != null)

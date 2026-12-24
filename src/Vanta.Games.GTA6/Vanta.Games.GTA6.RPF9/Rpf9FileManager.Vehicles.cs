@@ -237,7 +237,7 @@ public sealed partial class Gta6VehicleSession : VehicleSession
                 string kind = VehicleCatalog.PartKind(_model, m.Model);
                 fitted.Add(new VehiclePartView
                 {
-                    Name = m.Model, Kind = kind.Length > 0 ? kind : m.Slot, Enabled = true, FromData = true,
+                    Name = m.Model, Kind = kind.Length > 0 ? kind : m.Model.Contains("plate", StringComparison.OrdinalIgnoreCase) ? "plate" : m.Slot is "00000000" ? "" : m.Slot, Enabled = true, FromData = true,
                     MountBone = m.Bone ?? "(vehicle)", Hides = string.Join(",", m.Hides),
                 });
             }
@@ -306,7 +306,7 @@ public sealed partial class Gta6VehicleSession : VehicleSession
         if (DataNote != null) r.Warnings.Add(DataNote);
         foreach (var pr in r.Parts)
             if (_parts.FirstOrDefault(x => x.Name == pr.Name) is { } view)
-                view.Notes = $"on {pr.Mount} ({pr.How}, fit {pr.Fit:0.00}){(pr.Replaces != null ? $"; replaces {pr.Replaces}" : "")}";
+                view.Notes = $"on {pr.Mount} ({pr.How}{(pr.Fit > 0 ? $", fit {pr.Fit:0.00}" : "")}){(pr.Replaces != null ? $"; replaces {pr.Replaces}" : "")}";
         if (ShowBody && Livery >= 0 && Livery < _liveries.Count) AddStickers(r, body.Name);
         AddPlate(r);
         _lamps = VehicleLights.SplitLamps(r.Drawable, _fit != null && _setup != null ? _setup.Patterns(_fit) : Enumerable.Empty<VehPattern>(), NextShader(r.Drawable));

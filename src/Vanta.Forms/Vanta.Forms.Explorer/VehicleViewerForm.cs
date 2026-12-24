@@ -88,6 +88,7 @@ public sealed class VehicleViewerForm : Form
         Label L(string t) => new() { Text = t, AutoSize = true, Margin = new Padding(9, 7, 3, 0) };
         bar.Controls.AddRange(new Control[] { L("Configuration"), _config, L("LOD"), _lod, _body, _wheels, L("Rim"), _rim, L("Tyre"), _tyre, _auto, _view, _export });
         bar.SetFlowBreak(_wheels, true);
+        bar.KeepPairs();
         var tip = new ToolTip();
         tip.SetToolTip(_lod, "0 = <name>_hi (highest detail), 1 = _mid, 2 = the bare model. Parts, rims and tyres use the same level.");
         tip.SetToolTip(_auto, "Rebuild the preview after every change.");
@@ -98,8 +99,8 @@ public sealed class VehicleViewerForm : Form
         tip.SetToolTip(_sirenSound, "Play the siren loop (again to stop).");
 
         _parts.Columns.Add(new DataGridViewCheckBoxColumn { Name = "on", HeaderText = "Fit", Width = 40 });
-        _parts.Columns.Add(new DataGridViewTextBoxColumn { Name = "kind", HeaderText = "Kind", Width = 70, ReadOnly = true });
-        _parts.Columns.Add(new DataGridViewTextBoxColumn { Name = "name", HeaderText = "Part", Width = 260, ReadOnly = true });
+        _parts.Columns.Add(new DataGridViewTextBoxColumn { Name = "kind", HeaderText = "Kind", Width = 60, ReadOnly = true });
+        _parts.Columns.Add(new DataGridViewTextBoxColumn { Name = "name", HeaderText = "Part", Width = 190, ReadOnly = true });
         _parts.Columns.Add(new DataGridViewComboBoxColumn { Name = "mount", HeaderText = "Mount bone", Width = 170, FlatStyle = FlatStyle.Flat });
         _parts.Columns.Add(new DataGridViewTextBoxColumn { Name = "notes", HeaderText = "Last build", Width = 420, ReadOnly = true });
 

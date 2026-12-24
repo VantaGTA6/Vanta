@@ -204,7 +204,9 @@ public sealed class TextureToolsForm : Form
 				initial = own == null ? null : _source.Items.Cast<TextureSourceItem>().FirstOrDefault(s => s.Kind == own.Kind && s.Name == own.Name) ?? own;
 			};
 		});
+		// open on something to look at instead of an empty list
 		if (initial != null) _source.SelectedItem = initial;
+		else if (_source.Items.Count > 0 && _source.SelectedIndex < 0 && _items.Count == 0) _source.SelectedIndex = 0;
 	}
 
 	async Task OpenSource(TextureSourceItem source)
@@ -214,6 +216,7 @@ public sealed class TextureToolsForm : Form
 			var items = _lib.Textures(source);
 			return () => { _items = items; FillList(); _status.Text = $"{source.Name}: {items.Count} textures"; };
 		});
+		if (_list.Items.Count > 0 && _list.SelectedItems.Count == 0) _list.Items[0].Selected = true;
 	}
 
 	async Task SearchAll()
@@ -263,6 +266,7 @@ public sealed class TextureToolsForm : Form
 			return () =>
 			{
 				_tex = tex; _texItem = item; _texSlice = slice;
+				_status.Text = $"{item.Source}: {_list.Items.Count} textures listed";
 				int keep = newItem ? 0 : Math.Max(0, _mip.SelectedIndex);
 				_mip.Items.Clear();
 				if (tex != null)

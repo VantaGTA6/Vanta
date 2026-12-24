@@ -4,9 +4,11 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
 using System.Xml.Linq;
+using Vanta.Core.Engine;
 using Vanta.Forms.Themes;
 using Vanta.Forms.Utilities;
 
@@ -27,6 +29,14 @@ public class MetadataViewerForm : Form
 	readonly TextBox _xml = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Font = new Font("Consolas", 9.5f) };
 	readonly TextBox _search = new TextBox { Width = 260 };
 	readonly ToolStripStatusLabel _status = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
+	readonly SplitContainer _outer = new SplitContainer { Dock = DockStyle.Fill, Panel1Collapsed = true, FixedPanel = FixedPanel.Panel1 };
+	readonly TextBox _fileFilter = new TextBox { Dock = DockStyle.Top, PlaceholderText = "Search metadata files (every word must match)" };
+	readonly ListView _files = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, VirtualMode = true, HideSelection = false, MultiSelect = false };
+	readonly Timer _filterDelay = new Timer { Interval = 250 };
+	IReadOnlyList<GameArchiveFileInfo> _allFiles = Array.Empty<GameArchiveFileInfo>();
+	List<GameArchiveFileInfo> _shownFiles = new List<GameArchiveFileInfo>();
+	Func<GameArchiveFileInfo, string> _openEntry;
+	GameArchiveFileInfo _current;
 	XDocument _doc;
 	string _name = "";
 
@@ -70,9 +80,25 @@ public class MetadataViewerForm : Form
 		split.Panel2.Controls.Add(right);
 		var bar = new StatusStrip();
 		bar.Items.Add(_status);
-		Controls.Add(split);
+		_files.Columns.Add("File", 140);
+		_files.Columns.Add("Size", 70, HorizontalAlignment.Right);
+		_files.Columns.Add("Folder", 110);
+		_files.RetrieveVirtualItem += (_, e) =>
+		{
+			var f = _shownFiles[e.ItemIndex];
+			e.Item = new ListViewItem(new[] { f.Name, Vanta.Core.Utilities.TextUtil.GetBytesReadable(f.Size), Path.GetDirectoryName(f.Path) ?? "" });
+		};
+		_files.SelectedIndexChanged += async (_, _) => { if (_files.SelectedIndices.Count == 1) await OpenEntry(_shownFiles[_files.SelectedIndices[0]]); };
+		_fileFilter.TextChanged += (_, _) => { _filterDelay.Stop(); _filterDelay.Start(); };
+		_filterDelay.Tick += (_, _) => { _filterDelay.Stop(); FilterFiles(); };
+		Disposed += (_, _) => _filterDelay.Dispose();
+		_outer.Panel1.Controls.Add(_files);
+		_outer.Panel1.Controls.Add(_fileFilter);
+		_outer.Panel2.Controls.Add(split);
+		Controls.Add(_outer);
 		Controls.Add(tools);
 		Controls.Add(bar);
+		_outer.SplitterDistance = 345;
 		split.SplitterDistance = 460;
 		right.SplitterDistance = 180;
 
@@ -83,6 +109,52 @@ public class MetadataViewerForm : Form
 		// read-only text gets a low-contrast grey from the theme: use the tree's colours
 		_xml.BackColor = _tree.BackColor;
 		_xml.ForeColor = _tree.ForeColor;
+	}
+
+	/// <summary>True for the kinds of game file this viewer reads.</summary>
+	public static bool IsMetadata(string name) =>
+		Path.GetExtension(name ?? "").ToLowerInvariant() is ".pso" or ".rbf" or ".xml" or ".meta" or ".ymt" or ".psin";
+
+	/// <summary>Lists the game's metadata files on the left; choosing one opens it.</summary>
+	public void ShowFiles(IReadOnlyList<GameArchiveFileInfo> files, Func<GameArchiveFileInfo, string> open)
+	{
+		_allFiles = files;
+		_openEntry = open;
+		_outer.Panel1Collapsed = files.Count == 0;
+		FilterFiles();
+	}
+
+	void FilterFiles()
+	{
+		var words = _fileFilter.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		_files.SelectedIndices.Clear();
+		_shownFiles = _allFiles.Where(f => words.All(w => (f.Path ?? f.Name).Contains(w, StringComparison.OrdinalIgnoreCase))).ToList();
+		_files.VirtualListSize = _shownFiles.Count;
+		_files.Invalidate();
+		_status.Text = $"{_shownFiles.Count:N0} metadata files" + (_doc == null && _shownFiles.Count > 0 ? ". Choose one on the left." : "");
+	}
+
+	async Task OpenEntry(GameArchiveFileInfo file)
+	{
+		_current = file;
+		_status.Text = $"Reading {file.Name}...";
+		try
+		{
+			string xml = await Task.Run(() => _openEntry(file));
+			if (_current == file && !IsDisposed) LoadXml(xml, file.Name);
+		}
+		catch (Exception ex)
+		{
+			if (_current == file && !IsDisposed) { Clear(); _status.Text = $"{file.Name} could not be read: {ex.Message}"; }
+		}
+	}
+
+	/// <summary>A file that cannot be read must not leave the previous one on screen under its name.</summary>
+	void Clear()
+	{
+		_doc = null;
+		_tree.Nodes.Clear();
+		ShowElement(null);
 	}
 
 	void OpenFile()

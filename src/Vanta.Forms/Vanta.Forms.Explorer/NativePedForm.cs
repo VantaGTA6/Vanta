@@ -72,6 +72,7 @@ public sealed class NativePedForm : Form
             new Label { Text = "LOD", AutoSize = true, Margin = new Padding(9, 7, 3, 0) }, _lod, _strict, _hide, _hair,
             new Label { Text = "Hair colour", AutoSize = true, Margin = new Padding(9, 7, 3, 0) }, _hairColour,
         });
+        bar.KeepPairs();
         var bar2 = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(2) };
         bar2.Controls.AddRange(new Control[] { _view, _live, _change, _add, _remove, _clipButton, _stopClip, _clipLabel, _export });
         var tip = new ToolTip();

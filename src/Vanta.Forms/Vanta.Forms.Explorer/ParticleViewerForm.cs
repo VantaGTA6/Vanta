@@ -83,6 +83,7 @@ public sealed class ParticleViewerForm : Form
 		var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(2) };
 		Label L(string t) => new() { Text = t, AutoSize = true, Margin = new Padding(9, 7, 3, 0) };
 		bar.Controls.AddRange(new Control[] { _play, _restart, _loop, L("Speed"), _speed, _grid, _blend, L("Seed"), _seed, _frame, _clock });
+		bar.KeepPairs();
 		var tip = new ToolTip();
 		tip.SetToolTip(_loop, "Keep the effect going: looping effects repeat, one-shot effects restart when their particles are gone.");
 		tip.SetToolTip(_blend, "Auto: additive for flames, sparks, glows and lights, alpha otherwise (the game's blend mode is not read yet).");
@@ -315,7 +316,7 @@ public sealed class ParticleViewerForm : Form
 		if (_player == null)
 		{
 			g.Clear(_viewport.BackColor);
-			TextRenderer.DrawText(g, "Choose a particle dictionary or an effect on the left.", Font, new Point(12, 12), Color.Gainsboro);
+			TextRenderer.DrawText(g, "Choose a particle dictionary or an effect on the left.", Font, new Point(12, 12), Themes.Theme.GetTheme().Fore);
 			return;
 		}
 		if (_bitmap == null || _bitmap.Width != w || _bitmap.Height != h)
