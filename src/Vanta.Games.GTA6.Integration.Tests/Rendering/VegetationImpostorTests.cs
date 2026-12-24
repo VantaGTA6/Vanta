@@ -101,6 +101,37 @@ public class VegetationImpostorTests
 		Assert.Throws<InvalidDataException>(() => GTA6MapFileCache.ReadImpostor(new MemoryStream(ms.ToArray()[..^8])));
 	}
 
+	[SkippableFact]
+	public void BakedImpostorsAreKeptOnDisk()
+	{
+		TestEnv.RequireGame();
+		string before = GTA6MapFileCache.ImpostorCacheDirectory;
+		string folder = Path.Combine(Path.GetTempPath(), "vanta-impostors-" + Guid.NewGuid().ToString("N"));
+		GTA6MapFileCache.ImpostorCacheDirectory = folder;
+		try
+		{
+			var models = new[] { ("levels.rpf@1069195010", "a"), ("levels.rpf@105e553010", "b"), ("levels.rpf@1", "missing") };
+			GTA6MapFileCache New() => new(new RPF9.Rpf9FileManager(new GTA6Game()) { Folder = TestEnv.GameDir });
+			var first = New();
+			Assert.Equal(3, first.LoadImpostors(models));
+			Assert.True(first.IsImpostorFailed("levels.rpf@1"));
+			var files = Directory.GetFiles(folder);
+			Assert.Equal(first.CachedImpostorCount, files.Length);
+			Assert.NotEmpty(files);
+			var written = files.ToDictionary(f => f, File.GetLastWriteTimeUtc);
+
+			var second = New();
+			second.LoadImpostors(models);
+			Assert.Equal(first.CachedImpostorCount, second.CachedImpostorCount);
+			Assert.All(Directory.GetFiles(folder), f => Assert.Equal(written[f], File.GetLastWriteTimeUtc(f)));
+		}
+		finally
+		{
+			GTA6MapFileCache.ImpostorCacheDirectory = before;
+			if (Directory.Exists(folder)) Directory.Delete(folder, true);
+		}
+	}
+
 	[Theory]
 	[InlineData(100f, 150f, true, 1000f, false)]   // HD tree drawn there
 	[InlineData(100f, 150f, false, 1000f, true)]   // HD model not loaded yet: keep the impostor

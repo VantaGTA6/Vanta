@@ -32,7 +32,9 @@ public partial class GTA6MapFileCache : StreamingCache
 	private readonly Dictionary<ulong, (Texture Tex, long LastFrame)> _textures = new();
 	private readonly HashSet<ulong> _failedTextures = new();
 	// Small LRU cache for decompressed drawable dictionaries (.#dd) shared by dozens of #member LOD/SLOD models
-	private readonly Dictionary<string, (byte[] D1, byte[] D2, Dictionary<string, int> Members, long LastFrame)> _dictCache = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, (Lazy<(byte[] D1, byte[] D2, Dictionary<string, int> Members)> Data, long LastFrame)> _dictCache = new(StringComparer.OrdinalIgnoreCase);
+	// Models are read on several threads (Prefetch): _textures guards the texture tables, _dictCache and _archives themselves.
+	private readonly Dictionary<ulong, Lazy<Texture>> _texturesLoading = new();
 
 	public int CachedPieceCount => _pieces.Count;
 
@@ -88,7 +90,7 @@ public partial class GTA6MapFileCache : StreamingCache
 			InactivePropCacheEntries=inactive.Length,InactivePropOlderThan4=inactive.Count(x=>x.Value.LastFrame<CurrentFrame-4),
 			PoolPiecesNotCached=poolPieces.Count(x=>!cachedSet.Contains(x)),PoolPropPiecesNotCached=poolPieces.Count(x=>IsStaticProp(x)&&!cachedSet.Contains(x)),
 			ActivePropPieces=usedPieces.Count(IsStaticProp),PoolPropPieces=poolPieces.Count(IsStaticProp),
-			DictBytes=_dictCache.Values.Sum(x=>x.D1.LongLength+x.D2.LongLength),PieceLoads=auditLoads,TextureLoads=auditTextureLoads,
+			DictBytes=_dictCache.Values.Sum(x=>x.Data.Value.D1.LongLength+x.Data.Value.D2.LongLength),PieceLoads=auditLoads,TextureLoads=auditTextureLoads,
 			PieceEvictions=auditPieceEvictions,TextureEvictions=auditTextureEvictions,PieceMs=auditPieceTicks*1000.0/System.Diagnostics.Stopwatch.Frequency,
 			TextureMs=auditTextureTicks*1000.0/System.Diagnostics.Stopwatch.Frequency,ReadMs=auditReadTicks*1000.0/System.Diagnostics.Stopwatch.Frequency,
 			DecodeMs=auditDecodeTicks*1000.0/System.Diagnostics.Stopwatch.Frequency,BuildMs=auditBuildTicks*1000.0/System.Diagnostics.Stopwatch.Frequency,
@@ -138,9 +140,16 @@ public partial class GTA6MapFileCache : StreamingCache
 	{
 		if (string.IsNullOrEmpty(archiveName))
 			return null;
-		if (_archives.TryGetValue(archiveName, out var cached))
+		lock (_archives)
+		{
+			if (!_archives.TryGetValue(archiveName, out var cached))
+				_archives[archiveName] = cached = FindArchive(archiveName);
 			return cached;
+		}
+	}
 
+	private Rpf9File FindArchive(string archiveName)
+	{
 		string normalized = archiveName.Replace('/', '\\');
 		Rpf9File found = null;
 		if (FileManager?.AllArchives != null)
@@ -181,7 +190,6 @@ public partial class GTA6MapFileCache : StreamingCache
 			}
 		}
 
-		_archives[archiveName] = found;
 		return found;
 	}
 
@@ -211,28 +219,43 @@ public partial class GTA6MapFileCache : StreamingCache
 	{
 		if (hash64 == 0 || FileManager == null)
 			return null;
-		if (_textures.TryGetValue(hash64, out var cached))
+		Lazy<Texture> loading;
+		lock (_textures)
 		{
-			_textures[hash64] = (cached.Tex, CurrentFrame);
-			return cached.Tex;
+			if (_textures.TryGetValue(hash64, out var cached))
+			{
+				_textures[hash64] = (cached.Tex, CurrentFrame);
+				return cached.Tex;
+			}
+			if (_failedTextures.Contains(hash64))
+				return null;
+			// models read at the same time share a texture instead of decoding it twice
+			if (!_texturesLoading.TryGetValue(hash64, out loading))
+				_texturesLoading[hash64] = loading = new Lazy<Texture>(() => LoadTexture(hash64));
 		}
-		if (_failedTextures.Contains(hash64))
-			return null;
+		return loading.Value;
+	}
 
+	private Texture LoadTexture(ulong hash64)
+	{
 		long started=CacheAuditEnabled?System.Diagnostics.Stopwatch.GetTimestamp():0;
 		long benchStart=VantaBench.Stamp();
 		var tex = FileManager.TryLoadTextureByHash(hash64);
 		VantaBench.AddTime("texture.load",benchStart);
-		if(CacheAuditEnabled){auditTextureLoads++;auditTextureTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-started;}
-		if (tex != null && tex.Width >= 4 && tex.Height >= 4 && tex.Data != null && tex.Data.Length > 0)
+		lock (_textures)
 		{
-			EvictTexturesIfNeeded();
-			_textures[hash64] = (tex, CurrentFrame);
-		}
-		else
-		{
-			tex = null;
-			_failedTextures.Add(hash64);
+			if(CacheAuditEnabled){auditTextureLoads++;auditTextureTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-started;}
+			if (tex != null && tex.Width >= 4 && tex.Height >= 4 && tex.Data != null && tex.Data.Length > 0)
+			{
+				EvictTexturesIfNeeded();
+				_textures[hash64] = (tex, CurrentFrame);
+			}
+			else
+			{
+				tex = null;
+				_failedTextures.Add(hash64);
+			}
+			_texturesLoading.Remove(hash64);
 		}
 		return tex;
 	}
@@ -264,19 +287,72 @@ public partial class GTA6MapFileCache : StreamingCache
 			return existing;
 		if (_failedModels.Contains(modelId))
 			return null;
+		return Keep(modelId, LoadPiece(modelId, name, loadTextures));
+	}
 
-		if (!TryParseModelId(modelId, out var archiveName, out var offset, out var memberName))
+	/// <summary>Reads models on several threads and keeps them, so that <see cref="GetOrLoadPiece"/> has them at hand.
+	/// Call it from the streaming thread, which waits here.</summary>
+	public void Prefetch(IReadOnlyList<(string ModelId, string Name)> models, bool loadTextures)
+	{
+		if (models.Count < 2)
+		{
+			foreach (var (id, name) in models) GetOrLoadPiece(id, name, loadTextures);
+			return;
+		}
+		var pieces = new Piece[models.Count];
+		System.Threading.Tasks.Parallel.For(0, models.Count, ReadersInParallel, i => pieces[i] = LoadPiece(models[i].ModelId, models[i].Name, loadTextures));
+		for (int i = 0; i < pieces.Length; i++)
+			if (!IsKnown(models[i].ModelId)) Keep(models[i].ModelId, pieces[i]);
+	}
+
+	/// <summary>Some processors stay free for drawing.</summary>
+	internal static readonly System.Threading.Tasks.ParallelOptions ReadersInParallel = new() { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount * 2 / 3, 1, 8) };
+
+	private Piece Keep(string modelId, Piece piece)
+	{
+		if (piece == null)
 		{
 			_failedModels.Add(modelId);
 			return null;
 		}
+		EvictIfNeeded();
+		_pieces[modelId] = (piece, CurrentFrame);
+		return piece;
+	}
 
+	private (byte[] D1, byte[] D2, Dictionary<string, int> Members) ReadDictionary(Rpf9File rpf, string key, long offset)
+	{
+		Lazy<(byte[], byte[], Dictionary<string, int>)> data;
+		lock (_dictCache)
+		{
+			if (_dictCache.TryGetValue(key, out var known))
+			{
+				_dictCache[key] = (known.Data, CurrentFrame);
+			}
+			else
+			{
+				if (_dictCache.Count >= 16)
+					_dictCache.Remove(_dictCache.MinBy(kv => kv.Value.LastFrame).Key);
+				known.Data = new(() =>
+				{
+					var (d1, d2) = rpf.LoadResourceSegments(offset);
+					return (d1, d2, d1.Length > 0 ? Gta6DrawableDecoder.FindDictionaryMembers(d1) : new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase));
+				});
+				_dictCache[key] = (known.Data, CurrentFrame);
+			}
+			data = known.Data;
+		}
+		return data.Value;
+	}
+
+	/// <summary>Reads and builds a model; null when it cannot be read. Safe on several threads: only the caller keeps the result.</summary>
+	private Piece LoadPiece(string modelId, string name, bool loadTextures)
+	{
+		if (!TryParseModelId(modelId, out var archiveName, out var offset, out var memberName))
+			return null;
 		Rpf9File rpf = GetArchive(archiveName);
 		if (rpf == null)
-		{
-			_failedModels.Add(modelId);
 			return null;
-		}
 
 		try
 		{
@@ -286,35 +362,7 @@ public partial class GTA6MapFileCache : StreamingCache
 			Dictionary<string, int> dictMembers = null;
 			if (!string.IsNullOrEmpty(memberName))
 			{
-				string dictKey = $"{archiveName}@{offset:x}";
-				if (_dictCache.TryGetValue(dictKey, out var cachedDict))
-				{
-					d1 = cachedDict.D1;
-					d2 = cachedDict.D2;
-					dictMembers = cachedDict.Members;
-					_dictCache[dictKey] = (d1, d2, dictMembers, CurrentFrame);
-				}
-				else
-				{
-					(d1, d2) = rpf.LoadResourceSegments(offset);
-					dictMembers = d1.Length > 0 ? Gta6DrawableDecoder.FindDictionaryMembers(d1) : new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-					if (_dictCache.Count >= 16)
-					{
-						string oldestKey = null;
-						long oldestFrame = long.MaxValue;
-						foreach (var kv in _dictCache)
-						{
-							if (kv.Value.LastFrame < oldestFrame)
-							{
-								oldestFrame = kv.Value.LastFrame;
-								oldestKey = kv.Key;
-							}
-						}
-						if (oldestKey != null)
-							_dictCache.Remove(oldestKey);
-					}
-					_dictCache[dictKey] = (d1, d2, dictMembers, CurrentFrame);
-				}
+				(d1, d2, dictMembers) = ReadDictionary(rpf, $"{archiveName}@{offset:x}", offset);
 			}
 			else
 			{
@@ -322,10 +370,7 @@ public partial class GTA6MapFileCache : StreamingCache
 			}
 
 			if (d1.Length == 0 && d2.Length == 0)
-			{
-				_failedModels.Add(modelId);
 				return null;
-			}
 
 			long beforeDecode=CacheAuditEnabled?System.Diagnostics.Stopwatch.GetTimestamp():0;
 			VantaBench.AddTime("piece.read",benchRead);
@@ -334,12 +379,9 @@ public partial class GTA6MapFileCache : StreamingCache
 			long beforeBuild=CacheAuditEnabled?System.Diagnostics.Stopwatch.GetTimestamp():0;
 			VantaBench.AddTime("piece.decode",benchDecode);
 			long benchBuild=VantaBench.Stamp();
-			if(CacheAuditEnabled){auditReadTicks+=beforeDecode-started;auditDecodeTicks+=beforeBuild-beforeDecode;}
+			if(CacheAuditEnabled){System.Threading.Interlocked.Add(ref auditReadTicks,beforeDecode-started);System.Threading.Interlocked.Add(ref auditDecodeTicks,beforeBuild-beforeDecode);}
 			if (decoded == null || decoded.Geometries.Count == 0)
-			{
-				_failedModels.Add(modelId);
 				return null;
-			}
 
 			Func<ulong, Texture> texResolver = (loadTextures && FileManager != null && FileManager.TexturesByHash.Count > 0)
 				? TryGetTexture
@@ -348,10 +390,7 @@ public partial class GTA6MapFileCache : StreamingCache
 			var previewPalette = Gta6VehicleMaterialPreview.LoadPalette(rpf, offset);
 			Piece piece = Gta6DrawableDecoder.BuildPiece(decoded, texResolver, FileManager?.TexturesByHash, previewPalette);
 			if (piece == null)
-			{
-				_failedModels.Add(modelId);
 				return null;
-			}
 
 			if (_decodeEditableCollision && GTA6Map.EditableCollisionPreview.SupportsModel(modelId))
 				piece.Collider = Gta6BoundsDecoder.DecodeBounds(d1)?.ToEngineCollider(name);
@@ -359,14 +398,11 @@ public partial class GTA6MapFileCache : StreamingCache
 				piece.Collider = GTA6Map.DecodeDynamicPreviewBounds(modelId, Gta6BoundsDecoder.DecodeBounds(d1));
 
 			VantaBench.AddTime("piece.build_with_textures",benchBuild);
-			EvictIfNeeded();
-			_pieces[modelId] = (piece, CurrentFrame);
-			if(CacheAuditEnabled){long end=System.Diagnostics.Stopwatch.GetTimestamp();auditLoads++;auditPieceTicks+=end-started;auditBuildTicks+=end-beforeBuild;}
+			if(CacheAuditEnabled){long end=System.Diagnostics.Stopwatch.GetTimestamp();System.Threading.Interlocked.Increment(ref auditLoads);System.Threading.Interlocked.Add(ref auditPieceTicks,end-started);System.Threading.Interlocked.Add(ref auditBuildTicks,end-beforeBuild);}
 			return piece;
 		}
 		catch
 		{
-			_failedModels.Add(modelId);
 			return null;
 		}
 	}
@@ -439,6 +475,11 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 	private readonly Dictionary<string, (MapFile File, long LastFrame)> _interiorFileCache = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<int, PropInstance[]> _batchPropsCache = new();
 	private readonly Dictionary<string, Entity> _entityPool = new(StringComparer.Ordinal);
+	/// <summary>Entities of the prop batches (trees, street furniture), one place per instance.</summary>
+	private readonly Dictionary<int, Entity[]> _batchEntities = new();
+	private int _batchEntityCount;
+	private readonly List<(string ModelId, string Name)> _loadsNow = new();
+	private readonly HashSet<string> _loadsNowIds = new(StringComparer.OrdinalIgnoreCase);
 	private readonly HashSet<string> _activeFileIds = new(StringComparer.Ordinal);
 	private readonly List<(string Key, MapEntity Data, float Dist, float MaxDist, int Priority)> _pendingLoads = new();
 	private readonly List<(MapFile File, int Index, MapEntity Entity, float Dist, float Dist2d)>[] _tierBuckets =
@@ -802,12 +843,6 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 			var staleKeys = new List<string>();
 			foreach (var kv in _entityPool)
 			{
-				if (kv.Key.StartsWith("batch:", StringComparison.Ordinal))
-				{
-					if (Vector3.Distance(StreamPosition, kv.Value.Position) > cellSpan + 40f)
-						staleKeys.Add(kv.Key);
-					continue;
-				}
 				if (kv.Key.StartsWith("mlo:", StringComparison.Ordinal))
 				{
 					if (Vector3.Distance(StreamPosition, kv.Value.Position) > 160f)
@@ -827,6 +862,8 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 				_entityPool.Remove(k);
 			}
 		}
+		if (cellChanged)
+			DropFarBatches(cellSpan + 40f);
 
 		bool loadTextures = LoadTexturesSetting.GetBool();
 		int maxLoads = Math.Clamp(MaxLoadsPerUpdateSetting.GetInt(), 1, 256);
@@ -1118,6 +1155,8 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 					catch { insts = Array.Empty<PropInstance>(); }
 					_batchPropsCache[bi] = insts;
 				}
+				if (!_batchEntities.TryGetValue(bi, out var made))
+					_batchEntities[bi] = made = new Entity[insts.Length];
 				int instancesBefore = propInstancesSubmitted;
 				string batchModelId = b.ModelId.ToLowerInvariant();
 				bool hasVerifiedReplacement = batchModelId is UtilityPoleSlodModel or WoodFenceSlodModel;
@@ -1134,8 +1173,8 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 					if (d > bDist)
 						continue;
 
-					string pKey = $"batch:{bi}#{pi}";
-					if (!_entityPool.TryGetValue(pKey, out var ent))
+					var ent = made[pi];
+					if (ent == null)
 					{
 						Quaternion ori = inst.Rotation;
 						ori = ori.LengthSquared() > 1e-6f ? Quaternion.Normalize(ori) : Quaternion.Identity;
@@ -1156,7 +1195,8 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 							DisablePhysics = true,
 							LodDistMax = bDist
 						};
-						_entityPool[pKey] = ent;
+						made[pi] = ent;
+						_batchEntityCount++;
 					}
 					ent.CurrentDistance = d;
 					ent.StreamingDistance = d;
@@ -1182,13 +1222,23 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 				int c = a.Priority.CompareTo(b.Priority);
 				return c != 0 ? c : a.Dist.CompareTo(b.Dist);
 			});
-			for (; idx < _pendingLoads.Count && loadedUnique < maxLoads; idx++)
+			_loadsNow.Clear();
+			_loadsNowIds.Clear();
+			foreach (var item in _pendingLoads)
+			{
+				if (_loadsNow.Count >= maxLoads)
+					break;
+				if (!string.IsNullOrEmpty(item.Data.ModelId) && !Cache.IsKnown(item.Data.ModelId) && _loadsNowIds.Add(item.Data.ModelId))
+					_loadsNow.Add((item.Data.ModelId, item.Data.Name));
+			}
+			Cache.Prefetch(_loadsNow, loadTextures);
+			loadedUnique = _loadsNow.Count;
+			for (; idx < _pendingLoads.Count; idx++)
 			{
 				var item = _pendingLoads[idx];
-				bool wasKnown = Cache.IsKnown(item.Data.ModelId);
+				if (!Cache.IsKnown(item.Data.ModelId) && loadedUnique >= maxLoads)
+					break;
 				Piece piece = Cache.GetOrLoadPiece(item.Data.ModelId, item.Data.Name, loadTextures);
-				if (!wasKnown)
-					loadedUnique++;
 				if (piece != null)
 				{
 					if (item.Key.StartsWith("batch:", StringComparison.Ordinal) || item.Key.StartsWith("grass:", StringComparison.Ordinal))
@@ -1232,8 +1282,8 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 				SelectedEntities = StreamEntities.CurrentSet.Count,
 				CachedPieces = Cache.CachedPieceCount,
 				CachedTextures = Cache.CachedTextureCount,
-				StaticCache = Cache.InspectStaticCache(_entityPool.Values,StreamEntities.ActiveSet,StreamEntities.CurrentSet),
-				EntityPoolCount=_entityPool.Count,BatchInstanceCacheEntries=_batchPropsCache.Count,
+				StaticCache = Cache.InspectStaticCache(_entityPool.Values.Concat(_batchEntities.Values.SelectMany(x=>x).Where(x=>x!=null)),StreamEntities.ActiveSet,StreamEntities.CurrentSet),
+				EntityPoolCount=_entityPool.Count+_batchEntityCount,BatchInstanceCacheEntries=_batchPropsCache.Count,
 				BatchInstanceCacheItems=_batchPropsCache.Values.Sum(x=>(long)x.Length),
 				PassMs=(System.Diagnostics.Stopwatch.GetTimestamp()-passStart)*1000.0/System.Diagnostics.Stopwatch.Frequency,
 				GraphicsCache=Environment.GetEnvironmentVariable("VANTA_DIAGNOSTIC_STATIC_CACHE")=="1"?

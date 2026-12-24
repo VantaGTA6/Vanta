@@ -21,8 +21,8 @@ public partial class GTA6Map
 	public static Setting VegetationImpostorDistanceSetting = Settings.Register("GTA6Map.VegetationImpostorDistance", SettingType.Float, 1500f,
 		"Metres up to which vegetation impostors are drawn (also limited by GTA6Map.MaxDrawDistance)");
 
-	public static Setting ImpostorBakesPerUpdateSetting = Settings.Register("GTA6Map.ImpostorBakesPerUpdate", SettingType.Int, 3,
-		"Impostors baked per streaming pass (each reads and rasterises one tree model)");
+	public static Setting ImpostorBakesPerUpdateSetting = Settings.Register("GTA6Map.ImpostorsPerUpdate", SettingType.Int, 16,
+		"Impostors loaded per streaming pass, several at a time (from the disk cache, or rasterised from the tree model the first time)");
 
 	private sealed class ImpostorBatch
 	{
@@ -99,23 +99,30 @@ public partial class GTA6Map
 				_impostorOrder.Add((i, d));
 		}
 		_impostorOrder.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+		if (bakeBudget > 0)
+		{
+			var next = new List<(string, string)>();
+			foreach (var (index, _) in _impostorOrder)
+			{
+				var batch = _impostorBatches[index];
+				if (Cache.TryGetImpostor(batch.HdModelId, out _) || Cache.IsImpostorFailed(batch.HdModelId) || next.Exists(n => n.Item1 == batch.HdModelId))
+					continue;
+				if (next.Count == bakeBudget)
+				{
+					StreamUpdateRequest = true;
+					break;
+				}
+				next.Add((batch.HdModelId, batch.HdName));
+			}
+			baked = Cache.LoadImpostors(next);
+		}
 		foreach (var (index, _) in _impostorOrder)
 		{
 			var batch = _impostorBatches[index];
 			if (Cache.IsImpostorFailed(batch.HdModelId))
 				continue;
 			if (!Cache.TryGetImpostor(batch.HdModelId, out var piece))
-			{
-				if (baked >= bakeBudget)
-				{
-					StreamUpdateRequest = true;
-					continue;
-				}
-				baked++;
-				piece = Cache.GetOrBakeImpostor(batch.HdModelId, batch.HdName);
-				if (piece == null)
-					continue;
-			}
+				continue; // its turn comes in a later pass
 			if (batch.Instances == null)
 			{
 				try { batch.Instances = _dump.ReadProps(batch.Source); }
@@ -142,6 +149,29 @@ public partial class GTA6Map
 	}
 
 	private readonly List<(int Index, float Distance)> _impostorOrder = new();
+
+	/// <summary>Forgets the instances and entities of prop batches that left the loaded area.</summary>
+	private void DropFarBatches(float range)
+	{
+		foreach (int bi in _batchPropsCache.Keys)
+		{
+			var b = _propBatches[bi];
+			if (Vector3.Distance(StreamPosition, Vector3.Clamp(StreamPosition, b.BoundsMin, b.BoundsMax)) > range)
+			{
+				_batchPropsCache.Remove(bi);
+				if (_batchEntities.Remove(bi, out var gone))
+					foreach (var e in gone)
+						if (e != null) _batchEntityCount--;
+			}
+			else if (_batchEntities.TryGetValue(bi, out var made))
+				for (int i = 0; i < made.Length; i++)
+					if (made[i] != null && Vector3.Distance(StreamPosition, made[i].Position) > range)
+					{
+						made[i] = null;
+						_batchEntityCount--;
+					}
+		}
+	}
 
 	private static Matrix4x4 InstanceTransform(PropInstance inst)
 	{

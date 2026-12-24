@@ -13,10 +13,10 @@ public partial class GTA6MapFileCache
 {
 	private readonly Dictionary<string, Piece> _impostors = new(StringComparer.OrdinalIgnoreCase);
 	private readonly HashSet<string> _failedImpostors = new(StringComparer.OrdinalIgnoreCase);
-	private readonly Dictionary<ulong, (byte[] Rgba, int Width, int Height)?> _bakeTextures = new();
+	private readonly System.Collections.Concurrent.ConcurrentDictionary<ulong, Lazy<(byte[] Rgba, int Width, int Height)?>> _bakeTextures = new();
 
 	/// <summary>Bumped when the bake changes, so old disk caches are not reused.</summary>
-	internal const int ImpostorBakeVersion = 1;
+	internal const int ImpostorBakeVersion = 2;
 
 	/// <summary>Disk cache folder of baked impostors; null disables it.</summary>
 	public static string ImpostorCacheDirectory { get; set; } = DefaultImpostorCacheDirectory();
@@ -39,6 +39,28 @@ public partial class GTA6MapFileCache
 
 	public bool IsImpostorFailed(string modelId) => _failedImpostors.Contains(modelId ?? "");
 
+	/// <summary>Loads or bakes several impostors on several threads; returns how many were asked for.
+	/// Call it from the streaming thread, which waits here.</summary>
+	public int LoadImpostors(IReadOnlyList<(string ModelId, string Name)> models)
+	{
+		var pieces = new Piece[models.Count];
+		if (_bakeTextures.Count > 32)
+			_bakeTextures.Clear();
+		System.Threading.Tasks.Parallel.For(0, models.Count, ReadersInParallel, i => pieces[i] = LoadImpostor(models[i].ModelId, models[i].Name));
+		for (int i = 0; i < pieces.Length; i++)
+			KeepImpostor(models[i].ModelId, pieces[i]);
+		return models.Count;
+	}
+
+	private Piece KeepImpostor(string modelId, Piece piece)
+	{
+		if (piece == null)
+			_failedImpostors.Add(modelId);
+		else
+			_impostors[modelId] = piece;
+		return piece;
+	}
+
 	/// <summary>The impostor piece of an HD vegetation model: from memory, the disk cache, or a new bake
 	/// (reads and decodes the model and its albedo textures). Null when the model cannot be baked.</summary>
 	public Piece GetOrBakeImpostor(string modelId, string name)
@@ -47,8 +69,11 @@ public partial class GTA6MapFileCache
 			return null;
 		if (_impostors.TryGetValue(modelId, out var cached))
 			return cached;
-		if (_failedImpostors.Contains(modelId))
-			return null;
+		return _failedImpostors.Contains(modelId) ? null : KeepImpostor(modelId, LoadImpostor(modelId, name));
+	}
+
+	private Piece LoadImpostor(string modelId, string name)
+	{
 		Piece piece = null;
 		try
 		{
@@ -71,10 +96,6 @@ public partial class GTA6MapFileCache
 		{
 			piece = null;
 		}
-		if (piece == null)
-			_failedImpostors.Add(modelId);
-		else
-			_impostors[modelId] = piece;
 		return piece;
 	}
 
@@ -89,12 +110,8 @@ public partial class GTA6MapFileCache
 		if (d1.Length == 0 && d2.Length == 0)
 			return null;
 		var decoded = Gta6DrawableDecoder.DecodeDrawable(d1, d2, string.IsNullOrEmpty(name) ? modelId : name);
-		if (_bakeTextures.Count > 32)
-			_bakeTextures.Clear();
-		return Gta6ImpostorBaker.Bake(decoded, hash =>
+		return Gta6ImpostorBaker.Bake(decoded, asked => _bakeTextures.GetOrAdd(asked, hash => new Lazy<(byte[], int, int)?>(() =>
 		{
-			if (_bakeTextures.TryGetValue(hash, out var known))
-				return known;
 			(byte[], int, int)? result = null;
 			var tex = TryGetTexture(hash);
 			if (tex != null)
@@ -107,9 +124,8 @@ public partial class GTA6MapFileCache
 				}
 				catch (Exception ex) when (ex is NotSupportedException or InvalidDataException or ArgumentException or IndexOutOfRangeException) { }
 			}
-			_bakeTextures[hash] = result;
 			return result;
-		});
+		})).Value);
 	}
 
 	private string ImpostorDiskPath(string modelId)
@@ -117,9 +133,10 @@ public partial class GTA6MapFileCache
 		if (ImpostorCacheDirectory == null || !TryParseModelId(modelId, out var archiveName, out _, out _))
 			return null;
 		var rpf = GetArchive(archiveName);
-		if (rpf?.Path == null || !File.Exists(rpf.Path))
+		string file = rpf?.GetPhysicalFilePath(); // Path is relative to the game folder
+		if (file == null || !File.Exists(file))
 			return null;
-		var info = new FileInfo(rpf.Path);
+		var info = new FileInfo(file);
 		string key = $"{ImpostorBakeVersion}|{modelId.ToLowerInvariant()}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
 		string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)), 0, 12).ToLowerInvariant();
 		return Path.Combine(ImpostorCacheDirectory, hash + ".bin");
@@ -151,7 +168,12 @@ public partial class GTA6MapFileCache
 		w.Write(atlas.Width); w.Write(atlas.Height);
 		w.Write(atlas.HalfWidth); w.Write(atlas.MinZ); w.Write(atlas.MaxZ); w.Write(atlas.Coverage);
 		w.Write(atlas.Rgba.Length);
-		w.Write(atlas.Rgba);
+		using var packed = new MemoryStream();
+		using (var z = new System.IO.Compression.DeflateStream(packed, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+			z.Write(atlas.Rgba);
+		w.Write((int)packed.Length);
+		packed.Position = 0;
+		packed.CopyTo(stream);
 		w.Write(ImpostorMagic);
 	}
 
@@ -181,9 +203,15 @@ public partial class GTA6MapFileCache
 		int n = r.ReadInt32();
 		if (atlas.Width is < 4 or > 4096 || atlas.Height is < 4 or > 4096 || n != atlas.Width * atlas.Height * 4)
 			throw new InvalidDataException("bad impostor size");
-		atlas.Rgba = r.ReadBytes(n);
-		if (atlas.Rgba.Length != n || r.ReadUInt32() != ImpostorMagic)
+		int size = r.ReadInt32();
+		if (size is < 0 or > 64 * 1024 * 1024)
+			throw new InvalidDataException("bad impostor size");
+		var packed = r.ReadBytes(size);
+		if (packed.Length != size || r.ReadUInt32() != ImpostorMagic)
 			throw new InvalidDataException("truncated impostor");
+		atlas.Rgba = new byte[n];
+		using (var z = new System.IO.Compression.DeflateStream(new MemoryStream(packed), System.IO.Compression.CompressionMode.Decompress))
+			z.ReadExactly(atlas.Rgba);
 		return atlas;
 	}
 }

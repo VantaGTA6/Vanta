@@ -19,6 +19,8 @@ public partial class GTA6Map
 	private readonly HashSet<int> _failedGrassBatches = new();
 	private readonly Dictionary<int, Entity> _grassFarEntities = new();
 
+	public static Setting GrassSetting = Settings.Register("GTA6Map.Grass", SettingType.Bool, true, "Show the grass");
+
 	public static Setting GrassFarDensitySetting = Settings.Register("GTA6Map.GrassFarDensity", SettingType.Float, 0.5f,
 		"Share of grass instances kept in the far half of the grass range (1 = all, the old behaviour)");
 
@@ -65,6 +67,8 @@ public partial class GTA6Map
 	private (int InRange, int Submitted, int Instances) StreamGrass(Vector3 camera, float maxDrawDistance)
 	{
 		int inRange = 0, submitted = 0, instances = 0;
+		if (!GrassSetting.GetBool())
+			return (0, 0, 0);
 		for (int i = 0; i < _grassBatches.Count; i++)
 		{
 			var source = _grassBatches[i];

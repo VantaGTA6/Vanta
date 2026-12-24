@@ -77,7 +77,33 @@ public partial class MainForm
 		AddMapSubCommand(blender, "Exportar área ao redor da câmera para Blender…", state => ExportBlenderSceneAsync(state, area: true));
 		AddMapSubCommand(blender, "Importar alterações do Blender…", ImportBlenderSceneAsync);
 		items.Add(blender);
+
+		var show = new ToolStripMenuItem("Mostrar no mapa");
+		foreach (var (text, name) in new[] { ("Luzes do mapa", "GTA6Map.MapLights"), ("Grama", "GTA6Map.Grass"), ("Árvores distantes", "GTA6Map.VegetationImpostors") })
+		{
+			var item = new ToolStripMenuItem(text);
+			item.Click += async (_, _) => await ToggleMapLayerAsync(name, !item.Checked);
+			show.DropDownItems.Add(item);
+			show.DropDownOpening += (_, _) => item.Checked = bool.TryParse(Setting.Get(name), out bool on) && on;
+		}
+		items.Add(show);
 		UpdateMapSnappingChecks();
+	}
+
+	/// <summary>Turns a layer of the map on or off and has the map stream again, so that it shows at once.</summary>
+	private async Task ToggleMapLayerAsync(string setting, bool on)
+	{
+		Setting.Set(setting, on.ToString());
+		try
+		{
+			await OnMapEditorThreadAsync(editor =>
+			{
+				if (editor.CurrentLevel is StreamingLevelBase level)
+					level.StreamUpdateRequest = true;
+				return true;
+			});
+		}
+		catch (Exception ex) { ShowMapProjectError(ex); }
 	}
 
 	private void AddMapSubCommand(ToolStripMenuItem parent, string text, Func<MapEditorState, Task> action)
