@@ -101,12 +101,14 @@ public sealed class WeaponLoader
         return root;
     }
 
+    /// <summary>Colour picture of each geometry (splits the numbered geometries in place), or null without the material library.</summary>
+    Dictionary<string, Texture>? Pictures(WeaponAssemblyResult r) => Materials?.Invoke() is { } lib
+        ? (_colours ??= new SurfaceColours(TextureResolver, TexturesByHash)).Weapon(r.Drawable, lib.WeaponColours) : null;
+
     /// <summary>The viewer's piece of an assembled weapon (normal material path, bind pose).</summary>
     public PiecePack Preview(WeaponAssemblyResult r)
     {
-        Dictionary<string, Texture>? pictures = null;
-        if (Materials?.Invoke() is { } lib)
-            pictures = (_colours ??= new SurfaceColours(TextureResolver, TexturesByHash)).Weapon(r.Drawable, lib.WeaponColours);
+        var pictures = Pictures(r);
         var piece = Gta6DrawableDecoder.BuildPiece(r.Drawable, TextureResolver, TexturesByHash, geometryAlbedo: g => pictures?.GetValueOrDefault(g.Name)!)
             ?? throw new InvalidDataException("The material builder returned no piece.");
         SeeThrough.DrawAfterSky(piece);
@@ -128,9 +130,11 @@ public sealed class WeaponLoader
         string dir = Path.Combine(folder, safe);
         Directory.CreateDirectory(dir);
         string glb = Path.Combine(dir, safe + ".glb");
+        var pictures = Pictures(r);
         var stats = Gta6GltfConverter.ExportGlb(r.Drawable, glb, new Gta6GltfConverter.GlbExportOptions
         {
             Skin = true, TexturePng = TexturePng, TexturesByHash = TexturesByHash,
+            GeometryPicture = g => pictures?.GetValueOrDefault(g.Name)!,
             SceneExtras = new Dictionary<string, object>
             {
                 ["weapon"] = model,

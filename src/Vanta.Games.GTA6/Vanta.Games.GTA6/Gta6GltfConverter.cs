@@ -85,6 +85,11 @@ public static class Gta6GltfConverter
         /// colour (vehicle stickers); 0 = the material as it is.
         /// </summary>
         public Func<int, ulong> ShaderBaseColour { get; init; }
+        /// <summary>
+        /// Optional finished picture per geometry (<see cref="SurfaceColours"/>: garment and weapon colours), written as the
+        /// base colour in place of the shader's shade map; geometries of one shader with different pictures get a material each.
+        /// </summary>
+        public Func<Gta6DecodedGeometry, Vanta.Core.Engine.Texture> GeometryPicture { get; init; }
         /// <summary>Optional extras per material (shader index), merged into the material's extras.</summary>
         public Func<int, Dictionary<string, object>> MaterialExtras { get; init; }
         /// <summary>Optional extra nodes of the scene: (name, model-space position in RAGE Z-up, extras), e.g. lamps.</summary>
@@ -319,6 +324,48 @@ public static class Gta6GltfConverter
                 }
         }
 
+        // ---- Pictures of single geometries: a copy of the shader's material with its own base colour
+        var pictureImage = new Dictionary<Vanta.Core.Engine.Texture, int>();
+        var pictureMaterial = new Dictionary<(int Shader, int Texture), int>();
+        int PictureMaterial(Gta6DecodedGeometry g)
+        {
+            if (opt.GeometryPicture?.Invoke(g) is not { } picture) return -1;
+            if (!pictureImage.TryGetValue(picture, out int tex))
+            {
+                tex = -1;
+                try
+                {
+                    byte[] rgba = Vanta.Core.Utilities.DDSIO.GetPixels(picture, 0);
+                    for (int i = 0; i + 3 < rgba.Length; i += 4) (rgba[i], rgba[i + 2]) = (rgba[i + 2], rgba[i]);
+                    byte[] png = Vanta.Games.GTA6.Export.Gta6Png.Encode(rgba, picture.Width, picture.Height);
+                    string file = "colour_" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(png), 0, 8).ToLowerInvariant();
+                    Directory.CreateDirectory(Path.Combine(glbDir, texFolder));
+                    File.WriteAllBytes(Path.Combine(glbDir, texFolder, file + ".png"), png);
+                    images.Add(new Dictionary<string, object> { ["uri"] = $"{texFolder}/{file}.png", ["name"] = file });
+                    textures.Add(new Dictionary<string, object> { ["source"] = images.Count - 1, ["sampler"] = 0 });
+                    tex = textures.Count - 1;
+                }
+                catch (Exception ex) { warnings.Add($"{g.Name}: colour picture not written ({ex.Message})"); }
+                pictureImage[picture] = tex;
+            }
+            if (tex < 0) return -1;
+            if (pictureMaterial.TryGetValue((g.ShaderIndex, tex), out int m)) return m;
+            var mat = new Dictionary<string, object>(materials[matMap[g.ShaderIndex]]);
+            mat["name"] = $"{mat.GetValueOrDefault("name")}_c{pictureMaterial.Count}";
+            mat["pbrMetallicRoughness"] = new Dictionary<string, object>((Dictionary<string, object>)mat["pbrMetallicRoughness"])
+            {
+                ["baseColorTexture"] = new Dictionary<string, object> { ["index"] = tex },
+            };
+            if (SeeThrough.IsClearLens(g.Name) && mat.GetValueOrDefault("alphaMode") is "BLEND")
+                ((Dictionary<string, object>)mat["pbrMetallicRoughness"])["baseColorFactor"] = new[] { 1f, 1f, 1f, SeeThrough.ClearLensOpacity };
+            mat["extras"] = new Dictionary<string, object>((Dictionary<string, object>)mat["extras"])
+            {
+                ["base_colour"] = "the item's colours over its shade map, as in the Vanta preview",
+            };
+            materials.Add(mat);
+            return pictureMaterial[(g.ShaderIndex, tex)] = materials.Count - 1;
+        }
+
         // ---- Meshes
         int totalVerts = 0, totalTris = 0, skinnedMeshes = 0;
         var meshNodes = new List<int>();
@@ -326,6 +373,7 @@ public static class Gta6GltfConverter
         {
             int vc = g.Positions.Length;
             if (vc == 0 || g.Indices.Length < 3) continue;
+            int ownMaterial = PictureMaterial(g);
 
             byte[] posBuf = new byte[vc * 12];
             Vector3 mn = new(float.PositiveInfinity), mx = new(float.NegativeInfinity);
@@ -406,7 +454,7 @@ public static class Gta6GltfConverter
                 }
                 // Tint: palette entry = vertex colour blue, row 0 (the default tint),
                 // sRGB -> linear, alpha 255; an index past the palette is white.
-                else if (paletteByShader.TryGetValue(g.ShaderIndex, out var pal))
+                else if (ownMaterial < 0 && paletteByShader.TryGetValue(g.ShaderIndex, out var pal))
                 {
                     byte[] tBuf = new byte[vc * 4];
                     for (int i = 0; i < vc; i++)
@@ -447,7 +495,7 @@ public static class Gta6GltfConverter
                 ["attributes"] = attrs,
                 ["indices"] = idxAcc,
                 ["mode"] = 4,
-                ["material"] = matMap[g.ShaderIndex],
+                ["material"] = ownMaterial >= 0 ? ownMaterial : matMap[g.ShaderIndex],
             };
             string meshName = string.IsNullOrEmpty(g.Name) ? $"g{g.GeomIndex:D2}_sh{g.ShaderIndex:D2}" : g.Name;
             meshes.Add(new Dictionary<string, object> { ["name"] = meshName, ["primitives"] = new[] { prim } });

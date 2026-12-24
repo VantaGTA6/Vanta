@@ -275,9 +275,11 @@ public sealed class NativePedLoader
                 ["assembled_by"] = "Vanta native ped assembly",
             };
         foreach (var kv in extras ?? new Dictionary<string, object>()) sceneExtras[kv.Key] = kv.Value;
+        var pictures = Colours.Ped(assembled.Drawable, assembled.ShaderParts);
         var stats = Gta6GltfConverter.ExportGlb(assembled.Drawable, glb, new Gta6GltfConverter.GlbExportOptions
         {
             Skin = true, TexturePng = TexturePng, TexturesByHash = TexturesByHash, Animation = animation,
+            GeometryPicture = g => pictures.GetValueOrDefault(g.Name)!,
             SceneExtras = sceneExtras,
         });
         var sb = new StringBuilder();
