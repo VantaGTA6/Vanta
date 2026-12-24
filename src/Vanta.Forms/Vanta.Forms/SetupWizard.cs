@@ -272,8 +272,8 @@ public static class SetupWizard
 			{
 				state = new GameIndexState(false, "Cannot read the index folder: " + ex.Message, Array.Empty<string>());
 			}
-			row.State.Text = (state.Complete ? "OK: " : string.Empty) + state.Summary + (state.Complete ? string.Empty :
-				"\nWithout it the archives still open, but names, peds, vehicles, cutscenes, text tables and the map are limited.");
+			row.State.Text = (state.Complete ? "OK: " : string.Empty) + Lang.T(state.Summary) + (state.Complete ? string.Empty :
+				"\n" + Lang.T("Without it the archives still open, but names, peds, vehicles, cutscenes, text tables and the map are limited."));
 			Theme.SetRole(row.State, state.Complete ? ThemeRole.Ok : ThemeRole.Muted);
 			row.BuildButton.Text = state.Complete ? "Check again" : "Build index";
 		}
@@ -303,6 +303,7 @@ public static class SetupWizard
 				if (now - Interlocked.Read(ref lastUi) < 200) return;
 				Interlocked.Exchange(ref lastUi, now);
 				int permille = total > 0 ? (int)Math.Clamp(done * 1000 / total, 0, 1000) : 0;
+				what = Lang.T(what);
 				string text = total > 1 ? $"{what} ({permille / 10.0:F1}%)" : what;
 				Post(() => { row.Bar.Value = permille; row.Activity.Text = text; });
 			};
@@ -411,11 +412,11 @@ public static class SetupWizard
 				SetupPaths.Status.Invalid => "Problem: ",
 				_ => string.Empty,
 			};
-			string text = prefix + detail;
+			string text = Lang.T(prefix.Trim()) + (prefix.Length > 0 ? " " : "") + Lang.T(detail);
 			string env = variable == null ? null : SetupPaths.EnvironmentOverride(variable);
 			if (env != null)
 			{
-				text += "\nThe environment variable " + variable + " is set and takes precedence: " + env;
+				text += "\n" + Lang.T("The environment variable " + variable + " is set and takes precedence: " + env);
 			}
 			label.Text = text;
 			Theme.SetRole(label, status switch
@@ -440,7 +441,7 @@ public static class SetupWizard
 			if (game.ShortName == "GTA6" && SetupPaths.EnvironmentOverride(SetupPaths.GameDirVariable) is { } env &&
 				!string.Equals(env, folder, StringComparison.OrdinalIgnoreCase))
 			{
-				status.Text += "\nThe environment variable " + SetupPaths.GameDirVariable + " is also set: " + env;
+				status.Text += "\n" + Lang.T("The environment variable " + SetupPaths.GameDirVariable + " is also set: " + env);
 			}
 		}
 
@@ -460,7 +461,7 @@ public static class SetupWizard
 		{
 			using var dialog = new FolderBrowserDialog
 			{
-				Description = description,
+				Description = Lang.T(description),
 				UseDescriptionForTitle = true,
 				ShowNewFolderButton = false,
 			};
@@ -478,7 +479,7 @@ public static class SetupWizard
 		private void SaveAndClose()
 		{
 			var badOptional = new List<string>();
-			if (SetupPaths.CheckDumpsFolder(_dumpsBox.Text, out _) == SetupPaths.Status.Invalid) badOptional.Add("the imported dumps folder");
+			if (SetupPaths.CheckDumpsFolder(_dumpsBox.Text, out _) == SetupPaths.Status.Invalid) badOptional.Add(Lang.T("the imported dumps folder"));
 			if (badOptional.Count > 0)
 			{
 				if (MessageBox.Show(this,

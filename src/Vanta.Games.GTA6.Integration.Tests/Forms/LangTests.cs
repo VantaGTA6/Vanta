@@ -77,6 +77,47 @@ public class LangTests
 		Assert.True(n >= 28);
 	}
 
+	[Fact]
+	public void The_setup_window_is_all_in_Portuguese()
+	{
+		foreach (var step in Integration.Index.IndexBuilder.Steps)
+			Assert.True(Pt(step.Name) != step.Name, step.Name);
+		foreach (var s in new[]
+		{
+			"[1/16] common.rpf: scan", "[1/16] common.rpf: names", "Finished.", "Not set (optional).", "Found names.json, map.", "Built: 16 archives and 12 tables.",
+			"Not built yet. 0 of 16 archives and 0 of 12 tables built.", "3 of 16 archives and 1 of 12 tables built.", new Integration.Index.Gta6Indexer().Description,
+		})
+			Assert.True(Pt(s) != s, s);
+
+		var english = new List<string>();
+		Exception failed = null;
+		var t = new Thread(() =>
+		{
+			string before = Lang.Current;
+			try
+			{
+				Lang.Use(Lang.Portuguese);
+				var type = typeof(Vanta.Forms.SetupWizard).GetNestedType("SetupWizardForm", BindingFlags.NonPublic);
+				using var form = (Form)Activator.CreateInstance(type, new List<Vanta.Core.Engine.Game> { new GTA6Game() });
+				var words = new Regex(@"\b(the|your|folder|with|and|is|of|not|index|game|required)\b", RegexOptions.IgnoreCase);
+				void Walk(Control c)
+				{
+					// "uma pasta index ou map" is a folder name
+					if (c is Form or Label or ButtonBase or GroupBox && words.IsMatch(c.Text.Replace("pasta index", ""))) english.Add(c.Text);
+					foreach (Control child in c.Controls) Walk(child);
+				}
+				Walk(form);
+			}
+			catch (Exception e) { failed = e; }
+			finally { Lang.Use(before); }
+		});
+		t.SetApartmentState(ApartmentState.STA);
+		t.Start();
+		t.Join();
+		Assert.Null(failed);
+		Assert.Empty(english);
+	}
+
 	[Theory]
 	[InlineData("en", "pt-BR", "en")]
 	[InlineData("pt", "en-US", "pt")]
