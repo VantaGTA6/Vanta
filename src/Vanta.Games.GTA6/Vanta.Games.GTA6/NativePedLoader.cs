@@ -15,15 +15,33 @@ namespace Vanta.Games.GTA6;
 /// Native ped data path: list (catalog), look (wardrobe outfits), parts (archive entries, LOD ranking, own bones),
 /// assembly, preview and in-process export (GLB + strand hair GLB). Needs the game's packs.rpf and Vanta's index
 /// (packs.json, data.json and the ped tables ped_models.json, texture_users.jsonl.gz, asset_drawables.json, built by
-/// the setup's Build index). Strand hair also needs hair_links.json, which only an imported dumps index has: the exact
-/// asset -> groom links come from the archive's encrypted table of contents.
+/// the setup's Build index). Which grooms are a character's hair is worked out from names and archive order
+/// (<see cref="HairLinker"/>, kept beside the index); an imported hair_links.json is used instead when there is one.
 /// </summary>
 public sealed class NativePedLoader
 {
     public Rpf9File Packs { get; }
     public PedIntegration Ped { get; }
     public PedPackIndex Index { get; }
-    public HairLinks? Hair { get; }
+    /// <summary>The hair asset to groom links; worked out on first use when none were imported (some seconds, once per index).</summary>
+    public HairLinks? Hair
+    {
+        get
+        {
+            lock (_hairLock)
+            {
+                if (_hair is not null || _hairTried) return _hair;
+                _hairTried = true;
+                try { if (Ped.GameDir is { } dir && Ped.IndexFile("packs.json") is { } packs) _hair = HairLinker.Open(dir, packs); }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or AggregateException) { _hairError = ex.GetBaseException().Message; }
+                return _hair;
+            }
+        }
+    }
+    readonly object _hairLock = new();
+    HairLinks? _hair;
+    bool _hairTried;
+    string? _hairError;
     public Func<ulong, Texture>? TextureResolver { get; init; }
     public Func<ulong, byte[]>? TexturePng { get; init; }
     public IReadOnlyDictionary<ulong, Rpf9FileEntry>? TexturesByHash { get; init; }
@@ -37,7 +55,7 @@ public sealed class NativePedLoader
 
     NativePedLoader(Rpf9File packs, PedIntegration ped, PedPackIndex index, HairLinks? hair)
     {
-        Packs = packs; Ped = ped; Index = index; Hair = hair;
+        Packs = packs; Ped = ped; Index = index; _hair = hair;
     }
 
     /// <summary>The loader, or null with the reason (no game folder, no archive index ...).</summary>
@@ -81,6 +99,7 @@ public sealed class NativePedLoader
     {
         var look = Ped.LoadLook(model);
         PutFaces(look);
+        PutBodySkins(look);
         return look;
     }
 
@@ -103,6 +122,52 @@ public sealed class NativePedLoader
         if (borrowed) look.Note = (look.Note is null ? "" : look.Note + " ") + "The game files name no face picture for this head: that of a head of the same kind stands in.";
     }
     HeadSkins? _faces;
+
+    /// <summary>Skin for the default hands and feet: that of a listed ped of the same body and, when there is one, the same ethnicity code.</summary>
+    void PutBodySkins(Look look)
+    {
+        if (TexturesByHash is null) return;
+        bool Bare(LookPart p) => p.Slot is "body upper" or "body lower" && !p.Skins.Any(Stored);
+        bool Stored((string Albedo, string Normal) s) =>
+            ulong.TryParse(s.Albedo, System.Globalization.NumberStyles.HexNumber, null, out var h) && TexturesByHash.ContainsKey(h);
+        foreach (var o in look.Outfits)
+        {
+            var bare = o.Parts.Where(Bare).ToList();
+            if (bare.Count == 0) continue;
+            var code = o.Parts.FirstOrDefault(p => p.Slot == "head") is { } head ? HeadSkins.CodeOf(head.Drawable)?.Code : null;
+            foreach (var p in bare)
+            {
+                if (!_bodySkins.TryGetValue((p.Drawable, code), out var skin))
+                    _bodySkins[(p.Drawable, code)] = skin = BorrowSkin(p.Drawable, code, Stored);
+                if (skin.Count > 0) p.Skins = skin;
+            }
+        }
+    }
+    readonly Dictionary<(string Drawable, string? Code), List<(string Albedo, string Normal)>> _bodySkins = new();
+
+    /// <summary>Peds read, at most, to find a skin.</summary>
+    const int SkinSearch = 40;
+
+    List<(string Albedo, string Normal)> BorrowSkin(string drawable, string? code, Func<(string, string), bool> stored)
+    {
+        string fit = drawable.Split('_').FirstOrDefault(PedLook.IsFit) ?? "";
+        List<(string, string)>? other = null;
+        int read = 0;
+        foreach (var e in Catalog().Where(e => e.Source == NativePedSource.OutfitList))
+        {
+            if (Index.DrawableNames.FirstOrDefault(n => n.StartsWith(e.Model + "_head_", StringComparison.Ordinal)) is not { } own
+                || HeadSkins.CodeOf(own) is not { } c || !c.Code.StartsWith(fit, StringComparison.Ordinal)) continue;
+            if (other is not null && c.Code != code) continue;
+            if (++read > SkinSearch) break;
+            Look look;
+            try { look = Ped.LoadLook(e.Model); } catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException or InvalidDataException) { continue; }
+            var found = look.Outfits.SelectMany(o => o.Parts).FirstOrDefault(p => p.Drawable == drawable && p.Skins.Any(stored))?.Skins;
+            if (found is null) continue;
+            if (c.Code == code) return found;
+            other ??= found;
+        }
+        return other ?? new();
+    }
 
     public (Gta6DecodedDrawable Drawable, List<PedOwnBone> Own) Decode(long offset, string name)
     {
@@ -223,7 +288,8 @@ public sealed class NativePedLoader
     {
         var pieces = new List<HairPiece>();
         var report = new List<string>();
-        if (Hair is null) { report.Add("no strand hair: the hair links (hair_links.json) need the encrypted archive table and can only come from an imported dumps index"); return (pieces, report); }
+        if (!components.Any(x => x.Part.Strands && x.Enabled)) return (pieces, report);
+        if (Hair is null) { report.Add("no strand hair: the links between hair and grooms could not be worked out" + (_hairError is null ? "" : $" ({_hairError})")); return (pieces, report); }
         var seen = new HashSet<long>();
         var presets = components.Any(x => x.Part.Strands && x.Enabled) ? HairColours() : null;
         if (presets is null && components.Any(x => x.Part.Strands && x.Enabled)) report.Add($"hair colour: stand-in ({HairPresetsError})");

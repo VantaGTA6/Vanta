@@ -270,6 +270,14 @@ public static class PedAssembler
                 merged.EmbeddedTextures[h] = tex;
             }
 
+            // no layer data: what the garments over this part cover is found by shape
+            var over = new PedCover.Surface();
+            if (options.ApplyHides && c.Part.Layer is null)
+                foreach (var o in used)
+                    if (!ReferenceEquals(o.Component, c) && PedCover.IsOver(o.Component.Part.Slot, c.Part.Slot))
+                        foreach (var g in o.Drawable.Geometries.Where(g => g.LodIndex == 0)) over.Add(g.Positions, g.Normals, g.Indices);
+            int underShape = 0;
+
             int unresolved = 0, verts = 0, tris = 0, gi = 0;
             var onWrist = OnWrist(skel, own, notes);
             foreach (var g0 in geoms)
@@ -293,6 +301,11 @@ public static class PedAssembler
                     idx = PedHides.Cull(g.Indices, g.Regions, crossTable, selfTable, out int dropped);
                     hidden += dropped;
                 }
+                if (!over.IsEmpty)
+                {
+                    idx = PedCover.Cull(g.Positions, g.Normals, idx, over, out int dropped);
+                    underShape += dropped;
+                }
                 merged.Geometries.Add(Copy(g, $"{d.Name}/geom{gi:00}", shaderMap[g.ShaderIndex], pal, idx));
                 verts += g.Positions.Length;
                 tris += idx.Length / 3;
@@ -302,10 +315,11 @@ public static class PedAssembler
             if (!masks.IsEmpty)
                 notes.Add($"covered by worn parts: {hidden} triangle(s) hidden ({masks.Cross.Count} cross-layer mask(s) on layer {c.Part.Layer}, {masks.Self.Count} self mask(s))"
                     + (noRegions > 0 ? $"; {noRegions} geometr{(noRegions == 1 ? "y has" : "ies have")} no region stream" : ""));
+            if (underShape > 0) notes.Add($"no layer data: {underShape} triangle(s) under the garments over it are not drawn (by shape)");
             if (c.Part.Skins.Count > 0) notes.Add($"{c.Part.Skins.Count} skin texture set(s) listed (the first painted one is the colour)");
             if (c.Part.Tint is { } pt) notes.Add($"wardrobe tint {pt.Spec}{(pt.PaletteName is null ? "" : $" ({pt.PaletteName})")}");
             res.Parts.Add(new PedAssemblyPartReport(d.Name, c.Part.Slot, c.Evidence, c.EvidenceText, geoms.Count, verts, tris,
-                own?.Count ?? 0, added, unresolved, c.TintRow, tintRows, notes) { HiddenTriangles = hidden });
+                own?.Count ?? 0, added, unresolved, c.TintRow, tintRows, notes) { HiddenTriangles = hidden + underShape });
             if (unresolved > 0) res.Warnings.Add($"{d.Name}: {unresolved} vertex influence(s) name a bone that is in no skeleton (dropped; weight given to the largest kept influence)");
             partIndex++;
         }

@@ -62,6 +62,28 @@ public sealed class PackEntries : IDisposable
         return n == o.Length ? o : o[..n];
     }
 
+    /// <summary>The first <paramref name="count"/> bytes of the entry's first stream (fewer when it is shorter).</summary>
+    public byte[] Head(IndexEntry e, int count)
+    {
+        if (e.Streams.Count == 0 || count <= 0) return Array.Empty<byte>();
+        long off = e.Streams[0][0], cs = e.Streams[0][1], us = e.Streams[0][2];
+        if (cs == us) return ReadRaw(off, Math.Min(count, cs));
+        var o = new byte[Math.Min(count, us)];
+        // packed bytes to read: enough for data that hardly shrinks, all of them when that was not enough
+        for (long take = Math.Min(cs, o.Length + 4096L); ; take = cs)
+        {
+            int n = 0;
+            try
+            {
+                using var z = new ZLibStream(new MemoryStream(ReadRaw(off, take)), CompressionMode.Decompress);
+                while (n < o.Length && z.Read(o, n, o.Length - n) is var k && k > 0) n += k;
+            }
+            catch (InvalidDataException) { }
+            if (n == o.Length) return o;
+            if (take == cs) return o[..n];
+        }
+    }
+
     /// <summary>Every stream of the entry, back to back.</summary>
     public byte[] Read(IndexEntry e)
     {
