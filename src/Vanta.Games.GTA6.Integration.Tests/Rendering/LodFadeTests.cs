@@ -42,6 +42,16 @@ public class LodFadeTests
 	}
 
 	[Fact]
+	public void LightsOfAnEntityEndWithItsFadeOut()
+	{
+		var entity = new Entity();
+		Assert.False(LodFade.IsGone(entity, 10)); // in the scene
+		entity.FadeOutStart = 10;
+		Assert.False(LodFade.IsGone(entity, 10 + LodFade.Duration * 0.5));
+		Assert.True(LodFade.IsGone(entity, 10 + LodFade.Duration * 1.01));
+	}
+
+	[Fact]
 	public void DroppedEntityStaysWhileFadingAndAddedEntityWaitsForFirstDraw()
 	{
 		var set = new StreamingSet<Entity>();

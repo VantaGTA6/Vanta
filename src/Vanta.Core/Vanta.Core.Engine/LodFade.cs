@@ -74,6 +74,12 @@ public static class LodFade
 	}
 
 	/// <summary>
+	/// True once an entity that left the scene has finished fading out. It can stay in the streamed
+	/// set after that, until the next streaming pass, and neither it nor its lights may be drawn.
+	/// </summary>
+	public static bool IsGone(Entity e, double now) => now - e.FadeOutStart >= Duration; // false for NaN
+
+	/// <summary>
 	/// Sample mask for a partially faded entity, or 0 when it is fully visible. Returns false when
 	/// the entity is not drawn at all this frame.
 	/// </summary>

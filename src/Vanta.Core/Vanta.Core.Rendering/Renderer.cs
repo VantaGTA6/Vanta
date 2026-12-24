@@ -915,6 +915,10 @@ public class Renderer
 			for (int n = 0; n < renderableSceneViewProjection.Lights.Count; n++)
 			{
 				item.Inst = renderableSceneViewProjection.Lights[n]; item.FadeMask = 0;
+				if (item.Inst.EntityRef is Entity lightEntity && LodFade.IsGone(lightEntity, LodFade.Now))
+				{
+					continue;
+				}
 				item.Inst.UpdateViewProjMatrices(renderableSceneViewProjection);
 				RenderableEntity entity = item.Inst.Entity;
 				if (entity == null)
