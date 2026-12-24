@@ -6,6 +6,9 @@ public abstract class EditorTool : PlayerTool
 {
 	public EditorScene Editor;
 
+	/// <summary>Whether the transform handles of the selection work while this tool is in hand.</summary>
+	public virtual bool UsesGizmo => true;
+
 	public EditorTool(EditorScene editor, string id, string name, string desc)
 		: base(id, name, desc, null, null)
 	{

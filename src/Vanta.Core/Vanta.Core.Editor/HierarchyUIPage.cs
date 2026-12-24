@@ -40,13 +40,6 @@ public class HierarchyUIPage : UIControl, UITabPage
 		Add(Tree);
 	}
 
-	public void CreateWIPLabel()
-	{
-		UIText uIText = new UIText("[ WORK IN PROGRESS ]", autosize: true);
-		uIText.SetDesignPosition(5f, 0f);
-		Add(uIText);
-	}
-
 	public UIButton CreateRefreshButton()
 	{
 		UIButton uIButton = new UIButton(UIIcons.RefreshButton.Default, UITextureMode.DistanceField);

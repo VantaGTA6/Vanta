@@ -79,6 +79,12 @@ public class PlayerMainbar : UISizebox
 		SetSize(size);
 	}
 
+	public override void RenderThreadSync()
+	{
+		base.RenderThreadSync();
+		UISidePanels.Fit(this, Player.GetEditor()?.EditorUI?.Sidebar, rightPanelKeeps: false);
+	}
+
 	private void CloseButton_OnClick(UIControl control, int button)
 	{
 		PlayerUI?.Menu?.Hide();

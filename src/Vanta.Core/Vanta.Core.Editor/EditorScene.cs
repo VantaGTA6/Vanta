@@ -286,7 +286,8 @@ public class EditorScene : Scene
 		{
 			result();
 		}
-		if (EnableEntityDefaultGizmo || GizmoMode != GizmoMode.None || CurrentSelection.ContainsItemNotOfType(EditorSelectionType.Entity))
+		if (CurrentTool?.UsesGizmo != false
+			&& (EnableEntityDefaultGizmo || GizmoMode != GizmoMode.None || CurrentSelection.ContainsItemNotOfType(EditorSelectionType.Entity)))
 		{
 			Gizmo.TransformSpace = TransformSpace;
 			Gizmo.Mode = GizmoMode;
@@ -986,6 +987,8 @@ public class EditorScene : Scene
 						if (other != null && !other.DisableMouseSelect && other.RenderInMainView
 							&& !selected.Contains(other.StandsInFor ?? other) && other.RayIntersect(hit))
 							nearest = MathF.Min(nearest, hit.CurrentHitDist);
+					if (entity.Level?.Water?.SurfaceDistance(ray) is { } water)
+						nearest = MathF.Min(nearest, water);
 				}
 				if (nearest < float.MaxValue)
 				{

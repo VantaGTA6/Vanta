@@ -34,6 +34,13 @@ public class EditorSidebar : UISidebar
 		SettingsPage = AddPage(new EditorSidebarSettingsPage(this), updateTabs: false);
 	}
 
+	public override void RenderThreadSync()
+	{
+		base.RenderThreadSync();
+		if (UISidePanels.Fit(this, Editor.CurrentPlayer?.UI?.Mainbar, rightPanelKeeps: true))
+			AnchorManually();
+	}
+
 	public void ToggleSettings()
 	{
 		TogglePage("Settings");

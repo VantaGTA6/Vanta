@@ -1083,6 +1083,7 @@ Replace => Substituir
 None => Nenhum
 Nothing selected => Nada selecionado
 (Nothing selected) => (Nada selecionado)
+Select an object to see its textures => Selecione um objeto para ver as texturas
 Right-click an object to select it => Clique com o botão direito em um objeto
 Part of the map: it cannot be edited here => Parte fixa do mapa: não dá para editar
 Add to project => Adicionar ao projeto

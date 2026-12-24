@@ -21,6 +21,9 @@ public sealed class EditorGhostPlacementTool : EditorRayTool
 	private float _rotateHold;
 	private bool _rotating;
 
+	/// <summary>The click that places an object also selects it: with handles, moving the mouse before letting go would drag it away.</summary>
+	public override bool UsesGizmo => false;
+
 	/// <summary>Placements made since the tool was equipped.</summary>
 	public int PlacedCount { get; private set; }
 
@@ -89,8 +92,14 @@ public sealed class EditorGhostPlacementTool : EditorRayTool
 			_yaw += rotate * elapsed * MathF.PI * 0.5f;
 		}
 
-		var transform = ComputeGhostTransform(RayIntersection.Ray, RayIntersection.CurrentHitEntity != null,
-			RayIntersection.CurrentHitDist, bypass ? 0f : Editor.Gizmo.SnapMoveStep, bypass ? 0f : angleStep, _yaw);
+		bool hit = RayIntersection.CurrentHitEntity != null;
+		float distance = hit ? RayIntersection.CurrentHitDist : float.MaxValue;
+		if (Editor.CurrentPlayer?.Level?.Water?.SurfaceDistance(RayIntersection.Ray) is { } water && water < distance)
+		{
+			hit = true;
+			distance = water;
+		}
+		var transform = ComputeGhostTransform(RayIntersection.Ray, hit, distance, bypass ? 0f : Editor.Gizmo.SnapMoveStep, bypass ? 0f : angleStep, _yaw);
 		if (transform is not { } value)
 		{
 			GhostTransform = null;

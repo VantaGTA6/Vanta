@@ -59,6 +59,27 @@ public class Water
 
 	public Shape OceanMesh;
 
+	/// <summary>
+	/// Distance along a ray to the water surface seen from above, or null. The direction must be normalised. Water is not part
+	/// of the scene's models, so the rays of the editor go through it to the sea bed.
+	/// </summary>
+	public float? SurfaceDistance(Ray ray)
+	{
+		if (Patches == null || !(ray.Direction.Z < 0f))
+			return null;
+		float nearest = float.MaxValue;
+		foreach (WaterPatch patch in Patches)
+		{
+			float distance = (patch.Height - ray.Position.Z) / ray.Direction.Z;
+			if (!(distance >= 0f) || distance >= nearest)
+				continue;
+			float x = ray.Position.X + ray.Direction.X * distance, y = ray.Position.Y + ray.Direction.Y * distance;
+			if (x >= patch.Min.X && x <= patch.Max.X && y >= patch.Min.Y && y <= patch.Max.Y)
+				nearest = distance;
+		}
+		return nearest < float.MaxValue ? nearest : null;
+	}
+
 	public void Update(float elapsed)
 	{
 		Ocean?.Update(elapsed);
