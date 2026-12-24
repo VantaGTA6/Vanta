@@ -85,6 +85,8 @@ public sealed class ArchiveIndexTree : IRpf9TocProvider
         {
             return _fallback?.TryReadToc(archive, br, root) ?? false;
         }
+        if (entries.Count == 0 && AddVideos(archive, root))
+            return true;
         if (entries.Count == 0)
             return _fallback?.TryReadToc(archive, br, root) ?? false;
 
@@ -152,6 +154,30 @@ public sealed class ArchiveIndexTree : IRpf9TocProvider
         }
         AddBanks(path, archive, root);
         return true;
+    }
+
+    /// <summary>The videos of an archive that holds nothing else (movies.rpf): they are stored as they are.</summary>
+    static bool AddVideos(Rpf9File archive, Rpf9DirectoryEntry root)
+    {
+        if (!string.Equals(Path.GetFileName(archive.Path ?? archive.Name), "movies.rpf", StringComparison.OrdinalIgnoreCase) || !File.Exists(archive.Path)) return false;
+        List<Vanta.Core.Engine.VideoItem> videos;
+        try
+        {
+            using var s = new FileStream(archive.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1);
+            videos = Video.BinkFiles.Scan(s, "movies.rpf");
+        }
+        catch (IOException) { return false; }
+        foreach (var v in videos)
+        {
+            var entry = new Rpf9FileEntry
+            {
+                Archive = archive, Parent = root, Name = v.Name, Path = root.Path + "\\" + v.Name, Offset = (ulong)v.Offset, Size = v.Size,
+                UncompressedSize = (uint)Math.Min(v.Size, uint.MaxValue),
+            };
+            root.Files.Add(entry);
+            archive.AllEntries.Add(entry);
+        }
+        return videos.Count > 0;
     }
 
     /// <summary>Audio banks, from their own table next to the archive index (see <see cref="Audio.AudioBankIndex"/>).</summary>

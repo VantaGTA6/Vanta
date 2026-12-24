@@ -41,6 +41,8 @@ public partial class Rpf9FileManager : FileManager
 		InitFileType(".ytyp", "Archetype Definitions", FileTypeIcon.Library, FileTypeAction.ViewXml, xmlConvertible: true);
 		InitFileType(".ymap", "Map Data", FileTypeIcon.Process, FileTypeAction.ViewXml, xmlConvertible: true);
 		InitFileType(".awc", "Audio Wave Container (ADAT)", FileTypeIcon.Audio, FileTypeAction.ViewAudio);
+		InitFileType(".bk2", "Bink 2 Video", FileTypeIcon.Movie);
+		InitFileType(".bik", "Bink Video", FileTypeIcon.Movie);
 		InitFileType(".zscript", "Compiled Script", FileTypeIcon.Script, FileTypeAction.ViewScript);
 		InitFileType(".rbf", "Metadata (RBF0 binary XML)", FileTypeIcon.XmlFile, FileTypeAction.ViewXml, xmlConvertible: true);
 	}

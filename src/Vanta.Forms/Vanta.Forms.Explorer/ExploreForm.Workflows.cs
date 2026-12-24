@@ -18,6 +18,9 @@ public partial class ExploreForm
 		var interiorMenu = new ToolStripMenuItem("Interiors...") { Name = "InteriorViewerMenu" };
 		interiorMenu.Click += (_, _) => OpenInteriors();
 		ToolsMenu.DropDownItems.Add(interiorMenu);
+		var videoMenu = new ToolStripMenuItem("Videos...") { Name = "VideoMenu" };
+		videoMenu.Click += (_, _) => OpenVideos();
+		ToolsMenu.DropDownItems.Add(videoMenu);
 		var groundMenu = new ToolStripMenuItem("Collision and navigation...") { Name = "GroundViewerMenu" };
 		groundMenu.Click += (_, _) => OpenGround();
 		ToolsMenu.DropDownItems.Add(groundMenu);
@@ -33,6 +36,16 @@ public partial class ExploreForm
 			return;
 		}
 		ShowTool(new InteriorViewerForm((IInteriorProvider)manager, manager, SelectedListFile()));
+	}
+
+	void OpenVideos()
+	{
+		if (FileManagers?.FirstOrDefault(m => m is IVideoProvider) is not IVideoProvider provider)
+		{
+			MessageBox.Show(this, "No loaded game can list videos. Set the game folder first.", "Videos", MessageBoxButtons.OK, MessageBoxIcon.Information);
+			return;
+		}
+		ShowTool(new VideoForm(provider));
 	}
 
 	void OpenGround()

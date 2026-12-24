@@ -34,6 +34,7 @@ public partial class ExploreForm
 			new("Cutscenes", "\uE8B2", "CutsceneViewerMenu", "Cutscenes"),
 			new("Particles", "\uE706", "ParticleViewerMenu", "Particle effects: play, inspect and export"),
 			new("Audio", "\uE8D6", "ToolsAudioExplorerMenu", "Audio banks"),
+			new("Videos", "\uE714", "VideoMenu", "The game's videos: list and save"),
 		},
 		new Section[]
 		{
