@@ -53,6 +53,9 @@ public sealed class TextureToolsForm : Form
 	readonly CheckBox _slices = new() { Text = "Every slice", AutoSize = true };
 	readonly Button _exportSel = new() { Text = "Export selected...", AutoSize = true };
 	readonly Button _exportAll = new() { Text = "Export list...", AutoSize = true };
+	readonly Button _replace = new() { Text = "Replace with picture...", AutoSize = true };
+	readonly Button _undo = new() { Text = "Back to original", AutoSize = true };
+	readonly Button _mine = new() { Text = "Replacements folder", AutoSize = true };
 	readonly Button _stop = new() { Text = "Stop", AutoSize = true, Enabled = false };
 
 	readonly Button _glbOpen = new() { Text = "Open GLB...", AutoSize = true };
@@ -92,6 +95,7 @@ public sealed class TextureToolsForm : Form
 		_list.Columns.Add("Slices", 45, HorizontalAlignment.Right);
 		_list.Columns.Add("Hash", 125);
 		_list.Columns.Add("Dictionary", 220);
+		_list.Columns.Add("Replaced", 65);
 		var left = new Panel { Dock = DockStyle.Fill };
 		left.Controls.Add(_list);
 		left.Controls.Add(_filter);
@@ -106,7 +110,8 @@ public sealed class TextureToolsForm : Form
 		right.Controls.Add(viewBar);
 
 		var exportBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(2) };
-		exportBar.Controls.AddRange(new Control[] { L("Export as"), _png, _dds, _slices, _exportSel, _exportAll, _stop });
+		exportBar.Controls.AddRange(new Control[] { L("Export as"), _png, _dds, _slices, _exportSel, _exportAll, _stop, _replace, _undo, _mine });
+		new ToolTip().SetToolTip(_replace, "Show your own picture in place of this texture. It is converted to the same size, format and mips and saved as a DDS in the replacements folder; the game files are not changed. You can also drop a picture on the preview.");
 
 		var split = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 640 };
 		split.Panel1.Controls.Add(left);
@@ -161,6 +166,17 @@ public sealed class TextureToolsForm : Form
 		_exportSel.Click += async (_, _) => await Export(_list.SelectedItems.Cast<ListViewItem>().Select(i => (TextureListItem)i.Tag).ToList());
 		_exportAll.Click += async (_, _) => await Export(_list.Items.Cast<ListViewItem>().Select(i => (TextureListItem)i.Tag).ToList());
 		_stop.Click += (_, _) => _cancel?.Cancel();
+		_replace.Click += async (_, _) => await ReplaceSelected(null);
+		_undo.Click += async (_, _) => await UndoSelected();
+		_mine.Click += (_, _) =>
+		{
+			if (_lib?.ReplacementFolder is not string folder) return;
+			if (!System.IO.Directory.Exists(folder)) { _status.Text = $"No texture was replaced yet. Replacements go to {folder}"; return; }
+			System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
+		};
+		_pictureHost.AllowDrop = true;
+		_pictureHost.DragEnter += (_, e) => e.Effect = _replace.Enabled && e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: 1 } ? DragDropEffects.Copy : DragDropEffects.None;
+		_pictureHost.DragDrop += async (_, e) => { if (e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: 1 } f) await ReplaceSelected(f[0]); };
 
 		_glbOpen.Click += (_, _) => OpenGlb();
 		_glbReplace.Click += (_, _) => ReplaceGlbImage();
@@ -241,7 +257,7 @@ public sealed class TextureToolsForm : Form
 			string hash = $"{t.Hash:x16}";
 			if (!words.All(w => t.Name.Contains(w, StringComparison.OrdinalIgnoreCase) || hash.Contains(w, StringComparison.OrdinalIgnoreCase)
 				|| t.Format.Contains(w, StringComparison.OrdinalIgnoreCase))) continue;
-			rows.Add(new ListViewItem(new[] { t.Name, $"{t.Width} x {t.Height}", t.Format, t.Mips.ToString(), t.Slices.ToString(), hash, t.Source }) { Tag = t });
+			rows.Add(new ListViewItem(new[] { t.Name, $"{t.Width} x {t.Height}", t.Format, t.Mips.ToString(), t.Slices.ToString(), hash, t.Source, _lib.IsReplaced(t) ? "yes" : "" }) { Tag = t });
 		}
 		_list.Items.AddRange(rows.ToArray());
 		_list.EndUpdate();
@@ -275,6 +291,37 @@ public sealed class TextureToolsForm : Form
 				else Render();
 			};
 		});
+	}
+
+	async Task ReplaceSelected(string file)
+	{
+		if (_busy || _list.SelectedItems.Count != 1 || _list.SelectedItems[0] is not { Tag: TextureListItem item } row) return;
+		if (_lib.WhyNotReplaceable(item) is string why) { _status.Text = $"{item.Name} cannot be replaced: {why}."; return; }
+		if (file == null)
+		{
+			using var dlg = new OpenFileDialog { Filter = "Pictures (*.png;*.dds;*.jpg;*.jpeg;*.bmp;*.tif)|*.png;*.dds;*.jpg;*.jpeg;*.bmp;*.tif|All files|*.*", Title = $"Picture for {item.Name} ({item.Width} x {item.Height})" };
+			if (dlg.ShowDialog(this) != DialogResult.OK) return;
+			file = dlg.FileName;
+		}
+		string saved = null;
+		await Run($"Converting to {item.Width} x {item.Height} {item.Format}...", () => { saved = _lib.ReplaceTexture(item, File.ReadAllBytes(file)); return null; });
+		if (saved != null) await Changed(row, "yes", $"Saved {saved}. Models opened from now on show it.");
+	}
+
+	async Task UndoSelected()
+	{
+		if (_busy || _list.SelectedItems.Count != 1 || _list.SelectedItems[0] is not { Tag: TextureListItem item } row) return;
+		bool done = false;
+		await Run("Removing the replacement...", () => { done = _lib.UndoReplacement(item); return null; });
+		if (done) await Changed(row, "", $"{item.Name}: the original is shown again.");
+	}
+
+	async Task Changed(ListViewItem row, string mark, string message)
+	{
+		row.SubItems[^1].Text = mark;
+		_texItem = null;
+		await ShowSelected();
+		_status.Text = message;
 	}
 
 	void Render()
@@ -536,6 +583,10 @@ public sealed class TextureToolsForm : Form
 		bool lib = _lib != null && !_busy;
 		_exportSel.Enabled = lib && _list.SelectedItems.Count > 0;
 		_exportAll.Enabled = lib && _list.Items.Count > 0;
+		var one = lib && _list.SelectedItems.Count == 1 ? _list.SelectedItems[0].Tag as TextureListItem : null;
+		_replace.Enabled = one != null && _lib.WhyNotReplaceable(one) == null;
+		_undo.Enabled = one != null && _lib.IsReplaced(one);
+		_mine.Visible = _replace.Visible = _undo.Visible = _lib?.ReplacementFolder != null;
 		_searchBtn.Enabled = lib;
 		_source.Enabled = lib;
 		bool glbSel = _glb != null && _glbList.SelectedItems.Count > 0;

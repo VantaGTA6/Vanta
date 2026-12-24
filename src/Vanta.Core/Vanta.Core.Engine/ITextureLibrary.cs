@@ -51,4 +51,17 @@ public interface ITextureLibrary
 
 	/// <summary>DDS file bytes of one slice with every mip, or null.</summary>
 	byte[] ExportDds(TextureListItem item, int slice = 0);
+
+	/// <summary>The folder with the user's own versions of textures, or null when the game does not support them.</summary>
+	string ReplacementFolder => null;
+
+	bool IsReplaced(TextureListItem item) => false;
+
+	/// <summary>Why this texture cannot be replaced by a picture, or null.</summary>
+	string WhyNotReplaceable(TextureListItem item) => "not supported for this game";
+
+	/// <summary>Show a picture (PNG, JPG, DDS...) in place of this texture, converted to its size, format and mips and kept in <see cref="ReplacementFolder"/>. Returns the file.</summary>
+	string ReplaceTexture(TextureListItem item, byte[] picture) => throw new System.NotSupportedException();
+
+	bool UndoReplacement(TextureListItem item) => false;
 }

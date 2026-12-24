@@ -149,6 +149,7 @@ public partial class Rpf9FileManager : ITextureLibrary
 	public byte[]? ExportDds(TextureListItem item, int slice = 0)
 	{
 		if (item.Handle is not Rpf9FileEntry e) return null;
+		if (slice == 0 && Replacements.Read(item.Hash) is { } own) return own;
 		try
 		{
 			return e.Archive is Rpf9File rpf ? rpf.ExtractEtpfTextureWithMips(e, slice) : e.Archive?.ExtractFile(e);
@@ -158,6 +159,42 @@ public partial class Rpf9FileManager : ITextureLibrary
 			return null;
 		}
 	}
+
+	/// <summary>The user's own versions of textures, shown in place of the originals.</summary>
+	public TextureReplacements Replacements { get; init; } = new();
+
+	public string ReplacementFolder => Replacements.Folder;
+
+	public bool IsReplaced(TextureListItem item) => Replacements.FileOf(item.Hash) != null;
+
+	public string? WhyNotReplaceable(TextureListItem item) =>
+		item.Handle is not Rpf9FileEntry { TextureInfo: { } t } ? "not a game texture"
+		: item.Slices > 1 ? "it has several slices"
+		: !Gta6TextureEncoder.CanEncode(t.DxgiFormat) ? $"a picture cannot be turned into {item.Format}" : null;
+
+	public string ReplaceTexture(TextureListItem item, byte[] picture)
+	{
+		if (WhyNotReplaceable(item) is { } why) throw new NotSupportedException($"{item.Name} cannot be replaced: {why}.");
+		byte[] rgba;
+		int w, h;
+		if (TexturePng.IsDds(picture))
+		{
+			var tex = DDSIO.GetTexture(picture) ?? throw new InvalidDataException("the DDS could not be read");
+			(w, h) = (tex.Width, tex.Height);
+			rgba = DDSIO.GetPixels(tex, 0, 0);
+			for (int i = 0; i + 3 < rgba.Length; i += 4) (rgba[i], rgba[i + 2]) = (rgba[i + 2], rgba[i]);
+		}
+		else
+		{
+			var tex = Texture.CreateFromImageFile(item.Name, picture);
+			(w, h, rgba) = (tex.Width, tex.Height, tex.Data);
+		}
+		var info = ((Rpf9FileEntry)item.Handle).TextureInfo;
+		int mips = Replacements.FileOf(item.Hash) == null && LoadTexture(item) is { } was ? Math.Max(1, (int)was.MipLevels) : Math.Max(1, item.Mips);
+		return Replacements.Set(item.Hash, item.FileStem, Gta6TextureEncoder.Encode(rgba, w, h, info.Width, info.Height, mips, info.DxgiFormat));
+	}
+
+	public bool UndoReplacement(TextureListItem item) => Replacements.Remove(item.Hash);
 
 	/// <summary>DXGI format name of an ETPF descriptor (bits 3..9 of d1), sRGB and SNORM kept.</summary>
 	public static string DxgiName(uint dxgi) => dxgi switch

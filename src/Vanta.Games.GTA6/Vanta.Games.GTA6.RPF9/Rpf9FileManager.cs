@@ -195,9 +195,9 @@ public partial class Rpf9FileManager : FileManager
 	{
 		if (hash64 == 0 || !TexturesByHash.TryGetValue(hash64, out var entry))
 			return null;
-		byte[] dds = entry.Archive is Rpf9File rpf
+		byte[] dds = Replacements.Read(hash64) ?? (entry.Archive is Rpf9File rpf
 			? rpf.ExtractEtpfTextureWithMips(entry)
-			: entry.Archive?.ExtractFile(entry);
+			: entry.Archive?.ExtractFile(entry));
 		if (dds == null || dds.Length < 148 || BufferUtil.ReadUint(dds, 0) != 0x20534444u)
 			return null;
 		try

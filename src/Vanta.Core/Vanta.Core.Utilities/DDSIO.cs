@@ -4222,108 +4222,41 @@ public static class DDSIO
 
 	private static void DecompressBC5Block(BinaryReader imageReader, int x, int y, int blockCountX, int width, int height, byte[] imageData)
 	{
-		byte b = imageReader.ReadByte();
-		byte b2 = imageReader.ReadByte();
-		ulong num = imageReader.ReadByte();
-		num += (ulong)imageReader.ReadByte() << 8;
-		num += (ulong)imageReader.ReadByte() << 16;
-		num += (ulong)imageReader.ReadByte() << 24;
-		num += (ulong)imageReader.ReadByte() << 32;
-		num += (ulong)imageReader.ReadByte() << 40;
-		imageReader.ReadByte();
-		imageReader.ReadByte();
-		ulong num2 = imageReader.ReadByte();
-		num2 += (ulong)imageReader.ReadByte() << 8;
-		num2 += (ulong)imageReader.ReadByte() << 16;
-		num2 += (ulong)imageReader.ReadByte() << 24;
-		num2 += (ulong)imageReader.ReadByte() << 32;
-		num2 += (ulong)imageReader.ReadByte() << 40;
-		for (int i = 0; i < 4; i++)
+		// two BC4 blocks: red, then green
+		ulong red = imageReader.ReadUInt64();
+		ulong green = imageReader.ReadUInt64();
+		for (int i = 0; i < 16; i++)
 		{
-			for (int j = 0; j < 4; j++)
+			int px = (x << 2) + (i & 3);
+			int py = (y << 2) + (i >> 2);
+			if (px < width && py < height)
 			{
-				byte b3 = byte.MaxValue;
-				uint num3 = (uint)((num >> 3 * (4 * i + j)) & 7);
-				switch (num3)
-				{
-				case 0u:
-					b3 = b;
-					break;
-				case 1u:
-					b3 = b2;
-					break;
-				default:
-					if (b > b2)
-					{
-						b3 = (byte)(((8 - num3) * b + (num3 - 1) * b2) / 7);
-						break;
-					}
-					switch (num3)
-					{
-					case 6u:
-						b3 = 0;
-						break;
-					case 7u:
-						b3 = byte.MaxValue;
-						break;
-					default:
-						b3 = (byte)(((6 - num3) * b + (num3 - 1) * b2) / 5);
-						break;
-					}
-					break;
-				}
-				byte b4 = byte.MaxValue;
-				uint num4 = (uint)((num2 >> 3 * (4 * i + j)) & 7);
-				b3 = num4 switch
-				{
-					0u => b, 
-					1u => b2, 
-					_ => (b <= b2) ? (num4 switch
-					{
-						6u => (byte)0, 
-						7u => byte.MaxValue, 
-						_ => (byte)(((6 - num4) * b + (num4 - 1) * b2) / 5), 
-					}) : ((byte)(((8 - num4) * b + (num4 - 1) * b2) / 7)), 
-				};
-				int num5 = (x << 2) + j;
-				int num6 = (y << 2) + i;
-				if (num5 < width && num6 < height)
-				{
-					int num7 = num6 * width + num5 << 2;
-					imageData[num7] = b3;
-					imageData[num7 + 1] = b4;
-					imageData[num7 + 2] = 0;
-					imageData[num7 + 3] = byte.MaxValue;
-				}
+				int o = (py * width + px) << 2;
+				imageData[o] = BC4Value(red, i);
+				imageData[o + 1] = BC4Value(green, i);
+				imageData[o + 2] = 0;
+				imageData[o + 3] = byte.MaxValue;
 			}
 		}
 	}
 
-	internal static byte[] DecompressBC6(byte[] imageData, int width, int height)
+	private static byte BC4Value(ulong block, int pixel)
 	{
-		using MemoryStream imageStream = new MemoryStream(imageData);
-		return DecompressBC6(imageStream, width, height);
-	}
-
-	internal static byte[] DecompressBC6(Stream imageStream, int width, int height)
-	{
-		byte[] array = new byte[width * height * 4];
-		using BinaryReader imageReader = new BinaryReader(imageStream);
-		int num = (width + 3) / 4;
-		int num2 = (height + 3) / 4;
-		for (int i = 0; i < num2; i++)
+		int a = (int)(block & 0xFF);
+		int b = (int)((block >> 8) & 0xFF);
+		int k = (int)((block >> (16 + 3 * pixel)) & 7);
+		return k switch
 		{
-			for (int j = 0; j < num; j++)
-			{
-				DecompressBC6Block(imageReader, j, i, num, width, height, array);
-			}
-		}
-		return array;
+			0 => (byte)a,
+			1 => (byte)b,
+			_ when a > b => (byte)(((8 - k) * a + (k - 1) * b) / 7),
+			6 => 0,
+			7 => byte.MaxValue,
+			_ => (byte)(((6 - k) * a + (k - 1) * b) / 5),
+		};
 	}
 
-	private static void DecompressBC6Block(BinaryReader imageReader, int x, int y, int blockCountX, int width, int height, byte[] imageData)
-	{
-	}
+	internal static byte[] DecompressBC6(byte[] imageData, int width, int height) => Bc6h.ToRgba8(imageData, width, height);
 
 	internal static byte[] DecompressBC7(byte[] imageData, int width, int height)
 	{
