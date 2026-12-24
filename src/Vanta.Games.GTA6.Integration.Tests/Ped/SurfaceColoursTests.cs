@@ -1,6 +1,9 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Vanta.Core.Engine;
 using Vanta.Games.GTA6.Integration.Ped;
+using Vanta.Games.GTA6.RPF9;
 using Xunit;
 
 namespace Vanta.Games.GTA6.Integration.Tests;
@@ -40,6 +43,38 @@ public class SurfaceColoursTests
         Assert.Equal(g.Joints0.Skip(12).Take(12), wood.Joints0);
         Assert.Equal(3, wood.ShaderIndex);
         Assert.Equal(9, pieces[0].Geometry.Positions.Length);
+    }
+
+    [Fact]
+    public void GenericCleanRow_CountsOnlyWhenItIsTheTaggedColour()
+    {
+        uint clean = Vanta.Games.GTA6.Integration.Names.NameHash.Joaat("ped_tint_generic_clean");
+        var black = new byte[] { 25, 25, 25 };
+        Assert.True(SurfaceColours.RowCounts(clean, black, null));
+        Assert.True(SurfaceColours.RowCounts(clean, black, "black"));
+        Assert.False(SurfaceColours.RowCounts(clean, black, "white"));
+        Assert.True(SurfaceColours.RowCounts(clean + 1, black, "white"));
+    }
+
+    [Fact]
+    public void LinearBasePicture_IsAShadeMap_AndAPaintedOneIsTheColour()
+    {
+        const ulong Map = 0x1234;
+        Dictionary<string, Texture> Run(uint dxgi, string slot)
+        {
+            var d = new Gta6DecodedDrawable();
+            d.ShaderRecords[3] = new Vanta.Games.GTA6.Integration.Materials.ShaderRecord(0, 0, new[] { SurfaceColours.DiffuseParam });
+            d.ShaderSamplers[3] = new Dictionary<int, ulong> { [0] = Map };
+            d.Geometries.Add(Quads(0));
+            var bgra = Enumerable.Range(0, 256).SelectMany(_ => new byte[] { 0, 125, 0, 255 }).ToArray();
+            var tex = Texture.Create("map", 16, 16, TextureFormat.A8R8G8B8, bgra, genmips: false, TextureSamplerPreset.PointClamp);
+            var files = new Dictionary<ulong, Rpf9FileEntry> { [Map] = new Rpf9FileEntry { TextureInfo = new EtpfTextureInfo { Width = 16, Height = 16, W1 = dxgi << 3 } } };
+            return new SurfaceColours(_ => tex, files).Ped(d, new Dictionary<int, LookPart> { [3] = new() { Slot = slot, Drawable = "watch", Colour = Wood } });
+        }
+        var px = Vanta.Core.Utilities.DDSIO.GetPixels(Assert.Single(Run(98, "watch")).Value, 0);
+        Assert.Equal(new byte[] { 32, 76, 143, 255 }, px.Take(4)); // BGRA
+        Assert.Empty(Run(99, "watch"));
+        Assert.Empty(Run(98, "head"));
     }
 
     [Fact]

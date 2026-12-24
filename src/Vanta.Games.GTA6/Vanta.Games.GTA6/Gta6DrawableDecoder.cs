@@ -1591,7 +1591,9 @@ public static class Gta6DrawableDecoder
             bool isCutout = !isOpaqueArch && !isDecal
                 && (isFoliage || (!isOpaqueMultilayer && ((g.RenderBucket & 0x08) != 0 || fxLower.Contains("cutout"))));
             bool isGlass = fxLower.Contains("glass") && !fxLower.Contains("looking_glass_tube");
-            bool isAlpha = !isOpaqueMultilayer && !isOpaqueArch && !isDecal && !isCutout && ((g.RenderBucket & 0x02) != 0 || isGlass || fxLower.Contains("water") || fxLower.Contains("alpha"));
+            // The see-through ghost is drawn solid: the sky overwrites the deferred alpha pass where nothing solid is behind.
+            bool isGhost = effectHash == 0xB8916043u; // ped_standard_emissive_layer_alpha
+            bool isAlpha = !isGhost && !isOpaqueMultilayer && !isOpaqueArch && !isDecal && !isCutout && ((g.RenderBucket & 0x02) != 0 || isGlass || fxLower.Contains("water") || fxLower.Contains("alpha"));
 
             // Resolve textures before building vertex data so missing-albedo decals can be skipped cleanly
             Texture albedo = null, normal = null;
@@ -2267,7 +2269,7 @@ public static class Gta6DrawableDecoder
                 mesh.DontCastShadows = true;
             }
 
-            if ((standardProperties != null || layered || four || dirt || isOpaqueArch || isDecal || isCutout || isAlpha || tintPalette != null || vehicleTintTexture != null)
+            if ((standardProperties != null || layered || four || dirt || isOpaqueArch || isGhost || isDecal || isCutout || isAlpha || tintPalette != null || vehicleTintTexture != null)
                 && mesh.Shader is Vanta.Core.Shaders.DefaultShader defShader)
             {
                 var inputs = defShader.CreateShaderInputs();
@@ -2275,7 +2277,7 @@ public static class Gta6DrawableDecoder
 
                 // Window/interior atlases pack layer masks in alpha. The engine's opaque
                 // alpha mode (AlphaScale=0) keeps their RGB without discarding facade pixels.
-                if (isOpaqueArch)
+                if (isOpaqueArch || isGhost)
                 {
                     inputs.SetFloat(JenkHash.GenHash("AlphaScale"), 0f);
                 }

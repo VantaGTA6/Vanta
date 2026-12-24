@@ -155,6 +155,8 @@ public class VehicleExtrasRealDataTests
         var d = s.LastAssembly!.Drawable;
         var meshes = pack.Piece.AllModels.SelectMany(m => m.Meshes).ToList();
         Assert.Contains(meshes, m => m.Textures?.FirstOrDefault()?.Name == "plate");
+        // only the plate's face: body, rims, tyres and plate mounts bind the same default texture and keep their colours
+        Assert.All(meshes.Where(m => m.Textures?.FirstOrDefault()?.Name == "plate"), m => Assert.Matches("^veh_(bike_)?plate_", m.Name));
         var withText = d.EmbeddedTextures.Values.Where(t => t.Hash >= 0x8000000000000000UL && t.Height > 1).ToList();
         Assert.NotEmpty(withText);
         // another text gives another picture

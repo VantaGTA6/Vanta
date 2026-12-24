@@ -123,9 +123,11 @@ public sealed class SurfaceColours
             {
                 if (_textures?.Invoke(painted) is { } t) { o[g.Name] = t; continue; }
             }
-            if (Stored(own)) continue;
+            // a painted (sRGB) base picture is the colour; a linear one (watches, rings) is a shade map with masks in R and B
+            bool ownShade = !eyes && part.Slot != "head" && !part.Slot.StartsWith("body", StringComparison.Ordinal) && !Placeholder(own) && !IsSrgb(own);
+            if (Stored(own) && !ownShade) continue;
             ulong packed = VehiclePaint.SamplerOf(d, g.ShaderIndex, PackedParam), spec2 = VehiclePaint.SamplerOf(d, g.ShaderIndex, ShadeParam);
-            ulong shade = !Placeholder(packed) ? packed : skins.FirstOrDefault(h => !IsSrgb(h)) is var linear && linear != 0 ? linear
+            ulong shade = ownShade ? own : !Placeholder(packed) ? packed : skins.FirstOrDefault(h => !IsSrgb(h)) is var linear && linear != 0 ? linear
                 : !Placeholder(spec2) ? spec2 : 0;
             bool alpha = shade == packed && (g.RenderBucket & 0x0A) != 0;
             if (part.PresetColours.Any(c => c != null))
@@ -137,12 +139,24 @@ public sealed class SurfaceColours
             }
             else if (part.Colour is { Length: >= 3 } flat) o[g.Name] = Baked(shade, alpha, new[] { flat }, 0) ?? Flat(flat);
             else if (part.Tint is { } tint && tint.Rows.Length > 0 && tint.Rows[0] != 255
-                && uint.TryParse(tint.Palette, System.Globalization.NumberStyles.HexNumber, null, out var ph) && _palette?.Invoke(ph) is { } pal)
+                && uint.TryParse(tint.Palette, System.Globalization.NumberStyles.HexNumber, null, out var ph) && _palette?.Invoke(ph) is { } pal
+                && RowCounts(ph, pal.Sample(tint.Rows[0], 128), part.ColourTag))
                 o[g.Name] = Tinted(shade, alpha, pal, ph, tint.Rows[0]) ?? Flat(pal.Sample(tint.Rows[0], 128));
+            else if (PedTint.ColourWords.FirstOrDefault(w => w.Word == part.ColourTag).Rgb is { } word)
+                o[g.Name] = Baked(shade, alpha, new[] { word }, 0) ?? Flat(word);
             else if (shade != 0 && Baked(shade, alpha, new[] { new byte[] { 125, 125, 125 } }, 0) is { } grey) o[g.Name] = grey;
         }
         return o;
     }
+
+    static readonly uint GenericClean = Vanta.Games.GTA6.Integration.Names.NameHash.Joaat("ped_tint_generic_clean");
+
+    /// <summary>
+    /// Rows of <c>ped_tint_generic_clean</c> are often placeholders the game fills at run time: such a row counts only when it
+    /// is the colour the item's colour tag names (or the item has no tag).
+    /// </summary>
+    public static bool RowCounts(uint palette, byte[] colour, string? tag) =>
+        palette != GenericClean || tag is null || PedTint.NearestWord(colour) == tag;
 
     static List<(int Sub, Gta6DecodedGeometry Geometry)> Replace(Gta6DecodedDrawable d, Gta6DecodedGeometry g, IReadOnlyList<byte[]?> subs)
     {

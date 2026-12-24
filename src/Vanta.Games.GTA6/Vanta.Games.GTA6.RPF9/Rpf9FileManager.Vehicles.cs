@@ -260,7 +260,7 @@ public sealed partial class Gta6VehicleSession : VehicleSession
         var body = VehiclePaint.Look(_looks, _palette, _rampU, Paint, BodyColour(), rim: false);
         var rim = VehiclePaint.Look(_looks, _palette, _rampU, Paint, BodyColour(), rim: true);
         var d = r.Drawable;
-        return g => !VehiclePaint.IsPartColoured(d, g) || IsPlateFace(d, g) ? null : g.Name.StartsWith("rim_", StringComparison.OrdinalIgnoreCase) ? rim : body;
+        return g => !VehiclePaint.IsPartColoured(d, g) || VehiclePlate.IsFace(d, g) ? null : g.Name.StartsWith("rim_", StringComparison.OrdinalIgnoreCase) ? rim : body;
     }
 
     (VehicleAssemblyResult Result, List<string> Pieces) AssembleNow()
@@ -317,10 +317,6 @@ public sealed partial class Gta6VehicleSession : VehicleSession
         return (r, pieces);
     }
 
-    /// <summary>True for the face of a plate model (its material binds the plate placeholder texture).</summary>
-    static bool IsPlateFace(Gta6DecodedDrawable d, Gta6DecodedGeometry g) =>
-        d.ShaderSamplers.TryGetValue(g.ShaderIndex, out var sm) && sm.ContainsValue(VehiclePlate.Placeholder);
-
     /// <summary>A game texture as RGBA (largest mip at most <paramref name="max"/> wide), or null.</summary>
     VehiclePlate.Picture? Pixels(ulong hash, int max)
     {
@@ -365,7 +361,7 @@ public sealed partial class Gta6VehicleSession : VehicleSession
         _plateShaders.Clear();
         if (Plate < 0 || Plate >= _plates.Count || _setup == null) return;
         var d = r.Drawable;
-        var faces = d.Geometries.Where(g => IsPlateFace(d, g)).Select(g => g.ShaderIndex).Distinct().ToList();
+        var faces = d.Geometries.Where(g => VehiclePlate.IsFace(d, g)).Select(g => g.ShaderIndex).Distinct().ToList();
         if (faces.Count == 0) return;
         var (p, label) = _plates[Plate];
         string text = PlateShown();

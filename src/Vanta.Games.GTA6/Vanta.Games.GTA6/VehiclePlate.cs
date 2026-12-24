@@ -16,8 +16,14 @@ namespace Vanta.Games.GTA6;
 /// </summary>
 public static class VehiclePlate
 {
-    /// <summary>The placeholder texture plate materials bind in diffuse/layer slots.</summary>
+    /// <summary>The white default texture plate materials bind in diffuse/layer slots (body, rim and tyre materials bind it too).</summary>
     public const ulong Placeholder = 0x5d7a3a87cc19967dUL;
+    /// <summary>The effect of a plate's face; plate mounts and frames use the ordinary vehicle ones.</summary>
+    public const uint FaceEffect = 0x0b11a70e;
+
+    /// <summary>True for the face of a plate model: the only material the chosen plate goes on.</summary>
+    public static bool IsFace(Gta6DecodedDrawable d, Gta6DecodedGeometry g) =>
+        d.ShaderRecords.TryGetValue(g.ShaderIndex, out var rec) && rec?.EffectHash == FaceEffect;
     public const uint Showcase = 0x333e05a7, Default = 0xe4df46d5;
 
     static readonly Dictionary<uint, string> Labels = new()
