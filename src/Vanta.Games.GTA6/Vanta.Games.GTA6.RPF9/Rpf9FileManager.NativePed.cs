@@ -42,10 +42,13 @@ public partial class Rpf9FileManager : INativePedProvider
 
     public NativePedSession OpenNativePed(string model) =>
         new Gta6NativePedSession(PedLoader() ?? throw new InvalidOperationException(_pedUnavailable ?? _pedLastWhy), this, model);
+
+    public NativePedSession OpenNativeLook(string path) =>
+        Gta6NativePedSession.OpenLook(PedLoader() ?? throw new InvalidOperationException(_pedUnavailable ?? _pedLastWhy), this, path);
 }
 
 /// <summary>A native ped open in the ped panel: one look, the parts of the current outfit and their choices.</summary>
-public sealed class Gta6NativePedSession : NativePedSession
+public sealed partial class Gta6NativePedSession : NativePedSession
 {
     readonly NativePedLoader _loader;
     readonly FileManager _manager;
@@ -103,7 +106,7 @@ public sealed class Gta6NativePedSession : NativePedSession
 
     static NativePedPartView View(PedComponent c, string origin) => new()
     {
-        Slot = c.Part.Slot, Drawable = c.Part.Drawable, Strands = c.Part.Strands, Enabled = c.Enabled, Origin = origin,
+        Slot = c.Part.Slot, Drawable = c.Part.Drawable, Strands = c.Part.Strands, Enabled = c.Enabled, Origin = origin, Dye = c.Part.Dye,
         Candidates = c.Candidates.Select((x, k) => new NativePedCandidateView(x.ResourceId, $"{k + 1}: {x.ResourceId}")).ToList(),
     };
 
@@ -229,7 +232,7 @@ public sealed class Gta6NativePedSession : NativePedSession
 
     static bool Pickable(string n) =>
         !n.Contains("_cull") && !n.EndsWith("_fp", StringComparison.Ordinal) && !n.Contains("_fp_") && !n.Contains("_alt_")
-        && !n.Contains("_undertshirt") && !n.Contains("hiddenpoly") && !n.Contains("eyecaps") && !n.StartsWith("slod_", StringComparison.Ordinal);
+        && !n.Contains("_eyecap") && !n.Contains("_eyelashes") && !n.Contains("tattooprojection") && !n.Contains("_undertshirt") && !n.Contains("hiddenpoly") && !n.Contains("eyecaps") && !n.StartsWith("slod_", StringComparison.Ordinal);
 
     /// <summary>Drawables of the ped's body fit by outfit slot (names that carry the fit token).</summary>
     Dictionary<string, List<string>> BySlot()
@@ -259,7 +262,7 @@ public sealed class Gta6NativePedSession : NativePedSession
         var list = BySlot().TryGetValue(p.Slot, out var l) ? l : new List<string>();
         // same item word first (texture / cut variants of this garment), then the rest of the slot
         var word = PedLook.ItemWord(p.Drawable);
-        return list.Where(n => n != p.Drawable).OrderBy(n => PedLook.ItemWord(n) == word ? 0 : 1).ToList();
+        return list.Where(n => n != p.Drawable).OrderBy(n => PedLook.ItemWord(n) == word ? 0 : 1).ThenBy(n => Known(n) ? 0 : 1).ToList();
     }
 
     public override IReadOnlyList<string> Accessories() =>
@@ -271,6 +274,14 @@ public sealed class Gta6NativePedSession : NativePedSession
         var n = drawable.ToLowerInvariant();
         if (!_loader.HasDrawable(n)) throw new ArgumentException($"{drawable} is not a drawable of packs.rpf.");
         var slot = PedLook.SlotOfDrawable(n);
+        var ways = _loader.Garments?.Of(n) ?? Array.Empty<GarmentTable.Variant>();
+        if ((ways.FirstOrDefault(v => v.Models.Contains(_look.Model)) ?? ways.FirstOrDefault()) is { } way)
+        {
+            var dressed = way.Part.Clone();
+            dressed.Drawable = n;
+            dressed.FoundBy = "user";
+            return WithFace(dressed);
+        }
         var part = new LookPart { Slot = slot, Drawable = n, Item = PedLook.ItemWord(n), Strands = PedLook.IsStrandWord(PedLook.ItemWord(n)), FoundBy = "user" };
         if (like != null && like.Slot == slot)
         {
@@ -282,7 +293,7 @@ public sealed class Gta6NativePedSession : NativePedSession
             part.HairPreset = like.HairPreset;
             part.Tint = like.Tint;
         }
-        return part;
+        return WithFace(part);
     }
 
     public override void ReplacePart(int part, string drawable)
@@ -294,6 +305,7 @@ public sealed class Gta6NativePedSession : NativePedSession
         c.Enabled = true;
         _components[part] = c;
         _views[part] = View(c, "replaced");
+        if (c.Part.Slot == "head") FollowHead(old.Part.Drawable, c.Part.Drawable);
         SyncViews();
     }
 

@@ -12,6 +12,9 @@ public interface INativePedProvider
     IReadOnlyList<NativePedListItem> ListNativePeds();
 
     NativePedSession OpenNativePed(string model);
+
+    /// <summary>Open a look saved with <see cref="NativePedSession.SaveLook"/>: its character, wearing the saved parts.</summary>
+    NativePedSession OpenNativeLook(string path) => throw new NotSupportedException();
 }
 
 /// <summary>One row of the ped list: model name, catalog group and how many outfits the game lists for it.</summary>
@@ -25,6 +28,9 @@ public sealed record NativePedCandidateView(string ResourceId, string Label);
 
 /// <summary>A hair colour preset the user can pick: id (hex name hash), label and an sRGB swatch.</summary>
 public sealed record NativePedHairColour(string Id, string Label, byte R, byte G, byte B);
+
+/// <summary>One way the game dresses a drawable (another colour or picture of the same garment). <see cref="Swatch"/> is sRGB or null.</summary>
+public sealed record NativePedVariant(string Label, byte[] Swatch);
 
 /// <summary>A part of the open outfit as the panel shows and edits it.</summary>
 public sealed class NativePedPartView
@@ -45,6 +51,8 @@ public sealed class NativePedPartView
     public string Notes { get; set; } = "";
     /// <summary>How the part got into the look: "outfit", "replaced" (variation picker) or "added" (accessory picker).</summary>
     public string Origin { get; init; } = "outfit";
+    /// <summary>The colour (sRGB) the user gave the part, or null for the game's own.</summary>
+    public byte[] Dye { get; init; }
     /// <summary>Triangles hidden under other worn parts in the last build.</summary>
     public int HiddenTriangles { get; set; }
 }
@@ -78,6 +86,19 @@ public abstract class NativePedSession
     public virtual IReadOnlyList<string> Alternatives(int part) => Array.Empty<string>();
     /// <summary>Props and accessories (hats, glasses, masks, bags, jewellery ...) of the ped's body fit that can be added.</summary>
     public virtual IReadOnlyList<string> Accessories() => Array.Empty<string>();
+    /// <summary>The slots something can be added to (top, bottom, shoes, hat ...), for <see cref="DrawablesOf"/>.</summary>
+    public virtual IReadOnlyList<string> Slots() => Array.Empty<string>();
+    /// <summary>Drawables of a slot that fit the character's body.</summary>
+    public virtual IReadOnlyList<string> DrawablesOf(string slot) => Array.Empty<string>();
+    /// <summary>The ways the game's outfits dress part <paramref name="part"/>, the most worn first.</summary>
+    public virtual IReadOnlyList<NativePedVariant> Variants(int part) => Array.Empty<NativePedVariant>();
+    /// <summary>Which of <see cref="Variants"/> the part wears, or -1.</summary>
+    public virtual int VariantOf(int part) => -1;
+    public virtual void SetVariant(int part, int variant) => throw new NotSupportedException();
+    /// <summary>Colour a part (sRGB), or give it back the game's colours with null.</summary>
+    public virtual void SetDye(int part, byte[] rgb) => throw new NotSupportedException();
+    /// <summary>Save the look as it is now, to open it again with <see cref="INativePedProvider.OpenNativeLook"/>.</summary>
+    public virtual void SaveLook(string path) => throw new NotSupportedException();
     /// <summary>Put <paramref name="drawable"/> in place of part <paramref name="part"/>.</summary>
     public virtual void ReplacePart(int part, string drawable) => throw new NotSupportedException();
     /// <summary>Add <paramref name="drawable"/> to the look as an extra part.</summary>

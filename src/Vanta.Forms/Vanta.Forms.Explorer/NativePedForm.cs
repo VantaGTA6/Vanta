@@ -38,9 +38,18 @@ public sealed class NativePedForm : Form
     readonly ComboBox _hairColour = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230, DrawMode = DrawMode.OwnerDrawFixed };
     readonly Button _view = new() { Text = "View", AutoSize = true };
     readonly Button _export = new() { Text = "Export GLB...", AutoSize = true };
-    readonly Button _change = new() { Text = "Change part...", AutoSize = true };
-    readonly Button _add = new() { Text = "Add prop...", AutoSize = true };
-    readonly Button _remove = new() { Text = "Remove part", AutoSize = true };
+    readonly Button _change = new() { Text = "Change...", AutoSize = true };
+    readonly Button _previous = new() { Text = "<", AutoSize = true, MinimumSize = new Size(28, 0), AutoSizeMode = AutoSizeMode.GrowAndShrink, AccessibleName = "Previous part" };
+    readonly Button _next = new() { Text = ">", AutoSize = true, MinimumSize = new Size(28, 0), AutoSizeMode = AutoSizeMode.GrowAndShrink, AccessibleName = "Next part" };
+    readonly ComboBox _variant = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170, DrawMode = DrawMode.OwnerDrawFixed, DropDownWidth = 460, AccessibleName = "Variant" };
+    readonly Button _dye = new() { Text = "Colour...", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+    readonly Button _undye = new() { Text = "Reset", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+    readonly Button _saveLook = new() { Text = "Save look...", AutoSize = true };
+    readonly Button _openLook = new() { Text = "Open look...", AutoSize = true };
+    readonly Button _add = new() { Text = "Add...", AutoSize = true };
+    readonly ContextMenuStrip _slots = new();
+    (int Part, string Drawable, List<string> List) _browse = (-1, null, null);
+    readonly Button _remove = new() { Text = "Remove", AutoSize = true };
     readonly Button _clipButton = new() { Text = "Clip...", AutoSize = true };
     readonly Button _stopClip = new() { Text = "Bind pose", AutoSize = true };
     readonly Label _clipLabel = new() { AutoSize = true, Margin = new Padding(6, 7, 3, 0), Text = "no clip" };
@@ -74,7 +83,14 @@ public sealed class NativePedForm : Form
         });
         bar.KeepPairs();
         var bar2 = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(2) };
-        bar2.Controls.AddRange(new Control[] { _view, _live, _change, _add, _remove, _clipButton, _stopClip, _clipLabel, _export });
+        bar2.Controls.AddRange(new Control[] { _view, _live, _openLook, _saveLook, _clipButton, _stopClip, _clipLabel, _export });
+        var bar3 = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(2) };
+        bar3.Controls.AddRange(new Control[]
+        {
+            new Label { Text = "Part", AutoSize = true, Margin = new Padding(3, 7, 3, 0) }, _previous, _next, _change, _add, _remove,
+            new Label { Text = "Variant", AutoSize = true, Margin = new Padding(9, 7, 3, 0) }, _variant, _dye, _undye,
+        });
+        bar3.KeepPairs();
         var tip = new ToolTip();
         tip.SetToolTip(_strict, "Never load a part whose archive entry was chosen by a ranking (same-name entries). Ambiguous parts stay out until you pick an entry.");
         tip.SetToolTip(_lod, "0 = highest detail. Parts with several same-name entries are ranked by vertex count.");
@@ -83,7 +99,13 @@ public sealed class NativePedForm : Form
         tip.SetToolTip(_hairColour, "Hair colour preset of the game's appearance library. 'Outfit colours' uses each outfit's own presets.");
         tip.SetToolTip(_live, "Rebuild the preview after every change.");
         tip.SetToolTip(_change, "Replace the selected part with another drawable of the same slot and body fit (variations, other garments).");
-        tip.SetToolTip(_add, "Add a prop or accessory of the same body fit: hats, glasses, masks, bags, jewellery.");
+        tip.SetToolTip(_add, "Add something of the same body fit: pick the slot (top, shoes, hat, glasses ...), then the drawable.");
+        tip.SetToolTip(_previous, "Wear the previous drawable of this slot.");
+        tip.SetToolTip(_next, "Wear the next drawable of this slot.");
+        tip.SetToolTip(_variant, "The ways the game's own outfits colour the selected part.");
+        tip.SetToolTip(_dye, "Give the selected part a colour of your own. Hair takes its colour from Hair colour.");
+        tip.SetToolTip(_undye, "Back to the game's colour.");
+        tip.SetToolTip(_saveLook, "Save the character as it is now (parts, colours, hair) to open it again later. The game is not changed.");
         tip.SetToolTip(_clipButton, "Pick a native clip to play on the ped (the Animation Viewer can also target the preview window).");
         tip.SetToolTip(_export, "Write <model>/<model>.glb (+ .hair.glb) with the parts, hiding and hair colour shown here; with a clip chosen, also <model>__<clip>.glb with the animation.");
 
@@ -101,6 +123,7 @@ public sealed class NativePedForm : Form
         rightSplit.Panel2.Controls.Add(_report);
         var right = new Panel { Dock = DockStyle.Fill };
         right.Controls.Add(rightSplit);
+        right.Controls.Add(bar3);
         right.Controls.Add(bar2);
         right.Controls.Add(bar);
 
@@ -117,7 +140,7 @@ public sealed class NativePedForm : Form
         _parts.CurrentCellDirtyStateChanged += (_, _) => { if (_parts.IsCurrentCellDirty && _parts.CurrentCell is DataGridViewCheckBoxCell or DataGridViewComboBoxCell) _parts.CommitEdit(DataGridViewDataErrorContexts.Commit); };
         _parts.CellValueChanged += (_, e) => PartEdited(e.RowIndex, e.ColumnIndex);
         _parts.DataError += (_, e) => e.ThrowException = false;
-        _parts.SelectionChanged += (_, _) => UpdateButtons();
+        _parts.CurrentCellChanged += (_, _) => { if (!_filling) FillVariants(); UpdateButtons(); };
         _parts.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0 && _parts.Columns[e.ColumnIndex].Name is "drawable" or "slot") ChangePart(); };
         _hide.CheckedChanged += (_, _) => { if (!_filling) Changed(); };
         _hair.CheckedChanged += (_, _) => { if (!_filling) Changed(); };
@@ -128,7 +151,15 @@ public sealed class NativePedForm : Form
         _view.Click += async (_, _) => await BuildAndView();
         _export.Click += async (_, _) => await ExportNow();
         _change.Click += (_, _) => ChangePart();
-        _add.Click += (_, _) => AddProp();
+        _add.Click += (_, _) => PickSlot();
+        _previous.Click += (_, _) => Browse(-1);
+        _next.Click += (_, _) => Browse(1);
+        _variant.DrawItem += DrawHairColour;
+        _variant.SelectedIndexChanged += (_, _) => { if (!_filling && _variant.SelectedItem is NativePedVariant) Edit(i => _session.SetVariant(i, _variant.SelectedIndex), "variant " + (_variant.SelectedIndex + 1)); };
+        _dye.Click += (_, _) => Dye();
+        _undye.Click += (_, _) => Edit(i => _session.SetDye(i, null), "the game's colour");
+        _saveLook.Click += (_, _) => SaveLook();
+        _openLook.Click += async (_, _) => await OpenLook();
         _remove.Click += (_, _) => RemovePart();
         _clipButton.Click += (_, _) => PickClip();
         _stopClip.Click += (_, _) => { _clip = null; _clipLabel.Text = "no clip"; Changed(force: true); };
@@ -175,6 +206,7 @@ public sealed class NativePedForm : Form
         {
             var s = _provider.OpenNativePed(item.Model);
             var colours = s.HairColours; // reads the appearance library once (a few seconds the first time)
+            s.Variants(0); // and the wardrobe table, built once per installation
             return () => { _session = s; FillSession(colours); _status.Text = $"{s.Model}: {s.Outfits.Count} outfit(s)."; if (_live.Checked) Changed(force: true); };
         });
     }
@@ -199,14 +231,20 @@ public sealed class NativePedForm : Form
     {
         e.DrawBackground();
         if (e.Index < 0) return;
-        var item = _hairColour.Items[e.Index];
+        var item = ((ComboBox)sender).Items[e.Index];
         var r = e.Bounds;
         using var text = new SolidBrush(e.ForeColor);
-        if (item is NativePedHairColour c)
+        var (label, swatch) = item switch
         {
-            using var sw = new SolidBrush(Color.FromArgb(c.R, c.G, c.B));
-            e.Graphics.FillRectangle(sw, r.X + 2, r.Y + 2, 18, r.Height - 4);
-            e.Graphics.DrawString(c.Label, e.Font ?? Font, text, r.X + 24, r.Y + 1);
+            NativePedHairColour c => (c.Label, Color.FromArgb(c.R, c.G, c.B)),
+            NativePedVariant v => (v.Label, v.Swatch is { Length: >= 3 } s ? Color.FromArgb(s[0], s[1], s[2]) : Color.Empty),
+            _ => (null, Color.Empty),
+        };
+        if (label != null)
+        {
+            using var sw = new SolidBrush(swatch);
+            if (!swatch.IsEmpty) e.Graphics.FillRectangle(sw, r.X + 2, r.Y + 2, 18, r.Height - 4);
+            e.Graphics.DrawString(label, e.Font ?? Font, text, r.X + 24, r.Y + 1);
         }
         else e.Graphics.DrawString(item?.ToString() ?? "", e.Font ?? Font, text, r.X + 2, r.Y + 1);
         e.DrawFocusRectangle();
@@ -226,6 +264,8 @@ public sealed class NativePedForm : Form
                 row.Cells["on"].Value = v.Enabled;
                 row.Cells["slot"].Value = v.Slot;
                 row.Cells["drawable"].Value = v.Origin == "outfit" ? v.Drawable : $"{v.Drawable} ({v.Origin})";
+                var dyeText = Color.Empty;
+                if (v.Dye is { Length: >= 3 } dye) (row.Cells["slot"].Style.BackColor, dyeText) = (Color.FromArgb(dye[0], dye[1], dye[2]), dye[0] * 3 + dye[1] * 6 + dye[2] > 1280 ? Color.Black : Color.White);
                 row.Cells["evidence"].Value = v.Evidence;
                 var cell = (DataGridViewComboBoxCell)row.Cells["entry"];
                 cell.Items.Add("(automatic)");
@@ -241,10 +281,12 @@ public sealed class NativePedForm : Form
                     "Provisional" => Color.DarkGoldenrod,
                     _ => Color.IndianRed,
                 };
+                if (!dyeText.IsEmpty) row.Cells["slot"].Style.ForeColor = dyeText;
             }
         if (keep >= 0 && keep < _parts.Rows.Count) _parts.CurrentCell = _parts.Rows[keep].Cells["slot"];
         _report.Text = _session?.LookNotes ?? "";
         _filling = false;
+        FillVariants();
         UpdateButtons();
     }
 
@@ -298,12 +340,119 @@ public sealed class NativePedForm : Form
         Changed(force: _preview != null && !_preview.IsDisposed);
     }
 
-    void AddProp()
+    /// <summary>The variants of the selected part, with the one it wears chosen.</summary>
+    void FillVariants()
+    {
+        bool was = _filling;
+        _filling = true;
+        _variant.Items.Clear();
+        int i = SelectedPart;
+        if (_session != null && i >= 0 && i < _session.Parts.Count)
+        {
+            foreach (var v in _session.Variants(i)) _variant.Items.Add(v);
+            int worn = _session.VariantOf(i);
+            if (worn >= 0 && worn < _variant.Items.Count) _variant.SelectedIndex = worn;
+        }
+        _filling = was;
+    }
+
+    /// <summary>One change to the selected part, then the panel and the preview follow.</summary>
+    void Edit(Action<int> change, string what)
+    {
+        int i = SelectedPart;
+        if (_session == null || _busy || i < 0 || i >= _session.Parts.Count) return;
+        try { change(i); }
+        catch (Exception ex) { _status.Text = "Not changed: " + ex.Message; return; }
+        // not from inside the event of the list that is refilled
+        BeginInvoke(() => { FillParts(); _status.Text = $"{_session.Parts[Math.Min(i, _session.Parts.Count - 1)].Slot}: {what}"; });
+        Changed();
+    }
+
+    /// <summary>Wear the neighbouring drawable of the slot; the order stays while the same part is browsed.</summary>
+    void Browse(int step)
+    {
+        int i = SelectedPart;
+        if (_session == null || _busy || i < 0 || i >= _session.Parts.Count) return;
+        var now = _session.Parts[i].Drawable;
+        if (_browse.Part != i || _browse.Drawable != now)
+        {
+            var list = _session.Alternatives(i).ToList();
+            list.Insert(0, now);
+            _browse = (i, now, list);
+        }
+        if (_browse.List.Count < 2) { _status.Text = $"No other {_session.Parts[i].Slot} drawable of this body fit."; return; }
+        int n = _browse.List.Count, at = (_browse.List.IndexOf(now) + step + n) % n;
+        var pick = _browse.List[at];
+        _browse.Drawable = pick;
+        Edit(k => _session.ReplacePart(k, pick), $"{pick} ({at + 1} of {n})");
+    }
+
+    void Dye()
+    {
+        int i = SelectedPart;
+        if (_session == null || _busy || i < 0 || i >= _session.Parts.Count) return;
+        using var dialog = new ColorDialog { FullOpen = true, AnyColor = true };
+        if (_session.Parts[i].Dye is { Length: >= 3 } d) dialog.Color = Color.FromArgb(d[0], d[1], d[2]);
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        var c = dialog.Color;
+        Edit(k => _session.SetDye(k, new[] { c.R, c.G, c.B }), $"#{c.R:x2}{c.G:x2}{c.B:x2}");
+    }
+
+    const string LookFilter = "Vanta look|*.vantalook";
+
+    static string LookFolder()
+    {
+        var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Vanta", "Looks");
+        System.IO.Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    void SaveLook()
     {
         if (_session == null || _busy) return;
-        var acc = _session.Accessories();
-        if (acc.Count == 0) { _status.Text = "No prop of this body fit was found."; return; }
-        var pick = PickDialog.Pick(this, "Add a prop", $"{acc.Count} props and accessories of the ped's body fit (hats, glasses, masks, bags, jewellery). Double-click to add.", acc);
+        using var dialog = new SaveFileDialog { Filter = LookFilter, InitialDirectory = LookFolder(), FileName = _session.Model + ".vantalook" };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try { ReadSettings(); _session.SaveLook(dialog.FileName); _status.Text = "Saved " + dialog.FileName; }
+        catch (Exception ex) { _status.Text = "Not saved: " + ex.Message; }
+    }
+
+    async Task OpenLook()
+    {
+        if (_busy) return;
+        using var dialog = new OpenFileDialog { Filter = LookFilter, InitialDirectory = LookFolder() };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        var path = dialog.FileName;
+        await Run("Opening the look...", () =>
+        {
+            var s = _provider.OpenNativeLook(path);
+            var colours = s.HairColours;
+            s.Variants(0);
+            return () =>
+            {
+                _list.SelectedItems.Clear(); // the list opens a character when one is chosen
+                _session = s;
+                FillSession(colours);
+                _status.Text = $"{s.Model}: {System.IO.Path.GetFileNameWithoutExtension(path)}";
+                Changed(force: true);
+            };
+        });
+    }
+
+    void PickSlot()
+    {
+        if (_session == null || _busy) return;
+        _slots.Items.Clear();
+        foreach (var slot in _session.Slots()) _slots.Items.Add(slot, null, (_, _) => AddTo(slot));
+        if (_slots.Items.Count == 0) { _status.Text = "Nothing of this body fit was found."; return; }
+        _slots.Show(_add, new Point(0, _add.Height));
+    }
+
+    void AddTo(string slot)
+    {
+        if (_session == null || _busy) return;
+        var acc = _session.DrawablesOf(slot);
+        if (acc.Count == 0) { _status.Text = $"No {slot} of this body fit was found."; return; }
+        var pick = PickDialog.Pick(this, "Add: " + slot, $"{acc.Count} drawables; those the game's outfits wear come first. Double-click to add.", acc);
         if (pick == null) return;
         try { _session.AddPart(pick); }
         catch (Exception ex) { _status.Text = "Cannot add: " + ex.Message; return; }
@@ -432,7 +581,9 @@ public sealed class NativePedForm : Form
         finally
         {
             UseWaitCursor = false;
-            _busy = false; UpdateButtons();
+            _busy = false;
+            FillVariants(); // the grid has no current row while it is disabled
+            UpdateButtons();
             // another ped was chosen while this one was opening
             if (!IsDisposed && _session != null && _list.SelectedItems.Count > 0 && _list.SelectedItems[0].Tag is NativePedListItem next && next.Model != _session.Model && next.Model != _failed) BeginInvoke(async () => await OpenSelected());
         }
@@ -441,8 +592,14 @@ public sealed class NativePedForm : Form
     void UpdateButtons()
     {
         bool open = _session != null && !_busy;
-        _view.Enabled = _export.Enabled = _outfit.Enabled = _parts.Enabled = _add.Enabled = _clipButton.Enabled = _hairColour.Enabled = open;
-        _change.Enabled = _remove.Enabled = open && SelectedPart >= 0;
+        _view.Enabled = _export.Enabled = _outfit.Enabled = _parts.Enabled = _add.Enabled = _clipButton.Enabled = _hairColour.Enabled = _saveLook.Enabled = open;
+        int i = SelectedPart;
+        bool part = open && i >= 0 && i < _session.Parts.Count;
+        _change.Enabled = _remove.Enabled = _previous.Enabled = _next.Enabled = part;
+        _variant.Enabled = part && _variant.Items.Count > 0;
+        _dye.Enabled = part && !_session.Parts[i].Strands;
+        _undye.Enabled = part && _session.Parts[i].Dye != null;
+        _openLook.Enabled = !_busy;
         _stopClip.Enabled = open && _clip != null;
         _list.Enabled = !_busy;
     }

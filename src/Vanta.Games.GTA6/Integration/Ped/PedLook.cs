@@ -17,6 +17,8 @@ public sealed class LookPart
     public string? Guid, Preset, HairPreset, Category, Layer, HairState;
     public PartTint? Tint;
     public byte[]? Colour;
+    /// <summary>A colour (sRGB) the user gave the part in the editor; it takes the place of the item's own colours.</summary>
+    public byte[]? Dye;
     public string? ColourTag;
     /// <summary>Cor base (sRGB) por sub-material do preset de peca (matlib); vazio sem preset.</summary>
     public List<byte[]?> PresetColours = new();
@@ -26,6 +28,9 @@ public sealed class LookPart
     public List<(string Layer, string Mask)> Hides = new();
     public List<(string Layer, uint Sub, string Mask)> HidesSub = new();
     public List<(string State, string Guid)> StateGuids = new();
+
+    /// <summary>A copy whose fields can be set without touching this part (the lists are shared: replace them, do not change them).</summary>
+    public LookPart Clone() => (LookPart)MemberwiseClone();
 }
 
 public sealed class LookOutfit

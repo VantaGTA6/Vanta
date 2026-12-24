@@ -25,6 +25,8 @@ public sealed class Meta7a
     public int GfxBase { get; private set; }
 
     static readonly string[] Known = { "name", "position", "rotation", "flags", "extensions", "entities", "parent", "block", "guid", "scale", "instances", "archetypes", "archetype" };
+    /// <summary>Field names the wardrobe reader asks for by name, so that they do not depend on a names dictionary being loaded.</summary>
+    static readonly string[] KnownExact = { "Normal", "Category", "Key", "Item", "StateName", "Scale", "Value", "Name" };
     static Dictionary<uint, string>? _known, _derived, _lower;
 
     /// <summary>Nome por hash para valores de tag: dicionario de nomes, depois as listas embutidas (nomes exatos e em minusculas); null sem nome.</summary>
@@ -41,7 +43,12 @@ public sealed class Meta7a
     /// <summary>Nome do campo (joaat): nomes fixos, depois o dicionario de nomes, senao hex de 8 digitos.</summary>
     public static string FieldName(uint h)
     {
-        _known ??= Known.ToDictionary(NameHash.Joaat, n => n);
+        if (_known is null)
+        {
+            var known = Known.ToDictionary(NameHash.Joaat, n => n);
+            foreach (var n in KnownExact) known.TryAdd(NameHash.JoaatExact(n), n);
+            _known = known;
+        }
         if (_known.TryGetValue(h, out var s)) return s;
         return LookupName(h) ?? h.ToString("x8");
     }

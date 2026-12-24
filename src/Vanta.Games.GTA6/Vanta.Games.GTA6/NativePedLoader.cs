@@ -123,6 +123,39 @@ public sealed class NativePedLoader
     }
     HeadSkins? _faces;
 
+    /// <summary>How the game's outfits dress each drawable, or null when that cannot be read. Built once (a few seconds), then read from the index folder.</summary>
+    public GarmentTable? Garments
+    {
+        get
+        {
+            if (_garments is null && !_garmentsFailed)
+            {
+                try
+                {
+                    _garments = Ped.IndexFile("packs.json") is { } packs
+                        ? GarmentTable.Open(packs, () => Catalog().Where(e => e.Source == NativePedSource.OutfitList).Select(e => e.Model).ToList(), Ped.LoadLook) : null;
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException) { }
+                _garmentsFailed = _garments is null;
+            }
+            return _garments;
+        }
+    }
+    GarmentTable? _garments;
+    bool _garmentsFailed;
+
+    /// <summary>Whether one of the part's pictures is in the game files.</summary>
+    public bool HasStoredSkin(LookPart p) => TexturesByHash is not null && p.Skins.Any(s =>
+        ulong.TryParse(s.Albedo, System.Globalization.NumberStyles.HexNumber, null, out var h) && TexturesByHash.ContainsKey(h));
+
+    /// <summary>The face pictures of a head: the game's for it, else those of a head of the same kind. Empty when there are none.</summary>
+    public List<(string Albedo, string Normal)> FaceOf(string head)
+    {
+        if (TexturesByHash is null || Ped.GameDir is null || Ped.IndexFile("packs.json") is not { } packs) return new();
+        _faces ??= HeadSkins.Open(Ped.GameDir, packs);
+        return _faces.Choose(head, TexturesByHash.ContainsKey) is { } f ? new() { (f.Skin.Albedo.ToString("x16"), f.Skin.Normal.ToString("x16")) } : new();
+    }
+
     /// <summary>Skin for the default hands and feet: that of a listed ped of the same body and, when there is one, the same ethnicity code.</summary>
     void PutBodySkins(Look look)
     {

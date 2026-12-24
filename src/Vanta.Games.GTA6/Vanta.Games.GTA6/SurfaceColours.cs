@@ -119,6 +119,14 @@ public sealed class SurfaceColours
             var skins = part.Skins.Select(s => ulong.TryParse(s.Albedo, System.Globalization.NumberStyles.HexNumber, null, out var h) ? h : 0)
                 .Where(h => !Placeholder(h)).ToList();
             ulong painted = skins.FirstOrDefault(IsSrgb);
+            if (part.Dye is { Length: >= 3 } dye)
+            {
+                ulong picture = Stored(own) && IsSrgb(own) ? own : painted, shaded = VehiclePaint.SamplerOf(d, g.ShaderIndex, PackedParam);
+                bool cut = (g.RenderBucket & 0x0A) != 0;
+                if (Placeholder(shaded)) { shaded = VehiclePaint.SamplerOf(d, g.ShaderIndex, ShadeParam); cut = false; }
+                o[g.Name] = (picture != 0 && !Placeholder(picture) ? Dyed(picture, dye) : Placeholder(shaded) ? null : Baked(shaded, cut, new[] { dye }, 0)) ?? Flat(dye);
+                continue;
+            }
             if (painted != 0 && (eyes || !Stored(own)))
             {
                 if (_textures?.Invoke(painted) is { } t) { o[g.Name] = t; continue; }
@@ -219,6 +227,30 @@ public sealed class SurfaceColours
                 o[i + 3] = alpha ? shade.Rgba[i + 3] : (byte)255;
             }
         return new Pixels(shade.W, shade.H, o);
+    }
+
+    /// <summary>A painted picture in another colour: its light and dark around their mean, times the colour.</summary>
+    Texture? Dyed(ulong picture, byte[] colour)
+    {
+        string key = $"{picture:x16} dye {colour[0]:x2}{colour[1]:x2}{colour[2]:x2}";
+        if (_baked.TryGetValue(key, out var t)) return t;
+        return _baked[key] = Read(picture) is { } s ? Make(key, Dye(s, colour)) : null;
+    }
+
+    public static Pixels Dye(Pixels picture, byte[] colour)
+    {
+        static float Light(ReadOnlySpan<byte> p) => .2126f * p[0] + .7152f * p[1] + .0722f * p[2];
+        double sum = 0, weight = 0;
+        for (int i = 0; i < picture.Rgba.Length; i += 4) { sum += Light(picture.Rgba.AsSpan(i, 3)) * picture.Rgba[i + 3]; weight += picture.Rgba[i + 3]; }
+        float mean = weight > 0 ? Math.Max(1f, (float)(sum / weight)) : 128f;
+        var o = new byte[picture.Rgba.Length];
+        for (int i = 0; i < o.Length; i += 4)
+        {
+            float f = Light(picture.Rgba.AsSpan(i, 3)) / mean;
+            for (int k = 0; k < 3; k++) o[i + k] = (byte)Math.Min(255f, colour[k] * f);
+            o[i + 3] = picture.Rgba[i + 3];
+        }
+        return new Pixels(picture.W, picture.H, o);
     }
 
     Texture? Tinted(ulong shade, bool alpha, Palette pal, uint palette, byte row)
