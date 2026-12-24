@@ -13,7 +13,16 @@ public class AssetBrowserTile : UIViewTile
 		Asset = a;
 		View = new AssetBrowserView(a, w, h);
 		EnsureTexture();
+		if (Label != null && a.Name.Length > MaxLabel(w))
+		{
+			// Long names differ at the end: prop_am_bench_22a, prop_am_bench_22b.
+			Label.TextAutoEllipsis = false;
+			Label.SetText("…" + a.Name[^(MaxLabel(w) - 1)..]);
+			Label.ToolTipText = a.Name;
+		}
 	}
+
+	private static int MaxLabel(int width) => System.Math.Max(4, (int)(width / 6.6f));
 
 	public override void Clear()
 	{

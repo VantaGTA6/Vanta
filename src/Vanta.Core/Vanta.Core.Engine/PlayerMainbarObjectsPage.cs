@@ -12,7 +12,7 @@ public class PlayerMainbarObjectsPage : PlayerMainbarPage
 	{
 		ObjectBrowser = new ObjectBrowser(Player, 400f, 1020f);
 		ObjectBrowser.Anchor = UIAnchor.All;
-		ObjectBrowser.SetTileSize(75);
+		ObjectBrowser.SetTileSize(90);
 		ObjectBrowser.ResultsBox.DrawBacking = false;
 		ObjectBrowser.OnObjectSelected += ObjectBrowser_OnObjectSelected;
 		ObjectBrowser.OnDragBegin += ObjectBrowser_OnDragBegin;

@@ -40,7 +40,7 @@ public class UITextFlowbox : UIFlowbox
 		if (child is UIText uIText)
 		{
 			Vector2 maxsize = new Vector2(fillSize.X - uIText.TextOffset.X, 0f);
-			return uIText.Font.MeasureText(uIText.Text, uIText.TextAlign, maxsize, uIText.TextWrap, canoverflow: true, autoellipsis: false) + uIText.TextOffset + uIText.TextAutoSizePadding;
+			return uIText.Font.MeasureText(uIText.ShownText, uIText.TextAlign, maxsize, uIText.TextWrap, canoverflow: true, autoellipsis: false) + uIText.TextOffset + uIText.TextAutoSizePadding;
 		}
 		return base.GetFlowSize(child, fillSize);
 	}

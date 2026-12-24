@@ -31,6 +31,15 @@ public class ObjectBrowser : UITileBrowser
 
 	public Asset SelectedAsset => (SelectedTile as AssetBrowserTile)?.Asset;
 
+	/// <summary>Models shown at a time when the level searches its own catalogue.</summary>
+	private const int CatalogueLimit = 150;
+
+	private bool Catalogue;
+
+	private int CatalogueTotal;
+
+	private int AssetSearch;
+
 	public Prefab SelectedPrefab => (SelectedTile as PrefabBrowserTile)?.Prefab;
 
 	public event UIControlEventHandler OnObjectSelected;
@@ -80,11 +89,16 @@ public class ObjectBrowser : UITileBrowser
 			return;
 		}
 		ShowLoadingText();
+		int search = ++AssetSearch;
+		string term = SearchBox.Text;
 		Task.Run(() =>
 		{
-			List<Asset> list = new List<Asset>();
+			List<Asset> list = level.FindAssets(term, CatalogueLimit, out int total);
+			bool catalogue = list != null;
+			list ??= new List<Asset>();
 			List<AssetBrowserTile> list2 = new List<AssetBrowserTile>();
-			level?.GetAssets(0u, list);
+			if (!catalogue)
+				level.GetAssets(0u, list);
 			foreach (Asset item2 in list)
 			{
 				if (!string.IsNullOrEmpty(item2?.Name))
@@ -93,11 +107,34 @@ public class ObjectBrowser : UITileBrowser
 					list2.Add(item);
 				}
 			}
-			list2.Sort((AssetBrowserTile a, AssetBrowserTile b) => a.Name.CompareTo(b.Name));
-			AssetTiles = list2.ToArray();
-			Invoke(RefreshTiles);
+			if (!catalogue)
+				list2.Sort((AssetBrowserTile a, AssetBrowserTile b) => a.Name.CompareTo(b.Name));
+			Invoke(() =>
+			{
+				// a later search is on its way
+				if (search != AssetSearch)
+					return;
+				Catalogue = catalogue;
+				CatalogueTotal = total;
+				AssetTiles = list2.ToArray();
+				if (CurrentType == "Assets")
+					RefreshTiles();
+			});
 		});
 	}
+
+	protected override void SearchTextChanged()
+	{
+		if (Catalogue && CurrentType == "Assets")
+			UpdateAssets();
+		else
+			base.SearchTextChanged();
+	}
+
+	protected override bool SearchMatch(UIItem tile, string term) =>
+		(Catalogue && CurrentType == "Assets") || base.SearchMatch(tile, term);
+
+	protected override int ResultCount => Catalogue && CurrentType == "Assets" ? CatalogueTotal : base.ResultCount;
 
 	private void UpdatePrefabTypes()
 	{

@@ -8,7 +8,7 @@ public class EditorSidebarItemPropertiesGroup : UIFieldGroup
 {
 	public EditorSidebar Sidebar;
 
-	public UIField WIPLabel;
+	public UIField LockedLabel;
 
 	public UIButton AddToProjectButton;
 
@@ -22,7 +22,7 @@ public class EditorSidebarItemPropertiesGroup : UIFieldGroup
 		: base("Properties", "Properties")
 	{
 		Sidebar = owner;
-		WIPLabel = new UIField("   [ WORK IN PROGRESS ]", textOnly: true);
+		LockedLabel = new UIField("Part of the map: it cannot be edited here", textOnly: true);
 		AddToProjectButton = new UIButton(UIIcons.AddButton.Default, UITextureMode.DistanceField);
 		AddToProjectButton.ToolTipText = "Add to project";
 		AddToProjectButton.Anchor = UIAnchor.Right | UIAnchor.Top;
@@ -58,29 +58,19 @@ public class EditorSidebarItemPropertiesGroup : UIFieldGroup
 		ShowBaseObjectEditorUI(obj);
 		ShowBaseObjectField(obj);
 		ShowPrefabOptions(entity != null, entity);
-		int show;
-		if (entity == null)
-		{
-			UIFieldBaseObject baseObjectField = BaseObjectField;
-			show = ((baseObjectField == null || !(baseObjectField.Children?.Count > 1)) ? 1 : 0);
-		}
-		else
-		{
-			show = 0;
-		}
-		ShowWIPLabel((byte)show != 0);
+		ShowLockedLabel(obj is Entity { EditorLocked: true });
 		DoFlowLayout();
 	}
 
-	private void ShowWIPLabel(bool show)
+	private void ShowLockedLabel(bool show)
 	{
-		if (WIPLabel.Parent != null)
+		if (LockedLabel.Parent != null)
 		{
-			Remove(WIPLabel);
+			Remove(LockedLabel);
 		}
 		if (show)
 		{
-			Add(WIPLabel);
+			Add(LockedLabel);
 		}
 	}
 

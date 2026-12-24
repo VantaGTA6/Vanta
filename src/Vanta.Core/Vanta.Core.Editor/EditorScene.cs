@@ -231,6 +231,8 @@ public class EditorScene : Scene
 		inputMan.RegisterKeyShortcut("Paste", Paste, InputKeys.V, InputKeys.Control);
 		inputMan.RegisterKeyShortcut("Duplicate", Duplicate, InputKeys.D, InputKeys.Control);
 		inputMan.RegisterKeyShortcut("Delete", Delete, InputKeys.Delete, InputKeys.Shift);
+		inputMan.RegisterKeyShortcut("DeleteSelected", Delete, InputKeys.Delete, InputKeys.None);
+		inputMan.RegisterKeyShortcut("FrameSelection", () => Invoke(() => FrameSelection()), InputKeys.Home, InputKeys.None);
 		inputMan.RegisterKeyShortcut("Save", () => SaveProject(), InputKeys.S, InputKeys.Control);
 		inputMan.RegisterKeyShortcut("SaveAll", () => SaveProject(saveAll: true), InputKeys.S, InputKeys.Shift | InputKeys.Control);
 	}
@@ -913,6 +915,46 @@ public class EditorScene : Scene
 			GizmoMode = mode;
 			RaiseNotify(EditorNotifyType.GizmoModeChanged);
 		}
+	}
+
+	/// <summary>Moves the camera to show a sphere, keeping its heading. Returns where the camera went, or null without an editor camera.</summary>
+	public Vector3? FrameView(Vector3 center, float radius)
+	{
+		if (CurrentPlayer is not { Mode: PlayerMode.Editor } player || player.Camera is not { IsMapView: false, IsOrthographic: false } camera)
+			return null;
+		float heading = camera.TargetRotation.X;
+		Vector3 local = EditorFraming.Back(heading, EditorFraming.DownAngle);
+		Vector3 back = player.Orientation.Multiply(in local);
+		Vector3 position = center + back * EditorFraming.Distance(radius, camera.CurrentFieldOfView);
+		player.TeleportTo(position);
+		camera.TargetRotation = camera.CurrentRotation = new Vector3(heading, EditorFraming.DownAngle, 0f);
+		camera.Update(0f);
+		return position;
+	}
+
+	/// <summary>Shows the selected objects. Returns false when nothing is selected.</summary>
+	public bool FrameSelection()
+	{
+		if (CurrentSelection?.Items is not { Length: > 0 } items)
+			return false;
+		Vector3 min = new Vector3(float.MaxValue), max = new Vector3(float.MinValue);
+		foreach (EditorSelectionItem item in items)
+		{
+			Vector3 center;
+			float radius = 2f;
+			if (item.Type == EditorSelectionType.Entity && item.InstanceID < 0 && item.Entity is { Piece: not null } entity)
+			{
+				center = entity.BoundingSphere.Center;
+				radius = entity.BoundingSphere.Radius;
+			}
+			else
+				item.GetTransform(out center, out _, out _);
+			min = Vector3.Min(min, center - new Vector3(radius));
+			max = Vector3.Max(max, center + new Vector3(radius));
+		}
+		// The box of one sphere has a longer diagonal than the sphere.
+		float size = items.Length == 1 ? (max.X - min.X) * 0.5f : Vector3.Distance(min, max) * 0.5f;
+		return FrameView((min + max) * 0.5f, size) != null;
 	}
 
 	public void SetSelectionMode(params string[] args)

@@ -20,7 +20,7 @@ public class UITileBrowser : UIControl
 
 	public int TileSize = 100;
 
-	public string[] TileSizeOptions = new string[6] { "50px", "75px", "100px", "150px", "200px", "300px" };
+	public string[] TileSizeOptions = new string[7] { "50px", "75px", "90px", "100px", "150px", "200px", "300px" };
 
 	public List<UIItem> Tiles = new List<UIItem>();
 
@@ -33,13 +33,13 @@ public class UITileBrowser : UIControl
 		SetDesignSize(w, h);
 		SearchBox = new UITextEdit();
 		SearchBox.Anchor = UIAnchor.Left | UIAnchor.Right | UIAnchor.Top;
-		SearchBox.SetDesignSize(200f, 20f);
+		SearchBox.SetDesignSize(185f, 20f);
 		SearchBox.SetDesignPosition(10f, 10f + topOffset);
 		SearchBox.SetTextChangedDelay(0.5f);
 		SearchBox.OnTextChangedDelayed += SearchBox_OnTextChangedDelayed;
 		Add(SearchBox);
 		ResultsLabel = new UIText("", autosize: true);
-		ResultsLabel.SetDesignPosition(220f, 11f + topOffset);
+		ResultsLabel.SetDesignPosition(203f, 11f + topOffset);
 		ResultsLabel.Anchor = UIAnchor.Right | UIAnchor.Top;
 		Add(ResultsLabel);
 		TileSizeDropdown = new UIDropdown(typable: true);
@@ -83,8 +83,16 @@ public class UITileBrowser : UIControl
 	private void SearchBox_OnTextChangedDelayed(UIControl control)
 	{
 		ResultsBox.SelectItem(null);
+		SearchTextChanged();
+	}
+
+	protected virtual void SearchTextChanged()
+	{
 		Search();
 	}
+
+	/// <summary>What the search found, for a list that shows only part of it.</summary>
+	protected virtual int ResultCount => ResultsBox.TileCount;
 
 	private void TileSizeDropdown_OnSelectedItemChanged(UIControl control)
 	{
@@ -156,7 +164,7 @@ public class UITileBrowser : UIControl
 			}
 		}
 		ResultsBox.LayoutTiles();
-		ResultsLabel.SetText($"{ResultsBox.TileCount} result{((ResultsBox.TileCount == 1) ? "" : "s")}");
+		ResultsLabel.SetText($"{ResultCount} result{((ResultCount == 1) ? "" : "s")}");
 	}
 
 	protected virtual bool SearchMatch(UIItem tile, string term)

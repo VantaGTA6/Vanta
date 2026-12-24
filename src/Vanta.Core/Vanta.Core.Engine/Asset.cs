@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Vanta.Core.Editor;
 
 namespace Vanta.Core.Engine;
 
@@ -33,6 +34,9 @@ public class Asset : BaseObject
 		}
 		return null;
 	}
+
+	/// <summary>Starts placing the asset with the level's own tool; false to use the general one.</summary>
+	public virtual bool BeginPlacement(EditorScene editor) => false;
 
 	public virtual void DelayLoadPiece()
 	{

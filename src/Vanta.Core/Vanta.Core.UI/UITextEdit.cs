@@ -82,7 +82,7 @@ public class UITextEdit : UIControl
 
 	public UITextAlign TextAlign;
 
-	public UIText TextControl = new UIText();
+	public UIText TextControl = new UIText { Literal = true };
 
 	public UIChar[] TextBuffer;
 

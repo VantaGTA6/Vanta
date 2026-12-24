@@ -31,7 +31,7 @@ public partial class MainForm
 
 	private sealed record MapEditorState(IMapEditSession Session, string ProjectPath, bool IsDirty,
 		bool IsEditing, bool CanEditSelection, bool CanPaste, bool CanUndo, bool CanRedo,
-		bool PhysicsPreviewAvailable, bool PhysicsPreviewActive);
+		bool PhysicsPreviewAvailable, bool PhysicsPreviewActive, bool HasSelection);
 
 	private void InitializeMapProjectMenu()
 	{
@@ -58,6 +58,11 @@ public partial class MainForm
 		AddMapCommand("Tocar/pausar animação do objeto", ToggleMapPropAnimationAsync);
 		AddMapCommand("Parar animações de objetos", StopMapPropAnimationsAsync);
 		mapProjectButton.DropDownItems.Add(new ToolStripSeparator());
+		AddMapCommand("Biblioteca de modelos (com miniaturas)", _ =>
+		{
+			Editor?.InvokeAction("PlayerMenu", new BaseValue("Objects"));
+			return Task.CompletedTask;
+		});
 		AddMapCommand("Adicionar objeto…", AddMapObjectAsync);
 		mapCopy = AddMapCommand("Copiar seleção", state => EditMapObjectsAsync(state,
 			(session, editor) => session.CopySelection(editor), "Seleção copiada."));
@@ -70,6 +75,7 @@ public partial class MainForm
 		mapDuplicate.ShortcutKeyDisplayString = "Ctrl+D";
 		mapDelete = AddMapCommand("Excluir seleção", state => EditMapObjectsAsync(state,
 			(session, editor) => session.Delete(editor), "Seleção excluída."));
+		mapDelete.ShortcutKeyDisplayString = "Del";
 		mapProjectButton.DropDownItems.Add(new ToolStripSeparator());
 		mapUndo = AddMapCommand("Desfazer", state => ReplayMapEditAsync(state, redo: false));
 		mapRedo = AddMapCommand("Refazer", state => ReplayMapEditAsync(state, redo: true));
@@ -79,6 +85,8 @@ public partial class MainForm
 		components ??= new Container();
 		var editor = Editor;
 		editor.MapSaveRequested += RequestMapSave;
+		// The handles show from the start: without them a selected object cannot be moved with the mouse.
+		editor.Invoke(() => editor.SetGizmoMode(GizmoMode.Transform));
 		Disposed += (_, _) => editor.MapSaveRequested -= RequestMapSave;
 		var timer = new System.Windows.Forms.Timer(components) { Interval = 300 };
 		timer.Tick += async (_, _) => await RefreshMapEditorStateAsync();
@@ -126,7 +134,7 @@ public partial class MainForm
 		return new MapEditorState(session, session.ProjectPath, session.HasUnsavedChanges, editing,
 			canEditSelection, session.HasCopiedPlacements,
 			editor.UndoStack.Count > 0, editor.RedoStack.Count > 0,
-			physicsPreview?.PhysicsPreviewAvailable == true, physicsPreview?.PhysicsPreviewStatus != null);
+			physicsPreview?.PhysicsPreviewAvailable == true, physicsPreview?.PhysicsPreviewStatus != null, selection is { Length: > 0 });
 	}
 
 	private async Task<T> OnMapEditorThreadAsync<T>(Func<EditorScene, T> action)
@@ -235,8 +243,8 @@ public partial class MainForm
 	{
 		using var dialog = new OpenFileDialog
 		{
-			Title = "Abrir projeto de mapa",
-			Filter = MapProjectFilter,
+			Title = Lang.T("Abrir projeto de mapa"),
+			Filter = Lang.T(MapProjectFilter),
 			RestoreDirectory = true
 		};
 		if (dialog.ShowDialog(this) != DialogResult.OK || !await ConfirmMapChangesAsync(state))
@@ -257,8 +265,8 @@ public partial class MainForm
 		{
 			using var dialog = new SaveFileDialog
 			{
-				Title = "Salvar projeto de mapa",
-				Filter = MapProjectFilter,
+				Title = Lang.T("Salvar projeto de mapa"),
+				Filter = Lang.T(MapProjectFilter),
 				DefaultExt = "vanta-map.json",
 				AddExtension = true,
 				SupportMultiDottedExtensions = true,
@@ -370,7 +378,7 @@ public partial class MainForm
 		body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 		body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 		body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-		body.Controls.Add(new Label { Text = "Busque pelo nome do arquétipo ou ID do modelo", AutoSize = true }, 0, 0);
+		body.Controls.Add(new Label { Text = "Digite partes do nome, em qualquer ordem (ex.: prop bench)", AutoSize = true }, 0, 0);
 		var searchRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2 };
 		searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 		searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -387,7 +395,7 @@ public partial class MainForm
 		buttons.Controls.AddRange([cancel, add]);
 		body.Controls.Add(buttons, 0, 3);
 		dialog.Controls.Add(body);
-		dialog.AcceptButton = search;
+		dialog.AcceptButton = add;
 		dialog.CancelButton = cancel;
 		dialog.ActiveControl = query;
 		models.SelectedIndexChanged += (_, _) => add.Enabled = models.SelectedItem is MapEditAsset;
@@ -424,6 +432,17 @@ public partial class MainForm
 			}
 		}
 		search.Click += async (_, _) => await SearchAsync();
+		// Searches while typing, a moment after the last key.
+		var typing = new System.Windows.Forms.Timer { Interval = 250 };
+		dialog.Disposed += (_, _) => typing.Dispose();
+		typing.Tick += async (_, _) =>
+		{
+			if (!search.Enabled)
+				return;
+			typing.Stop();
+			await SearchAsync();
+		};
+		query.TextChanged += (_, _) => { add.Enabled = false; typing.Stop(); typing.Start(); };
 		dialog.Shown += async (_, _) => await SearchAsync();
 		Theme.Apply(dialog);
 		return dialog.ShowDialog(this) == DialogResult.OK && models.SelectedItem is MapEditAsset model ? model.ModelId : null;

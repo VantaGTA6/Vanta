@@ -50,6 +50,18 @@ public class LangTests
 	}
 
 	[Fact]
+	public void Scene_panels_change_only_their_fixed_texts()
+	{
+		static string Exact(string s) => Lang.Exact(s, Lang.Portuguese);
+		Assert.Equal("Posição:", Exact("Position:"));
+		Assert.Equal("Objeto : prop_am_bench_22a", Exact("Entity : prop_am_bench_22a"));
+		Assert.Equal("1520 resultados", Exact("1520 results"));
+		Assert.Equal("Position:", Lang.Exact("Position:", Lang.English));
+		foreach (var same in new[] { "-58.11392 m", "12 m", "prop_item_01 : 47", "Item_01", "Cannot read: x", "", null })
+			Assert.Equal(same, Exact(same));
+	}
+
+	[Fact]
 	public void The_map_tools_are_shown_in_English_too()
 	{
 		string En(string s) => Lang.Translate(s, Lang.English);

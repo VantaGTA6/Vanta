@@ -12,8 +12,8 @@ public partial class MainForm
     {
         using var dialog=new OpenFileDialog
         {
-            Title="Carregar prévia de terreno autoral",
-            Filter="Terreno autoral Vanta (*.vanta-terrain.json)|*.vanta-terrain.json",
+            Title=Lang.T("Carregar prévia de terreno autoral"),
+            Filter=Lang.T("Terreno autoral Vanta (*.vanta-terrain.json)|*.vanta-terrain.json"),
             CheckFileExists=true,Multiselect=false
         };
         if(dialog.ShowDialog(this)!=DialogResult.OK)return;

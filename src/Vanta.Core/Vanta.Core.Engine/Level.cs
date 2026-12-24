@@ -428,6 +428,13 @@ public class Level : Entity
 		assets.AddRange(Asset.BaseAssets);
 	}
 
+	/// <summary>Searches the models of a level that has too many to list; null when <see cref="GetAssets"/> has them all.</summary>
+	public virtual List<Asset> FindAssets(string query, int limit, out int total)
+	{
+		total = 0;
+		return null;
+	}
+
 	public virtual void GetMaterials(uint typeHash, List<Material> materials)
 	{
 		materials.AddRange(Material.BaseMaterials);

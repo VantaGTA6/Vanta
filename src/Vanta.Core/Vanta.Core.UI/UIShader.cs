@@ -398,7 +398,7 @@ public class UIShader : Shader
 	{
 		TextCacheEntry item = TextCache.TryGetItem(in control);
 		bool flag = false;
-		if (item != null && control.TextUpdate)
+		if ((control.LanguageChanged() || control.TextUpdate) && item != null)
 		{
 			item.Dispose();
 			control.TextUpdate = false;

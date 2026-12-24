@@ -161,6 +161,14 @@ public class Player : Entity
 		System.Environment.GetEnvironmentVariable("VANTA_DIAGNOSTIC_STATIC_FRAME_AUDIT") == "1"
 		&& System.Array.Exists(System.Environment.GetCommandLineArgs(), a => a == "--diagnostics");
 
+	/// <summary>Sets the hour of the day (0 to 24), with the light the sky reflects.</summary>
+	public void SetTimeOfDay(float hour)
+	{
+		UseTimeOfDay = true;
+		TimeOfDayControl = ((hour % 24f) + 24f) % 24f;
+		Scene?.InvalidateEnvironmentMap(immediate: false);
+	}
+
 	protected virtual void UpdateSceneLight()
 	{
 		if (Scene.DefaultDirectionalLight == null)
@@ -933,6 +941,8 @@ public class Player : Entity
 
 	public void BeginPlaceAsset(Asset asset)
 	{
+		if (asset != null && GetEditor() is { } editor && asset.BeginPlacement(editor))
+			return;
 		BuildAssetPlacerTool buildAssetPlacerTool = (CurrentTool as BuildAssetPlacerTool) ?? GetBuildSystem()?.AssetPlacerTool;
 		if (buildAssetPlacerTool != null)
 		{

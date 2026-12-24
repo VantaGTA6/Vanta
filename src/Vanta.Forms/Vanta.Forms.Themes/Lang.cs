@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using Vanta.Core.Engine;
+using Vanta.Core.UI;
 
 namespace Vanta.Forms.Themes;
 
@@ -62,6 +63,7 @@ public static class Lang
 	public static void Use(string language)
 	{
 		current = language;
+		UIText.LanguageVersion++;
 		foreach (var form in Application.OpenForms.Cast<Form>().ToList()) Apply(form);
 	}
 
@@ -72,6 +74,19 @@ public static class Lang
 	public static string Source(ToolStripItem item) => item != null && Originals.TryGetValue(item, out var o) && item.Text == o.Shown ? o.Text : item?.Text;
 	/// <summary>The chosen item of a list as the code filled it, not as shown.</summary>
 	public static string Source(ComboBox combo) => combo.DropDownStyle == ComboBoxStyle.DropDownList && combo.SelectedItem is string s ? s : combo.Text;
+
+	/// <summary>A fixed text in the language shown, for the panels drawn in the scene: they pass numbers and names of objects
+	/// as well, so only what the table has word for word changes.</summary>
+	public static string Exact(string text) => Exact(text, Current);
+
+	public static string Exact(string text, string language)
+	{
+		lock (Tables)
+		{
+			if (!Tables.TryGetValue(language, out var t)) Tables[language] = t = Table.Load(language);
+			return t.FindExact(text);
+		}
+	}
 
 	public static string Translate(string text, string language)
 	{
@@ -188,6 +203,17 @@ public static class Lang
 			foreach (var (from, to) in patterns.OrderByDescending(p => Regex.Replace(p.From, @"\{\d\}", "").Length))
 				t._patterns.Add((new Regex("^" + Regex.Replace(Regex.Escape(from), @"\\\{(\d)}", "(?<v$1>.*?)") + "$", RegexOptions.Singleline | RegexOptions.CultureInvariant), to));
 			return t;
+		}
+
+		/// <summary>Also "12 results" and "Entity : name", where only the fixed part changes.</summary>
+		public string FindExact(string text)
+		{
+			if (string.IsNullOrEmpty(text)) return text;
+			if (_exact.TryGetValue(text, out var to)) return to;
+			int at = text.IndexOf(" : ", StringComparison.Ordinal);
+			if (at > 0 && _exact.TryGetValue(text[..at], out to)) return to + text[at..];
+			at = char.IsAsciiDigit(text[0]) ? text.IndexOf(' ') : -1;
+			return at > 0 && _exact.TryGetValue(text[(at + 1)..], out to) ? text[..(at + 1)] + to : text;
 		}
 
 		public string Find(string text)

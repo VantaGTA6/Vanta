@@ -177,7 +177,7 @@ public class UINumEdit : UIControl
 	{
 		FieldNameText = fieldName;
 		LText.SetText(fieldName);
-		Vector2 vector = LText.Font.MeasureText(fieldName, UITextAlign.Left, Vector2.Zero, usewrapping: false, canoverflow: true, autoellipsis: false);
+		Vector2 vector = LText.Font.MeasureText(LText.ShownText, UITextAlign.Left, Vector2.Zero, usewrapping: false, canoverflow: true, autoellipsis: false);
 		MButton.TextOffset = new Vector2(vector.X + 3f, 1f);
 		SetValueTextAlign(UITextAlign.Right);
 	}

@@ -25,7 +25,7 @@ public partial class GTA6Map : IMapEditorToolsSession
 			return false;
 		var model = ResolvePlacementModel(modelId?.Trim() ?? "")
 			?? throw new InvalidOperationException($"Modelo não encontrado no catálogo do mapa: {modelId}.");
-		var piece = Cache.GetOrLoadPiece(model.ModelId, model.Name, LoadTexturesSetting.GetBool())
+		var piece = Cache.ReadPiece(model.ModelId, model.Name, LoadTexturesSetting.GetBool())
 			?? throw new InvalidOperationException($"Não foi possível carregar o modelo {model.Name ?? model.ModelId}.");
 		var ghost = new Entity(piece, Vector3.Zero, Quaternion.Identity, Vector3.One)
 		{
@@ -111,6 +111,38 @@ public partial class GTA6Map : IMapEditorToolsSession
 			}
 		}
 		return results;
+	}
+
+	private sealed record FocusRequest(string Key, EditorScene Editor, Vector3 CameraPosition, long Until);
+
+	/// <summary>The placement to select when the map shows it.</summary>
+	private volatile FocusRequest _focus;
+
+	public bool FocusPlacement(EditorScene editor, MapPlacementMatch match)
+	{
+		if (match == null || editor?.FrameView(match.Position, 3f) is not { } camera)
+			return false;
+		_focus = new FocusRequest(match.Key, editor, camera, Environment.TickCount64 + 30_000);
+		StreamUpdateRequest = true;
+		return true;
+	}
+
+	/// <summary>Called by the streaming thread for the placements it shows.</summary>
+	private void SelectFocused(string key, Entity entity)
+	{
+		if (_focus is not { } focus || !string.Equals(focus.Key, key, StringComparison.OrdinalIgnoreCase))
+			return;
+		_focus = null;
+		focus.Editor.Invoke(() =>
+		{
+			// The user went somewhere else in the meantime.
+			if (Environment.TickCount64 > focus.Until || focus.Editor.CurrentPlayer is not { } player
+				|| Vector3.Distance(player.Position, focus.CameraPosition) > 1f
+				|| (entity is EditablePlacement placement && !Owns(placement)))
+				return;
+			focus.Editor.Select(new EditorSelectionItem(this, entity));
+			focus.Editor.FrameSelection();
+		});
 	}
 
 	private static uint? TryParseArchetypeHash(string query)

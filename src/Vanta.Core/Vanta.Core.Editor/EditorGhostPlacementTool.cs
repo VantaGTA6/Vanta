@@ -105,8 +105,9 @@ public sealed class EditorGhostPlacementTool : EditorRayTool
 			if (_place(value))
 				PlacedCount++;
 		}
-		else if (input.GetState("Fire2").ButtonJustPressed)
+		else if (input.GetState("Fire2").ButtonJustReleased)
 		{
+			// On release: the select tool takes a release as a click, and would drop the object just placed.
 			Editor.CurrentPlayer?.EquipTool(Editor.SelectTool);
 		}
 	}

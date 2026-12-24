@@ -17,6 +17,9 @@ public interface IMapEditorToolsSession
 	/// </summary>
 	IReadOnlyList<MapPlacementMatch> FindPlacements(string query, bool wholeMap, int limit, CancellationToken cancellation);
 
+	/// <summary>Takes the camera to a placement and selects it as soon as the map shows it (editor thread).</summary>
+	bool FocusPlacement(EditorScene editor, MapPlacementMatch match);
+
 	/// <summary>The current editable selection as shareable scene text, or null when nothing editable is selected.</summary>
 	string CopySelectionAsText(EditorScene editor);
 

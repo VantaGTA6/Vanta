@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using Vanta.Core.Numerics;
 
@@ -5,7 +6,21 @@ namespace Vanta.Core.UI;
 
 public class UIText : UIControl
 {
+	/// <summary>Gives the fixed texts in the language of the interface; set by the window that has the scene.</summary>
+	public static Func<string, string> Translate;
+
+	/// <summary>Goes up when the language changes, so that the texts already drawn are laid out again.</summary>
+	public static int LanguageVersion;
+
 	public string Text;
+
+	/// <summary>True for what the user typed, which is shown as it is in every language.</summary>
+	public bool Literal;
+
+	private int ShownVersion = LanguageVersion;
+
+	/// <summary>The text as drawn, in the language of the interface.</summary>
+	public string ShownText => Literal || string.IsNullOrEmpty(Text) ? Text : Translate?.Invoke(Text) ?? Text;
 
 	public bool TextAutoEllipsis;
 
@@ -84,7 +99,7 @@ public class UIText : UIControl
 		{
 			Vector2 maxsize = DesignSize.XY() - TextOffset;
 			bool canoverflow = TextOverflow || maxsize.Y <= 0f;
-			Vector2 value = Font.MeasureText(Text, TextAlign, maxsize, TextWrap, canoverflow, TextAutoEllipsis) + TextOffset + TextAutoSizePadding;
+			Vector2 value = Font.MeasureText(ShownText, TextAlign, maxsize, TextWrap, canoverflow, TextAutoEllipsis) + TextOffset + TextAutoSizePadding;
 			SetDesignSize(new Vector3(value, 0f));
 		}
 	}
@@ -95,13 +110,24 @@ public class UIText : UIControl
 		base.AnchorChildren();
 	}
 
+	/// <summary>True once after the language changed.</summary>
+	public bool LanguageChanged()
+	{
+		if (ShownVersion == LanguageVersion)
+			return false;
+		ShownVersion = LanguageVersion;
+		AutoSizeForText();
+		return true;
+	}
+
 	public int LayoutChars(UIChar[] output)
 	{
-		UIFont.TextLayoutResult textLayoutResult = Font.LayoutChars(Text, output, TextAlign, TextMaxSize, TextWrap, TextOverflow, TextAutoEllipsis);
+		string text = ShownText;
+		UIFont.TextLayoutResult textLayoutResult = Font.LayoutChars(text, output, TextAlign, TextMaxSize, TextWrap, TextOverflow, TextAutoEllipsis);
 		if (TextAutoEllipsis)
 		{
 			TextAutoEllipsisActive = textLayoutResult.AutoEllipsisActive;
-			ToolTipText = (TextAutoEllipsisActive ? Text : null);
+			ToolTipText = (TextAutoEllipsisActive ? text : null);
 		}
 		return textLayoutResult.CharCount;
 	}

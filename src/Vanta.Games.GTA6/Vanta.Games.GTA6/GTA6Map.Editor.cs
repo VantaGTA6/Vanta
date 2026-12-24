@@ -204,19 +204,7 @@ public partial class GTA6Map : IMapAuthoredTerrainSession
 			? model : null;
 	}
 
-	public IReadOnlyList<MapEditAsset> FindAssets(string query)
-	{
-		if (_dump == null)
-			return Array.Empty<MapEditAsset>();
-		_assetCatalog ??= _dump.ReadArchetypeLods();
-		_searchableAssets ??= _assetCatalog.Values.Where(model => MapEditProject.IsValidModelId(model.ModelId))
-			.Select(model => new MapEditAsset(model.Name ?? model.ModelId, model.ModelId))
-			.Distinct()
-			.OrderBy(model => model.Name, StringComparer.OrdinalIgnoreCase).ToArray();
-		query = query?.Trim() ?? "";
-		return _searchableAssets.Where(model => model.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-			|| model.ModelId.Contains(query, StringComparison.OrdinalIgnoreCase)).Take(80).ToArray();
-	}
+	public IReadOnlyList<MapEditAsset> FindAssets(string query) => MapModelSearch.Find(SearchableAssets(), query, 200, out _);
 
 	private sealed record PlacementAsset(string ModelId);
 
@@ -446,6 +434,8 @@ public partial class GTA6Map : IMapAuthoredTerrainSession
 		entity.CurrentDistance = distance;
 		entity.StreamingDistance = distance;
 		StreamEntities.Add(entity);
+		if (_focus != null)
+			SelectFocused(placement.Key, entity);
 
 		if (_previewEditableCollision && distance <= StreamPhysicsRange
 			&& entity.GetCollisionPreview(placement, piece.Collider) is { } collision)

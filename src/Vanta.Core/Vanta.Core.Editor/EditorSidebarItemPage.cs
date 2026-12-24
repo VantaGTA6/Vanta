@@ -1,3 +1,5 @@
+using Vanta.Core.UI;
+
 namespace Vanta.Core.Editor;
 
 public class EditorSidebarItemPage : EditorSidebarPage
@@ -6,11 +8,15 @@ public class EditorSidebarItemPage : EditorSidebarPage
 
 	public EditorSidebarItemTransformGroup TransformGroup;
 
+	public UIField EmptyLabel;
+
 	public EditorSidebarItemPage(EditorSidebar owner)
 		: base(owner, "Item", 1000)
 	{
 		PropertiesGroup = new EditorSidebarItemPropertiesGroup(owner);
 		TransformGroup = new EditorSidebarItemTransformGroup(owner);
+		EmptyLabel = new UIField("Right-click an object to select it", textOnly: true);
+		Flowbox.Add(EmptyLabel);
 		AddFieldGroup(PropertiesGroup);
 		AddFieldGroup(TransformGroup);
 		LoadExpandStates();
@@ -29,6 +35,7 @@ public class EditorSidebarItemPage : EditorSidebarPage
 			bool visible = currentSelection != null && currentSelection.Items?.Length > 0;
 			PropertiesGroup.Visible = visible;
 			TransformGroup.Visible = visible;
+			EmptyLabel.Visible = !visible;
 			Flowbox.DoFlowLayout();
 			break;
 		}

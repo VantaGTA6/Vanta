@@ -308,6 +308,10 @@ public partial class GTA6MapFileCache : StreamingCache
 	/// <summary>Some processors stay free for drawing.</summary>
 	internal static readonly System.Threading.Tasks.ParallelOptions ReadersInParallel = new() { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount * 2 / 3, 1, 8) };
 
+	/// <summary>Reads a model for the editor's tools without keeping it here. Safe on any thread.</summary>
+	public Piece ReadPiece(string modelId, string name, bool loadTextures) =>
+		string.IsNullOrEmpty(modelId) ? null : LoadPiece(modelId, name, loadTextures);
+
 	private Piece Keep(string modelId, Piece piece)
 	{
 		if (piece == null)
@@ -683,6 +687,8 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 		ent.CurrentDistance = dist;
 		ent.StreamingDistance = dist;
 		ent.LodDistMax = lodDistMax;
+		if (_focus != null)
+			SelectFocused(key, ent);
 		return ent;
 	}
 

@@ -152,6 +152,7 @@ public class SceneForm : Form, DXForm
 			if(UsePreviewCommandScope)previewCommandScope=Commands.BeginPreviewRegistrationScope();
 			try
 			{
+			Vanta.Core.UI.UIText.Translate ??= Lang.Exact;
 			Core = new VantaCore(this);
 			ConsolePanel.Init(Core);
 			Editor = Core.SceneMan.EditorScene as EditorScene;

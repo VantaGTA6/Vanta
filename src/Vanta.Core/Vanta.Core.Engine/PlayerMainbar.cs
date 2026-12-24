@@ -37,8 +37,8 @@ public class PlayerMainbar : UISizebox
 		ClipMouse = false;
 		CanMove = false;
 		DrawBacking = true;
-		BackColour = new ColourF(0f, 0f, 0f, 0.6f);
-		GradColourX = new ColourF(0f, 0f, 0f, -0.4f);
+		BackColour = new ColourF(0.02f, 0.02f, 0.03f, 0.85f);
+		GradColourX = new ColourF(0f, 0f, 0f, -0.1f);
 		CloseButton = new UIButton(UIIcons.CloseButton.Default, UITextureMode.DistanceField);
 		CloseButton.Anchor = UIAnchor.Right | UIAnchor.Top;
 		CloseButton.SetDesignPosition(DesignSize.X - 18f, 4f);

@@ -56,8 +56,8 @@ public partial class MainForm
 
 		using var dialog = new SaveFileDialog
 		{
-			Title = "Exportar cena de autoria SixM",
-			Filter = "Cena de autoria SixM (*.sixm-scene.json)|*.sixm-scene.json",
+			Title = Lang.T("Exportar cena de autoria SixM"),
+			Filter = Lang.T("Cena de autoria SixM (*.sixm-scene.json)|*.sixm-scene.json"),
 			DefaultExt = "sixm-scene.json",
 			SupportMultiDottedExtensions = true,
 			AddExtension = true,

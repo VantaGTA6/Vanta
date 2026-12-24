@@ -26,6 +26,7 @@ public partial class MainForm
 	private ToolStripMenuItem mapGridSnap;
 	private ToolStripMenuItem mapAngleSnap;
 	private ToolStripMenuItem mapCopyText;
+	private ToolStripMenuItem mapFrame;
 	private readonly List<ToolStripMenuItem> mapGridStepItems = new();
 	private readonly List<ToolStripMenuItem> mapAngleStepItems = new();
 
@@ -39,6 +40,8 @@ public partial class MainForm
 		AddMapCommand("Colar texto na frente da câmera", state => PasteMapSceneTextAsync(state, atCamera: true));
 		AddMapCommand("Colar texto na posição original", state => PasteMapSceneTextAsync(state, atCamera: false));
 		AddMapCommand("Onde está… (buscar placements)", FindMapPlacementsAsync);
+		mapFrame = AddMapCommand("Enquadrar seleção", state => OnMapEditorThreadAsync(editor => editor.FrameSelection()));
+		mapFrame.ShortcutKeyDisplayString = "Home";
 
 		var snapping = new ToolStripMenuItem("Snap");
 		mapGridSnap = new ToolStripMenuItem("Snap à grade") { CheckOnClick = false };
@@ -87,6 +90,17 @@ public partial class MainForm
 			show.DropDownOpening += (_, _) => item.Checked = bool.TryParse(Setting.Get(name), out bool on) && on;
 		}
 		items.Add(show);
+
+		var hour = new ToolStripMenuItem("Hora do dia");
+		foreach (var (text, value) in new[] { ("Amanhecer (6h30)", 6.5f), ("Manhã (9h)", 9f), ("Meio-dia (12h)", 12f), ("Tarde (15h)", 15f), ("Pôr do sol (17h30)", 17.5f), ("Noite (22h)", 22f) })
+			AddMapSubCommand(hour, text, _ => OnMapEditorThreadAsync(editor =>
+			{
+				if (editor.CurrentPlayer is not { } player)
+					return false;
+				player.SetTimeOfDay(value);
+				return true;
+			}));
+		items.Add(hour);
 		UpdateMapSnappingChecks();
 	}
 
@@ -117,6 +131,8 @@ public partial class MainForm
 	{
 		if (mapCopyText != null)
 			mapCopyText.Enabled = ready && mapEditorState?.CanEditSelection == true;
+		if (mapFrame != null)
+			mapFrame.Enabled = ready && mapEditorState?.HasSelection == true;
 	}
 
 	private static IMapEditorToolsSession MapTools(MapEditorState state) =>
@@ -264,10 +280,8 @@ public partial class MainForm
 			{
 				await OnMapEditorThreadAsync(editor =>
 				{
-					var player = editor.CurrentPlayer ?? throw new InvalidOperationException("A câmera do mapa não está disponível.");
-					var direction = player.Camera?.ViewDirection ?? -Vector3.UnitY;
-					direction = direction.LengthSquared() > 0f ? Vector3.Normalize(direction) : -Vector3.UnitY;
-					player.TeleportTo(match.Position - direction * 15f);
+					if (!tools.FocusPlacement(editor, match))
+						throw new InvalidOperationException("A câmera do mapa não está disponível.");
 					return true;
 				});
 				UpdateStatus($"Câmera em {match.Name} ({match.Key}).");
@@ -347,8 +361,8 @@ public partial class MainForm
 		}
 		using var dialog = new SaveFileDialog
 		{
-			Title = "Exportar cena para Blender",
-			Filter = BlenderSceneFilter,
+			Title = Lang.T("Exportar cena para Blender"),
+			Filter = Lang.T(BlenderSceneFilter),
 			DefaultExt = "vanta-blender.json",
 			AddExtension = true,
 			SupportMultiDottedExtensions = true,
@@ -406,8 +420,8 @@ public partial class MainForm
 		var tools = MapTools(state);
 		using var open = new OpenFileDialog
 		{
-			Title = "Importar alterações do Blender",
-			Filter = BlenderSceneFilter,
+			Title = Lang.T("Importar alterações do Blender"),
+			Filter = Lang.T(BlenderSceneFilter),
 			RestoreDirectory = true,
 		};
 		if (open.ShowDialog(this) != DialogResult.OK)

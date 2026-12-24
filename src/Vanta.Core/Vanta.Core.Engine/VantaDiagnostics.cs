@@ -402,9 +402,7 @@ public static class VantaDiagnostics
 				camera.TargetRotation = camera.CurrentRotation = new Vector3(r[0], r[1], r[2]);
 				if (request.TimeOfDay is float hour && hour % 24f != player.TimeOfDayControl)
 				{
-					player.UseTimeOfDay = true;
-					player.TimeOfDayControl = hour % 24f;
-					scene.InvalidateEnvironmentMap(immediate: false);
+					player.SetTimeOfDay(hour);
 				}
 				camera.Update(0f);
 				request.Complete(CameraPose(camera));
