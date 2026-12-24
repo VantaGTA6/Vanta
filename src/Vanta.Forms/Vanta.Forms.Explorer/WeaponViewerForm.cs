@@ -44,7 +44,13 @@ public sealed class WeaponViewerForm : Form
     readonly Button _stop = new() { Text = "Stop", AutoSize = true };
     readonly Label _status = new() { Dock = DockStyle.Bottom, AutoSize = false, Height = 20, TextAlign = ContentAlignment.MiddleLeft };
 
-    sealed record DictItem(GameArchiveFileInfo Entry) { public override string ToString() => System.IO.Path.GetFileNameWithoutExtension(Entry.Name); }
+    sealed record DictItem(GameArchiveFileInfo Entry) { public override string ToString()
+        {
+            // Every weapon dictionary starts the same way; show what tells them apart.
+            string name = System.IO.Path.GetFileNameWithoutExtension(Entry.Name);
+            return name.StartsWith("gameplay@combat@weapon@", StringComparison.OrdinalIgnoreCase) ? name["gameplay@combat@weapon@".Length..] : name;
+        }
+    }
     sealed record ClipItem(NativeClipSummary Clip, string Match) { public override string ToString() => $"{Clip.Name}  ({Clip.Duration:0.##} s, {Match})"; }
 
     public WeaponViewerForm(IWeaponProvider provider, FileManager manager)
@@ -79,7 +85,7 @@ public sealed class WeaponViewerForm : Form
 
         var clipButtons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true };
         clipButtons.Controls.AddRange(new Control[] { _play, _stop });
-        var clipSplit = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 260 };
+        var clipSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
         var dictPanel = new Panel { Dock = DockStyle.Fill };
         dictPanel.Controls.Add(_dictBox); dictPanel.Controls.Add(_clipFilter);
         clipSplit.Panel1.Controls.Add(dictPanel);
@@ -87,7 +93,7 @@ public sealed class WeaponViewerForm : Form
         var clipGroup = new GroupBox { Text = "Clip (bone tracks bind by bone name)", Dock = DockStyle.Fill };
         clipGroup.Controls.Add(clipSplit); clipGroup.Controls.Add(clipButtons);
 
-        var bottom = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 520 };
+        var bottom = new SplitContainer { Dock = DockStyle.Fill, Width = 900, SplitterDistance = 330 };
         bottom.Panel1.Controls.Add(_report);
         bottom.Panel2.Controls.Add(clipGroup);
         var rightSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 400 };
@@ -249,21 +255,21 @@ public sealed class WeaponViewerForm : Form
                     _preview = new PreviewForm(null) { Width = Math.Min(1500, Screen.FromControl(this).WorkingArea.Width), Height = Math.Min(850, Screen.FromControl(this).WorkingArea.Height) };
                     ExploreForm.ShowModelPreview(_preview, this);
                 }
-                string played = null;
+                string played = null, unplayed = null;
                 if (clip is { } c && _clips != null)
                 {
                     try
                     {
                         var native = _clips.CreateNativePreview(c.Dict, c.Clip, pack, pack.Piece);
                         _preview.PlayNativeClip(native, _manager);
-                        played = c.Label;
+                        played = c.Label + (native.MovesBones ? "" : " (it moves no bone: weapon controls are not drawn yet)");
                         _report.AppendText(Environment.NewLine + "clip: " + c.Label + Environment.NewLine + native.Report.Replace("\r\n", "\n").Replace("\n", Environment.NewLine));
                     }
-                    catch (Exception ex) { _report.AppendText(Environment.NewLine + "clip not played: " + ex.Message); }
+                    catch (Exception ex) { unplayed = ex.Message; _report.AppendText(Environment.NewLine + "clip not played: " + ex.Message); }
                 }
                 if (played == null) _preview.LoadPiecePack(pack, _manager);
                 _preview.Text = $"{session.Model} - Weapon Viewer";
-                _status.Text = $"{session.Model}: assembled (LOD {session.Lod}){(played != null ? $", playing {played}" : "")}.";
+                _status.Text = $"{session.Model}: assembled (LOD {session.Lod}){(played != null ? $", playing {played}" : unplayed != null ? $"; the clip was not played: {unplayed}" : "")}.";
             };
         });
     }
@@ -287,13 +293,19 @@ public sealed class WeaponViewerForm : Form
             var info = _clips.ReadClipDictionary(d.Entry);
             var items = info.Clips.Select(c =>
             {
+                int matched = 0;
                 string match = $"{c.Bones} bones";
                 if (pack?.Piece != null)
-                    try { var m = _clips.MatchClip(d.Entry, c.Index, pack.Piece); match = $"{m.MatchedBones}/{m.ClipBones} bones on the weapon"; }
+                    try { var m = _clips.MatchClip(d.Entry, c.Index, pack.Piece); matched = m.MatchedBones; match = $"{m.MatchedBones}/{m.ClipBones} bones on the weapon"; }
                     catch { }
-                return new ClipItem(c, match);
-            }).ToList();
-            return () => { _clipBox.Items.Clear(); _clipBox.Items.AddRange(items.Cast<object>().ToArray()); };
+                return (Item: new ClipItem(c, match), Matched: matched);
+            }).OrderByDescending(x => x.Matched).ToList();
+            return () =>
+            {
+                _clipBox.Items.Clear();
+                _clipBox.Items.AddRange(items.Select(x => (object)x.Item).ToArray());
+                if (items.Count > 0 && items[0].Matched > 0) _clipBox.SelectedIndex = 0;
+            };
         });
     }
 

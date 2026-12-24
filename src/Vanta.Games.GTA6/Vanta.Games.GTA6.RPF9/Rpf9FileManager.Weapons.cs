@@ -69,8 +69,8 @@ public sealed class Gta6WeaponSession : WeaponSession
         {
             var w = _weapon.Model.Split('_');
             var hints = new List<string>();
-            if (w.Length > 2) hints.Add(w[2]);
-            hints.Add(_weapon.Model);
+            // The game animates weapons by family, not by model.
+            if (w.Length > 1 && WeaponCatalog.ClipFamily(w[1].ToLowerInvariant()) is { } family) hints.Add("combat@weapon@" + family);
             hints.Add("weapon");
             return hints;
         }

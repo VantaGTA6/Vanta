@@ -273,7 +273,7 @@ public partial class PreviewForm : SceneForm
 	}
 
 	private bool playOnLoad;
-	private bool facingAway;
+	private float facedAngle;
 	private ToolStrip embeddedPlayback;
 
 	/// <summary>Inside a viewer the main toolbar is hidden, so the playback controls get a strip of their own under the picture.</summary>
@@ -293,15 +293,42 @@ public partial class PreviewForm : SceneForm
 		embeddedPlayback.Visible = available;
 	}
 
-	/// <summary>Clips turn a ped to the game's forward, its back to the camera: walk round to its face, and back for the next model.</summary>
+	/// <summary>
+	/// Clips carry their model through the world (a walk, a place in a cutscene). Move the entity the other way, so the model
+	/// stays where the camera looks; the small moves of a step stay visible, and a jump (loop, seek) is taken at once.
+	/// </summary>
+	private void KeepCentred(Animator animator)
+	{
+		var bones = animator?.Target?.Skeleton?.Bones;
+		if (bones is not { Length: > 0 }) return;
+		var bone = bones.FirstOrDefault(b => b?.Name == "SKEL_Pelvis") ?? bones[0];
+		if (!Matrix4x4.Invert(bone.BindTransformInv, out var bind)) return;
+		var entity = animator.Target;
+		var origin = entity.Position;
+		var shown = Vector3.Zero;
+		bool first = true;
+		void Follow(float elapsed)
+		{
+			var wanted = (bone.AnimTransform.Translation - bind.Translation) * entity.Scale;
+			if (!float.IsFinite(wanted.LengthSquared())) return;
+			shown = first || elapsed <= 0f || Vector3.DistanceSquared(wanted, shown) > 1f ? wanted : Vector3.Lerp(shown, wanted, Math.Min(1f, elapsed * 8f));
+			first = false;
+			entity.Position = origin - shown;
+			if (boneOverlay != null) boneOverlay.Position = entity.Position;
+		}
+		animator.Posed = Follow;
+		Follow(0f);
+	}
+
+	/// <summary>Clips turn a ped (a walk faces away, a cutscene any way): walk round to its face, and back for the next model.</summary>
 	private void FaceCamera(Skeleton skeleton)
 	{
 		var head = skeleton?.Bones?.FirstOrDefault(b => b?.Name == "SKEL_Head");
-		bool away = head != null && Vector3.TransformNormal(Vector3.UnitY, head.SkinTransform).Y < 0f;
-		if (away == facingAway) return;
-		facingAway = away;
-		Scene.Camera.TargetRotation.X = Vanta.Core.Numerics.FloatUtil.WrapAngle(Scene.Camera.TargetRotation.X + MathF.PI);
+		var forward = head == null ? Vector3.UnitY : Vector3.TransformNormal(Vector3.UnitY, head.SkinTransform);
+		float turned = new Vector2(forward.X, forward.Y).Length() < 0.1f ? 0f : MathF.Atan2(-forward.X, forward.Y);
+		Scene.Camera.TargetRotation.X = Vanta.Core.Numerics.FloatUtil.WrapAngle(Scene.Camera.TargetRotation.X + facedAngle - turned);
 		Scene.Camera.CurrentRotation.X = Scene.Camera.TargetRotation.X;
+		facedAngle = turned;
 	}
 
 	private void SetAnimationControls(bool available)
@@ -592,6 +619,7 @@ public partial class PreviewForm : SceneForm
 						entity.Animator = previewAnimator;
 						if (previewAnimator is IAnimationPlaybackControl playback) { playback.Speed = playbackSpeed; playback.Loop = playbackLoop; }
 						if (play && previewAnimator != null) previewAnimator.Playing = true;
+						KeepCentred(previewAnimator);
 						if(localPedPack!=null&&previewAnimator is ILocalClothAnimator cloth&&cloth.HasLocalCloth)
 							cloth.SetLocalClothEnabled(localClothEnabled);
 					}

@@ -25,7 +25,11 @@ public sealed record ClipTargetMatch(int ClipBones, int MatchedBones, int Skelet
 }
 
 /// <summary>A clip ready to play: the animator factory and the pack to show (single piece).</summary>
-public sealed record NativeClipPreview(PreviewClipInfo Clip, PiecePack Pack, string Report);
+public sealed record NativeClipPreview(PreviewClipInfo Clip, PiecePack Pack, string Report)
+{
+	/// <summary>False when the clip holds every bone of the target still (weapon clips mostly drive named controls instead).</summary>
+	public bool MovesBones { get; init; } = true;
+}
 
 /// <summary>A clip named after a model (map props: fans, doors, pumps), found by <see cref="INativeClipProvider.FindModelClips"/>.</summary>
 public sealed record NativeModelClip(GameArchiveFileInfo Dictionary, int ClipIndex, string ClipName, string DictionaryName);

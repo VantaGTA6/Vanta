@@ -48,6 +48,22 @@ public static class WeaponCatalog
         _ => cls,
     };
 
+    /// <summary>Family of the game's weapon clip dictionaries (<c>...combat@weapon@autorifle@...</c>) for a class, or null.</summary>
+    public static string? ClipFamily(string cls) => cls switch
+    {
+        "pi" => "pistol",
+        "rv" => "revolver",
+        "ar" => "autorifle",
+        "smg" or "sb" => "smg",
+        "sg" => "shotgun",
+        "sr" => "sniper",
+        "tr" => "tacrifle",
+        "mg" => "heavy",
+        "lr" => "launched",
+        "ex" => "thrown",
+        _ => null,
+    };
+
     public static bool IsFirearm(string cls) => cls is "pi" or "rv" or "ar" or "smg" or "sb" or "sg" or "sr" or "tr" or "mg" or "lr";
 
     static bool Candidate(string stem) =>

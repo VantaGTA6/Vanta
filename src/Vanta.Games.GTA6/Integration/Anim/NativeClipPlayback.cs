@@ -42,6 +42,11 @@ public static class NativeClipPlayback
     }
 
     /// <summary>Clip by its index in the dictionary.</summary>
+    /// <summary>True when a track of <paramref name="c"/> changes over time on a bone of <paramref name="skeleton"/>.</summary>
+    public static bool MovesBones(ClipDictionary d, Clip c, Gta6DecodedSkeleton skeleton) =>
+        ClipSampling.GetClipTracks(d, c).Any(t => skeleton.HashToIndex.ContainsKey(t.Bone) && t.Values.Count > 1
+            && t.Values.Any(v => v.Zip(t.Values[0], (x, y) => Math.Abs(x - y)).Any(delta => delta > 0.0005f)));
+
     public static Clip ClipAt(ClipDictionary d, int index) =>
         d != null && index >= 0 && index < d.Clips.Count ? d.Clips[index] : throw new ArgumentOutOfRangeException(nameof(index));
 

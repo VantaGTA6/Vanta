@@ -134,5 +134,6 @@ public sealed class ClipPlayerAnimator : Animator, ILocalClothAnimator, IAnimati
             os.UpdateThisFrame = true;
         }
         lastTime = CurrentTime;
+        Posed?.Invoke(ElapsedTime);
     }
 }

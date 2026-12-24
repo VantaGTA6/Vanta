@@ -182,7 +182,9 @@ public partial class Rpf9FileManager : INativeClipProvider
         var local = NativeClipPlayback.CreatePreview(d, clip, target);
         var lm = NativeClipPlayback.Match(d, clip, NativeClipPlayback.SkeletonFromPiece(target));
         report.AppendLine($"{lm.MatchedBones}/{lm.ClipBones} animated bones ({lm.Note}).");
-        return new NativeClipPreview(local, targetPack, report.ToString());
+        bool moves = NativeClipPlayback.MovesBones(d, clip, NativeClipPlayback.SkeletonFromPiece(target));
+        if (!moves) report.AppendLine("No bone moves in this clip: it drives named controls (float tracks), which are not drawn yet.");
+        return new NativeClipPreview(local, targetPack, report.ToString()) { MovesBones = moves };
     }
 
     public string ExportAnimatedGlb(GameArchiveFileInfo dictionary, int clipIndex, PiecePack targetPack, Piece target, string folder)

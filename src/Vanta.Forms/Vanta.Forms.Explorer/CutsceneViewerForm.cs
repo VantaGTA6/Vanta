@@ -11,10 +11,9 @@ using Vanta.Forms.Themes;
 namespace Vanta.Forms.Explorer;
 
 /// <summary>
-/// Cutscene Viewer: the story cutscenes (searchable), the actors of the chosen one (cast, faces, props, camera cuts),
-/// and an explicit target model from an open preview. Play sends the actor's clip, sections joined, to that preview;
-/// Export writes the model + clip as an animated GLB, or a camera cut as an animated glTF camera. A prop actor can
-/// be opened from the archives by its name.
+/// Cutscene Viewer: the story cutscenes (searchable) and the actors of the chosen one (cast, faces, props, camera cuts).
+/// Play opens the actor's own model beside the list and plays its clip, sections joined; another open model can be chosen
+/// instead. Export writes the model + clip as an animated GLB, or a camera cut as an animated glTF camera.
 /// </summary>
 public class CutsceneViewerForm : Form
 {
@@ -29,23 +28,25 @@ public class CutsceneViewerForm : Form
 	}
 
 	private readonly Func<IEnumerable<FileManager>> managers;
-	private readonly Func<FileManager, GameArchiveFileInfo, PreviewForm> openModel;
+	private readonly Dictionary<string, (PiecePack Pack, Piece Piece)> models = new(StringComparer.OrdinalIgnoreCase);
+	private PreviewForm preview;
+	private bool busy;
+	private const string OwnModel = "The actor's own model";
 	private readonly TextBox sceneSearch, report;
 	private readonly ListBox sceneList;
 	private readonly ListView actorList;
 	private readonly Label sceneCount;
 	private readonly ComboBox targetPicker;
-	private readonly Button playButton, exportButton, cameraButton, openModelButton, catalogButton;
+	private readonly Button playButton, exportButton, cameraButton, catalogButton;
 	private readonly Timer searchDelay;
 	private List<SceneItem> allScenes = new();
 	private SceneItem currentScene;
 	private CutsceneDetails currentDetails;
 	private int loadToken;
 
-	public CutsceneViewerForm(Func<IEnumerable<FileManager>> fileManagers, Func<FileManager, GameArchiveFileInfo, PreviewForm> openModelPreview)
+	public CutsceneViewerForm(Func<IEnumerable<FileManager>> fileManagers)
 	{
 		managers = fileManagers;
-		openModel = openModelPreview;
 		Text = "Cutscene Viewer - Vanta";
 		Width = 1150;
 		Height = 740;
@@ -77,14 +78,13 @@ public class CutsceneViewerForm : Form
 		bottom.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 		targetPicker = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
 		var refreshTargets = new Button { Text = "Refresh", AutoSize = true };
-		playButton = new Button { Text = "Play on target", AutoSize = true, Enabled = false };
+		playButton = new Button { Text = "Play", AutoSize = true, Enabled = false };
 		exportButton = new Button { Text = "Export animated GLB...", AutoSize = true, Enabled = false };
 		cameraButton = new Button { Text = "Export camera glTF...", AutoSize = true, Enabled = false };
-		openModelButton = new Button { Text = "Open actor model", AutoSize = true, Enabled = false };
 		report = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false };
 		var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
-		actions.Controls.AddRange(new Control[] { openModelButton, playButton, exportButton, cameraButton });
-		bottom.Controls.Add(new Label { Text = "Target model:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+		actions.Controls.AddRange(new Control[] { playButton, exportButton, cameraButton });
+		bottom.Controls.Add(new Label { Text = "Play on:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
 		bottom.Controls.Add(targetPicker, 1, 0);
 		bottom.Controls.Add(refreshTargets, 2, 0);
 		bottom.Controls.Add(actions, 0, 1);
@@ -106,7 +106,6 @@ public class CutsceneViewerForm : Form
 		playButton.Click += (_, _) => Play();
 		exportButton.Click += (_, _) => Export();
 		cameraButton.Click += (_, _) => ExportCamera();
-		openModelButton.Click += (_, _) => OpenActorModel();
 		catalogButton.Click += (_, _) => ChooseCatalog();
 		Activated += (_, _) => RefreshTargets(keepSelection: true);
 		Theme.Apply(this);
@@ -168,6 +167,7 @@ public class CutsceneViewerForm : Form
 		currentScene = s;
 		currentDetails = null;
 		actorList.Items.Clear();
+		models.Clear();
 		UpdateButtons();
 		report.Text = $"Reading {s.Scene.Name} and its {s.Scene.Sections} sections...";
 		int token = ++loadToken;
@@ -181,7 +181,7 @@ public class CutsceneViewerForm : Form
 				currentDetails = t.Result;
 				var kinds = currentDetails.Actors.GroupBy(a => a.Kind).Select(g => $"{g.Count()} {g.Key.ToLowerInvariant()}");
 				report.Text = $"{currentDetails.Name}: {currentDetails.Actors.Count} clips ({string.Join(", ", kinds)}); {currentDetails.Note}.\r\n"
-					+ "People play on a ped preview with the body skeleton (Native Peds); props and vehicles on their own model (Open actor model).";
+					+ "Double click a person, vehicle or prop to see it play.";
 				FillActors();
 			});
 		});
@@ -213,19 +213,20 @@ public class CutsceneViewerForm : Form
 	private void RefreshTargets(bool keepSelection = false)
 	{
 		var previous = targetPicker.SelectedItem as TargetItem;
-		var items = Application.OpenForms.OfType<PreviewForm>().Where(f => !f.IsDisposed && f.PiecePack?.Pieces != null)
+		var items = Application.OpenForms.OfType<PreviewForm>().Where(f => !f.IsDisposed && f != preview && f.PiecePack?.Pieces != null)
 			.SelectMany(f => f.PiecePack.Pieces.Values.Where(p => p?.Skeleton?.Bones?.Length > 0).Select(p => new TargetItem(f, f.PiecePack, p)))
 			.ToList();
-		if (keepSelection && previous != null && targetPicker.Items.Count == items.Count
+		if (keepSelection && previous != null && targetPicker.Items.Count == items.Count + 1
 			&& items.Any(i => i.Form == previous.Form && i.Pack == previous.Pack && i.Piece == previous.Piece)) return;
 		targetPicker.BeginUpdate();
 		try
 		{
 			targetPicker.Items.Clear();
+			targetPicker.Items.Add(OwnModel);
 			targetPicker.Items.AddRange(items.Cast<object>().ToArray());
 			var keep = previous == null ? null : items.FirstOrDefault(i => i.Form == previous.Form && i.Piece.Name == previous.Piece.Name);
 			if (keep != null) targetPicker.SelectedItem = keep;
-			else if (items.Count > 0) targetPicker.SelectedIndex = 0;
+			else targetPicker.SelectedIndex = 0;
 		}
 		finally { targetPicker.EndUpdate(); }
 		UpdateButtons();
@@ -234,33 +235,96 @@ public class CutsceneViewerForm : Form
 	private void UpdateButtons()
 	{
 		var a = SelectedActor;
-		bool target = targetPicker.SelectedItem is TargetItem;
 		bool camera = a?.Kind == "Camera";
-		playButton.Enabled = exportButton.Enabled = a != null && !camera && target && currentScene != null;
-		cameraButton.Enabled = camera && currentScene != null;
-		openModelButton.Enabled = a != null && !camera && !string.IsNullOrEmpty(a.Model);
+		playButton.Enabled = exportButton.Enabled = a != null && !camera && !busy && currentScene != null;
+		cameraButton.Enabled = camera && !busy && currentScene != null;
 	}
 
-	private void Play()
+	/// <summary>The model an actor plays on: its ped, or its vehicle or prop from the archives. Slow; not for the UI thread.</summary>
+	private (PiecePack Pack, Piece Piece, string Note) LoadOwnModel(SceneItem scene, CutsceneActorSummary a)
+	{
+		string model = a.Model ?? "", note = "";
+		bool person = a.Kind is "Man" or "Woman";
+		if (person)
+		{
+			var peds = scene.Manager as INativePedProvider ?? throw new InvalidDataException("People need the ped index of the game archives.");
+			if (peds.NativePedsUnavailableReason is { } why) throw new InvalidDataException(why);
+			var cast = CutsceneCast.Find(model, a.Kind == "Woman", peds.ListNativePeds().Where(p => p.Outfits > 0).Select(p => p.Model).ToList())
+				?? throw new InvalidDataException($"No ped found for {model}.");
+			note = cast.StandIn ? $"No ped to assemble for {model}: {cast.Model} stands in." : $"{model} is {cast.Model}.";
+			model = cast.Model;
+		}
+		if (models.TryGetValue(model, out var known)) return (known.Pack, known.Piece, note);
+		PiecePack pack;
+		if (person) pack = ((INativePedProvider)scene.Manager).OpenNativePed(model).Build().Pack;
+		else if (a.Kind == "Vehicle" && scene.Manager is IVehicleProvider { VehiclesUnavailableReason: null } vehicles
+			&& vehicles.ListVehicles().Any(v => v.Model.Equals(model, StringComparison.OrdinalIgnoreCase)))
+			pack = vehicles.OpenVehicle(model).Build().Pack;
+		else
+		{
+			var entry = scene.Provider.FindModelEntry(model) ?? throw new InvalidDataException($"{model} is not among the named models of the loaded archives.");
+			pack = scene.Manager.LoadPiecePack(entry, entry.Archive.ExtractFile(entry), loadDependencies: true);
+		}
+		var piece = pack?.Pieces?.Values.FirstOrDefault(p => p?.Skeleton?.Bones?.Length > 0)
+			?? throw new InvalidDataException($"{model} has no skeleton to animate.");
+		models[model] = (pack, piece);
+		return (pack, piece, note);
+	}
+
+	/// <summary>Loads the chosen target away from the window, then hands it to <paramref name="then"/> on the window's thread.</summary>
+	private async Task WithTarget(string doing, Action<SceneItem, CutsceneActorSummary, TargetItem, string> then)
 	{
 		var a = SelectedActor;
-		if (a == null || currentScene == null || a.Kind == "Camera" || targetPicker.SelectedItem is not TargetItem target) return;
-		if (target.Form.IsDisposed) { RefreshTargets(); return; }
+		var scene = currentScene;
+		if (busy || a == null || scene == null || a.Kind == "Camera") return;
+		if (a.Face && a.Bones == 0) { report.Text = $"{a.Clip} moves no bones: facial expressions are not drawn yet. Choose the body clip."; return; }
+		var chosen = targetPicker.SelectedItem as TargetItem;
+		if (chosen?.Form.IsDisposed == true) { RefreshTargets(); return; }
+		busy = true;
+		UpdateButtons();
+		UseWaitCursor = true;
+		report.Text = doing;
 		try
 		{
-			Cursor = Cursors.WaitCursor;
-			var preview = currentScene.Provider.CreateCutscenePreview(currentScene.Scene.Name, a.Index, target.Pack, target.Piece);
-			target.Form.PlayNativeClip(preview, target.Form.FileManager ?? currentScene.Manager);
-			report.Text = $"Playing {a.Clip} of {currentScene.Scene.Name} on {target.Piece.Name}.\r\n" + preview.Report.Replace("\n", "\r\n").Replace("\r\r", "\r");
-			target.Form.Activate();
-			RefreshTargets(keepSelection: false);
+			string note = "";
+			if (chosen == null)
+			{
+				var own = await Task.Run(() => LoadOwnModel(scene, a));
+				if (IsDisposed || scene != currentScene) return;
+				chosen = new TargetItem(null, own.Pack, own.Piece);
+				note = own.Note;
+			}
+			then(scene, a, chosen, note);
 		}
-		catch (Exception ex) when (ex is ArgumentException or InvalidDataException or IOException or NotSupportedException or InvalidOperationException)
+		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
-			report.Text = "Cannot play: " + ex.Message;
+			if (!IsDisposed) report.Text = "Cannot play: " + ex.Message;
 		}
-		finally { Cursor = Cursors.Default; }
+		finally
+		{
+			busy = false;
+			if (!IsDisposed) { UseWaitCursor = false; UpdateButtons(); }
+		}
 	}
+
+	private async void Play() => await WithTarget($"Opening {SelectedActor?.Model}...", (scene, a, target, note) =>
+	{
+		var clip = scene.Provider.CreateCutscenePreview(scene.Scene.Name, a.Index, target.Pack, target.Piece);
+		var form = target.Form;
+		if (form == null)
+		{
+			if (preview == null || preview.IsDisposed)
+			{
+				preview = new PreviewForm(null) { Width = 1200, Height = 800 };
+				ExploreForm.ShowModelPreview(preview, this);
+			}
+			form = preview;
+		}
+		form.PlayNativeClip(clip, form.FileManager ?? scene.Manager);
+		form.Text = $"{a.Clip} - {scene.Scene.Name}";
+		report.Text = $"Playing {a.Clip} of {scene.Scene.Name} on {target.Piece.Name}. {note}\r\n" + clip.Report.Replace("\n", "\r\n").Replace("\r\r", "\r");
+		if (target.Form != null) form.Activate();
+	});
 
 	private string ChooseFolder(string description)
 	{
@@ -268,13 +332,13 @@ public class CutsceneViewerForm : Form
 		return dialog.ShowDialog(this) == DialogResult.OK ? dialog.SelectedPath : null;
 	}
 
-	private void Export()
+	private async void Export()
 	{
-		var a = SelectedActor;
-		if (a == null || currentScene == null || targetPicker.SelectedItem is not TargetItem target) return;
+		if (SelectedActor == null || currentScene == null) return;
 		string folder = ChooseFolder("Folder for the animated GLB");
 		if (folder == null) return;
-		RunReport(() => currentScene.Provider.ExportCutsceneGlb(currentScene.Scene.Name, a.Index, target.Pack, target.Piece, folder), "Cannot export: ");
+		await WithTarget("Exporting...", (scene, a, target, _) =>
+			RunReport(() => scene.Provider.ExportCutsceneGlb(scene.Scene.Name, a.Index, target.Pack, target.Piece, folder), "Cannot export: "));
 	}
 
 	private void ExportCamera()
@@ -296,33 +360,6 @@ public class CutsceneViewerForm : Form
 		catch (Exception ex) when (ex is ArgumentException or InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException or InvalidOperationException)
 		{
 			report.Text = failure + ex.Message;
-		}
-		finally { Cursor = Cursors.Default; }
-	}
-
-	private void OpenActorModel()
-	{
-		var a = SelectedActor;
-		if (a == null || currentScene == null || string.IsNullOrEmpty(a.Model)) return;
-		var entry = currentScene.Provider.FindModelEntry(a.Model);
-		if (entry == null)
-		{
-			report.Text = $"{a.Model} is not among the named models of the loaded archives. People play on a ped opened in Native Peds.";
-			return;
-		}
-		try
-		{
-			Cursor = Cursors.WaitCursor;
-			var form = openModel?.Invoke(currentScene.Manager, entry);
-			if (form == null) { report.Text = $"{a.Model} could not be opened."; return; }
-			RefreshTargets();
-			var item = targetPicker.Items.OfType<TargetItem>().FirstOrDefault(t => t.Form == form);
-			if (item != null) { targetPicker.SelectedItem = item; report.Text = $"{a.Model} opened; press Play on target."; }
-			else report.Text = $"{a.Model} opened, but it has no skeleton of its own to animate.";
-		}
-		catch (Exception ex) when (ex is ArgumentException or InvalidDataException or IOException or NotSupportedException or InvalidOperationException)
-		{
-			report.Text = "Cannot open the model: " + ex.Message;
 		}
 		finally { Cursor = Cursors.Default; }
 	}

@@ -109,6 +109,10 @@ public sealed class WeaponLoader
             pictures = (_colours ??= new SurfaceColours(TextureResolver, TexturesByHash)).Weapon(r.Drawable, lib.WeaponColours);
         var piece = Gta6DrawableDecoder.BuildPiece(r.Drawable, TextureResolver, TexturesByHash, geometryAlbedo: g => pictures?.GetValueOrDefault(g.Name)!)
             ?? throw new InvalidDataException("The material builder returned no piece.");
+        // meshes follow the skeleton, so clips can move the bolt, the trigger and the magazine
+        if (r.Drawable.Skeleton != null && piece.Skeleton != null)
+            try { Vanta.Games.GTA6.Integration.Anim.NativeSkinPreview.Apply(r.Drawable, piece); }
+            catch (ArgumentException) { }
         piece.UpdateAllModels();
         piece.UpdateBounds();
         var pack = new PiecePack { Piece = piece, Pieces = new() { [new JenkHash(piece.Name)] = piece } };
