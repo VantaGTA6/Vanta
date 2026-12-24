@@ -260,6 +260,9 @@ public class MapTests
         Assert.True(nearbyDetail < distantSkyline);
         Assert.True(MapStreamer.GetLoadPriority(0, 40f, 0f) < distantSkyline);
         Assert.True(MapStreamer.GetLoadPriority(0, 160f, 60f) > distantSkyline);
+        // Coarse ground closes the hole in the sea before the nearby detail; finer ground keeps its place.
+        Assert.True(MapStreamer.GetLoadPriority(4, 900f, 2500f, terrain: true) < nearbyDetail);
+        Assert.Equal(distantSkyline, MapStreamer.GetLoadPriority(3, 800f, 2500f, terrain: true));
     }
 
     [SkippableFact]

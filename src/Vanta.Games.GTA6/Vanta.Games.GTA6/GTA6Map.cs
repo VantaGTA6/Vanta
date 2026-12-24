@@ -969,7 +969,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 					}
 					else if (!Cache.IsKnown(e.ModelId))
 					{
-						int priority = MapStreamer.GetLoadPriority(tier, dist, baseEff);
+						int priority = MapStreamer.GetLoadPriority(tier, dist, baseEff, _terrainLodTiles.ContainsKey((mf.Id, i)));
 						_pendingLoads.Add((key, e, dist, effLodDist, priority));
 					}
 				}

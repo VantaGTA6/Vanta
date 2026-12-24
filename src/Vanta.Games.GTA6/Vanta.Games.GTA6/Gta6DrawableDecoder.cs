@@ -1331,7 +1331,16 @@ public static class Gta6DrawableDecoder
             }
         }
 
-        // 4) Fallback: scan physical buffer directly
+        // 4) Dictionary of a single drawable (roots @ d1+0x30, count @ d1+0x38): its own LOD table and shader group
+        if (d1.Length >= 0x40 && BinaryPrimitives.ReadUInt16LittleEndian(d1.Slice(0x38, 2)) == 1)
+        {
+            int roots = TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(0x30, 8)));
+            int root = roots >= 0 && roots + 8 <= d1.Length ? TryVPtr(d1, BinaryPrimitives.ReadUInt64LittleEndian(d1.Slice(roots, 8))) : -1;
+            if (HasValidLodTable(d1, root) && TryDecodeLodDrawableAt(d1, d2, root, name, "dict", skeleton) is { } single)
+                return single;
+        }
+
+        // 5) Fallback: scan physical buffer directly
         return DecodePhysicalScan(d2.Length > 0 ? d2 : d1, name);
     }
 

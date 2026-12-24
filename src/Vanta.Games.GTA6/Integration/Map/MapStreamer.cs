@@ -301,8 +301,12 @@ public sealed class MapStreamer
         _ => Math.Clamp(baseDistance, 10000f, 22000f),
     };
 
-    internal static int GetLoadPriority(int tier, float distance, float baseDistance)
+    internal static int GetLoadPriority(int tier, float distance, float baseDistance, bool terrain = false)
     {
+        // The sea is cut out where there is land, so until a ground tile arrives the sky shows through the hole.
+        // The few coarse tiles go in the first group (after what is closer) and cover it at once.
+        if (terrain && tier >= 4)
+            return 0;
         if (tier == 0 && distance <= 175f && baseDistance >= 80f)
             return 0;
         if (tier <= 1 && distance <= 85f)

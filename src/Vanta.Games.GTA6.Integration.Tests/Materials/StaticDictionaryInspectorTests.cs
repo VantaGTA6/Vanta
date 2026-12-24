@@ -51,6 +51,21 @@ public class StaticDictionaryInspectorTests
         }
     }
 
+    /// <summary>Whole-island distant models stored as a dictionary of one: they used to fall to the raw scan, white and without materials.</summary>
+    [SkippableTheory]
+    [InlineData(0x2f035f010L,"nm_lod_s3_03")]
+    [InlineData(0x205e89010L,"bk_lod_s2_01_02_03_04")]
+    public void DictionaryOfOne_KeepsItsMaterials(long offset,string name)
+    {
+        TestEnv.RequireGame();
+        var levels=TestEnv.OpenArchive("levels.rpf");
+        var(s,g)=levels.LoadResourceSegments(offset);
+        var d=Gta6DrawableDecoder.DecodeDrawable(s,g,name);
+        Assert.Equal("dict",d.LayoutKind);
+        Assert.NotEmpty(d.Geometries);
+        Assert.All(d.Geometries,x=>Assert.NotEmpty(d.ShaderSamplers[x.ShaderIndex]));
+    }
+
     [SkippableFact]
     public void StructuredStaticInspector_RetainsSingleDrawableSemantics()
     {
