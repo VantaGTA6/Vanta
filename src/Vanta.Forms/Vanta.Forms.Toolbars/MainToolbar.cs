@@ -322,18 +322,13 @@ public class MainToolbar : UserControl
 		item.Image = bitmap;
 	}
 
-	private void EditorEvent(Action target, bool async = false)
+	/// <summary>Shows a change of the editor in the toolbar. It never waits for the window: the scene thread calls it, and while the
+	/// window is being resized the window waits for the renderer, which waits for the scene thread.</summary>
+	private void EditorEvent(Action target)
 	{
 		if (Editor != null)
 		{
-			if (async)
-			{
-				BeginInvoke(target);
-			}
-			else
-			{
-				Invoke(target);
-			}
+			BeginInvoke(target);
 		}
 	}
 
@@ -376,8 +371,8 @@ public class MainToolbar : UserControl
 
 	private void Editor_LevelChanged()
 	{
-		EditorEvent(UpdateSelectionModeOptions, async: true);
-		EditorEvent(UpdateLevelOptions, async: true);
+		EditorEvent(UpdateSelectionModeOptions);
+		EditorEvent(UpdateLevelOptions);
 	}
 
 	private void Editor_GizmoModeChanged()
@@ -444,7 +439,7 @@ public class MainToolbar : UserControl
 			MouseSelectButton.Checked = tool == Editor.SelectTool;
 			DeleteItemButton.Checked = tool == Editor.DeleteTool;
 			AddItemButton.Checked = tool == Editor.CreateTool;
-		}, async: true);
+		});
 	}
 
 	private void Editor_SelectionModeChanged()
@@ -505,12 +500,15 @@ public class MainToolbar : UserControl
 
 	private void Editor_UndoRedoStackChanged()
 	{
+		// Copied here: the scene thread goes on changing the stacks.
+		var undo = Editor.UndoStack.ToArray();
+		var redo = Editor.RedoStack.ToArray();
 		EditorEvent(() =>
 		{
 			int num = 0;
-			UndoButton.Enabled = Editor.UndoStack.Count > 0;
+			UndoButton.Enabled = undo.Length > 0;
 			UndoButton.DropDownItems.Clear();
-			foreach (EditorSelection item in Editor.UndoStack)
+			foreach (EditorSelection item in undo)
 			{
 				ToolStripItem toolStripItem = UndoButton.DropDownItems.Add(item.UndoText);
 				toolStripItem.Tag = ++num;
@@ -521,9 +519,9 @@ public class MainToolbar : UserControl
 				}
 			}
 			num = 0;
-			RedoButton.Enabled = Editor.RedoStack.Count > 0;
+			RedoButton.Enabled = redo.Length > 0;
 			RedoButton.DropDownItems.Clear();
-			foreach (EditorSelection item2 in Editor.RedoStack)
+			foreach (EditorSelection item2 in redo)
 			{
 				ToolStripItem toolStripItem2 = RedoButton.DropDownItems.Add(item2.RedoText);
 				toolStripItem2.Tag = ++num;

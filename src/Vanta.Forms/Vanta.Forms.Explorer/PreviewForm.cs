@@ -699,9 +699,11 @@ public partial class PreviewForm : SceneForm
 				{
 					Editor.Select(default, add: false, addUndoStage: false);
 				}
-				Invoke(() =>
+				object shown = (object)pcp?.Pieces?.Values.ToArray() ?? pcp;
+				// Never wait for the window here: while it is resized it waits for this thread.
+				BeginInvoke(() =>
 				{
-					if(generation==previewGeneration) InfoPanel.SetSelection(((object)pcp?.Pieces?.Values.ToArray()) ?? ((object)pcp));
+					if (!IsDisposed && generation == previewGeneration) InfoPanel.SetSelection(shown);
 				});
 			}
 			HierarchyUI?.SetTabsVisibility(Level.Entities.Count > 1, piece: true, lod: false);
