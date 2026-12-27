@@ -50,6 +50,25 @@ public class LangTests
 	}
 
 	[Fact]
+	public void The_lines_of_a_character_report_are_translated_part_by_part()
+	{
+		static string Line(string s) => Lang.Report(s, Lang.Portuguese);
+		Assert.Equal("[Provisório] casaco: cs_ghost_jacketsuit_mr1_000_full - provisório (peça escolhida por: cabeça do próprio modelo; arquivo escolhido por: "
+			+ "nível de detalhe 1 de 3 arquivos com o mesmo nome, por número de vértices (10807)); 1 malhas, 16687 triângulos; ossos próprios: 109 (109 acrescentados, 0 em comum com outra peça)",
+			Line("[Provisional] outer: cs_ghost_jacketsuit_mr1_000_full - provisional (part chosen by the model's own head; entry chosen by "
+			+ "LOD rank 1 of 3 same-name entries by vertex count (10807 vertices)); 1 geometries, 16687 triangles; own bones: 109 (109 added, 0 shared with another part)"));
+		Assert.Equal("corpo mr1; escala do traje 0 (não aplicada)", Line("body fit mr1; outfit scale 0 (not applied)"));
+		Assert.Equal("aviso: a_full: 1 influência(s) de vértice citam um osso que não existe no esqueleto (descartadas; o peso foi para a maior que ficou)",
+			Line("warning: a_full: 1 vertex influence(s) name a bone that is in no skeleton (dropped; weight given to the largest kept influence)"));
+		foreach (var same in new[] { "", "prop_unknown_01", "C:\\x\\y.glb", ")" }) Assert.Equal(same, Line(same));
+		Assert.Equal("body fit mr1", Lang.Report("body fit mr1", Lang.English));
+		Assert.Equal("cabeça", Lang.Slot("head", Lang.Portuguese));
+		Assert.Equal("not_a_slot", Lang.Slot("not_a_slot", Lang.Portuguese));
+		Assert.Equal("cabelo: beard_f1: 12 fios x 4 pontos (ligação por código c07, confiança 1, tabela exata); cor 2f94 (cor do traje)",
+			Line("hair: beard_f1: 12 strands x 4 points (link by asset id c07, confidence 1, exact table); colour hair preset 2f94 (outfit strand colour)"));
+	}
+
+	[Fact]
 	public void Scene_panels_change_only_their_fixed_texts()
 	{
 		static string Exact(string s) => Lang.Exact(s, Lang.Portuguese);

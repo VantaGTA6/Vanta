@@ -134,6 +134,7 @@ public sealed class NativePedForm : Form
         Controls.Add(split);
         Controls.Add(_status);
 
+        Lang.FollowMessages(_report, report: true);
         _search.TextChanged += (_, _) => FillList();
         _list.SelectedIndexChanged += async (_, _) => await OpenSelected();
         _outfit.SelectedIndexChanged += (_, _) => { if (!_filling && _session != null && _outfit.SelectedIndex >= 0) { _session.Outfit = _outfit.SelectedIndex; FillParts(); Changed(); } };
@@ -194,7 +195,7 @@ public sealed class NativePedForm : Form
         _list.Items.Clear();
         foreach (var p in hits)
         {
-            _list.Items.Add(new ListViewItem(new[] { p.Model, Lang.T(p.Group), p.Outfits > 0 ? p.Outfits.ToString() : p.Source switch { NativePedSource.SharedWardrobe => Lang.T("shared"), NativePedSource.OwnParts => "own parts", _ => "head only" }, p.Drawables.ToString() }) { Tag = p });
+            _list.Items.Add(new ListViewItem(new[] { p.Model, Lang.T(p.Group), p.Outfits > 0 ? p.Outfits.ToString() : p.Source switch { NativePedSource.SharedWardrobe => Lang.T("shared"), NativePedSource.OwnParts => Lang.T("own parts"), _ => Lang.T("head only") }, p.Drawables.ToString() }) { Tag = p });
         }
         _list.EndUpdate();
     }
@@ -246,7 +247,7 @@ public sealed class NativePedForm : Form
             if (!swatch.IsEmpty) e.Graphics.FillRectangle(sw, r.X + 2, r.Y + 2, 18, r.Height - 4);
             e.Graphics.DrawString(label, e.Font ?? Font, text, r.X + 24, r.Y + 1);
         }
-        else e.Graphics.DrawString(item?.ToString() ?? "", e.Font ?? Font, text, r.X + 2, r.Y + 1);
+        else e.Graphics.DrawString(Lang.T(item?.ToString() ?? ""), e.Font ?? Font, text, r.X + 2, r.Y + 1);
         e.DrawFocusRectangle();
     }
 
@@ -262,18 +263,18 @@ public sealed class NativePedForm : Form
                 var row = _parts.Rows[r];
                 row.Tag = v;
                 row.Cells["on"].Value = v.Enabled;
-                row.Cells["slot"].Value = v.Slot;
-                row.Cells["drawable"].Value = v.Origin == "outfit" ? v.Drawable : $"{v.Drawable} ({v.Origin})";
+                row.Cells["slot"].Value = Lang.Slot(v.Slot);
+                row.Cells["drawable"].Value = v.Origin == "outfit" ? v.Drawable : $"{v.Drawable} ({Lang.T(v.Origin)})";
                 var dyeText = Color.Empty;
                 if (v.Dye is { Length: >= 3 } dye) (row.Cells["slot"].Style.BackColor, dyeText) = (Color.FromArgb(dye[0], dye[1], dye[2]), dye[0] * 3 + dye[1] * 6 + dye[2] > 1280 ? Color.Black : Color.White);
-                row.Cells["evidence"].Value = v.Evidence;
+                row.Cells["evidence"].Value = Lang.T(v.Evidence);
                 var cell = (DataGridViewComboBoxCell)row.Cells["entry"];
-                cell.Items.Add("(automatic)");
+                cell.Items.Add(Lang.T("(automatic)"));
                 foreach (var c in v.Candidates) cell.Items.Add(c.Label);
-                cell.Value = v.ChosenCandidate >= 0 ? v.Candidates[v.ChosenCandidate].Label : "(automatic)";
+                cell.Value = v.ChosenCandidate >= 0 ? v.Candidates[v.ChosenCandidate].Label : Lang.T("(automatic)");
                 row.Cells["tint"].Value = v.TintRows > 0 ? (v.TintRow < 0 ? $"0/{v.TintRows}" : $"{v.TintRow}/{v.TintRows}") : (v.TintRow < 0 ? "" : v.TintRow.ToString());
                 row.Cells["hidden"].Value = v.HiddenTriangles > 0 ? v.HiddenTriangles.ToString() : "";
-                row.Cells["notes"].Value = string.Join(" | ", new[] { v.EvidenceText, v.Strands ? "strand hair: drawn from its groom (Show = strands on/off)" : null, v.Notes }.Where(x => !string.IsNullOrEmpty(x)));
+                row.Cells["notes"].Value = string.Join(" | ", new[] { v.EvidenceText, v.Strands ? "strand hair: drawn from its groom (Show = strands on/off)" : null, v.Notes }.Where(x => !string.IsNullOrEmpty(x)).Select(Lang.Report));
                 row.DefaultCellStyle.ForeColor = v.Evidence switch
                 {
                     "Confirmed" => Color.SeaGreen,
@@ -330,13 +331,13 @@ public sealed class NativePedForm : Form
         if (i < 0 || i >= _session.Parts.Count) { _status.Text = "Select a part to change."; return; }
         var p = _session.Parts[i];
         var alts = _session.Alternatives(i);
-        if (alts.Count == 0) { _status.Text = $"No other {p.Slot} drawable of this body fit."; return; }
-        var pick = PickDialog.Pick(this, $"Replace {p.Slot}: {p.Drawable}", $"{alts.Count} drawables of the same slot and body fit (same item first). Double-click to choose.", alts);
+        if (alts.Count == 0) { _status.Text = $"No other {Lang.Slot(p.Slot)} drawable of this body fit."; return; }
+        var pick = PickDialog.Pick(this, $"Replace {Lang.Slot(p.Slot)}: {p.Drawable}", $"{alts.Count} drawables of the same slot and body fit (same item first). Double-click to choose.", alts);
         if (pick == null) return;
         try { _session.ReplacePart(i, pick); }
         catch (Exception ex) { _status.Text = "Cannot replace: " + ex.Message; return; }
         FillParts();
-        _status.Text = $"{p.Slot}: {pick}";
+        _status.Text = $"{Lang.Slot(p.Slot)}: {pick}";
         Changed(force: _preview != null && !_preview.IsDisposed);
     }
 
@@ -364,7 +365,7 @@ public sealed class NativePedForm : Form
         try { change(i); }
         catch (Exception ex) { _status.Text = "Not changed: " + ex.Message; return; }
         // not from inside the event of the list that is refilled
-        BeginInvoke(() => { FillParts(); _status.Text = $"{_session.Parts[Math.Min(i, _session.Parts.Count - 1)].Slot}: {what}"; });
+        BeginInvoke(() => { FillParts(); _status.Text = $"{Lang.Slot(_session.Parts[Math.Min(i, _session.Parts.Count - 1)].Slot)}: {Lang.T(what)}"; });
         Changed();
     }
 
@@ -380,7 +381,7 @@ public sealed class NativePedForm : Form
             list.Insert(0, now);
             _browse = (i, now, list);
         }
-        if (_browse.List.Count < 2) { _status.Text = $"No other {_session.Parts[i].Slot} drawable of this body fit."; return; }
+        if (_browse.List.Count < 2) { _status.Text = $"No other {Lang.Slot(_session.Parts[i].Slot)} drawable of this body fit."; return; }
         int n = _browse.List.Count, at = (_browse.List.IndexOf(now) + step + n) % n;
         var pick = _browse.List[at];
         _browse.Drawable = pick;
@@ -442,7 +443,7 @@ public sealed class NativePedForm : Form
     {
         if (_session == null || _busy) return;
         _slots.Items.Clear();
-        foreach (var slot in _session.Slots()) _slots.Items.Add(slot, null, (_, _) => AddTo(slot));
+        foreach (var slot in _session.Slots()) _slots.Items.Add(Lang.Slot(slot), null, (_, _) => AddTo(slot));
         if (_slots.Items.Count == 0) { _status.Text = "Nothing of this body fit was found."; return; }
         _slots.Show(_add, new Point(0, _add.Height));
     }
@@ -451,8 +452,8 @@ public sealed class NativePedForm : Form
     {
         if (_session == null || _busy) return;
         var acc = _session.DrawablesOf(slot);
-        if (acc.Count == 0) { _status.Text = $"No {slot} of this body fit was found."; return; }
-        var pick = PickDialog.Pick(this, "Add: " + slot, $"{acc.Count} drawables; those the game's outfits wear come first. Double-click to add.", acc);
+        if (acc.Count == 0) { _status.Text = $"No {Lang.Slot(slot)} of this body fit was found."; return; }
+        var pick = PickDialog.Pick(this, "Add: " + Lang.Slot(slot), $"{acc.Count} drawables; those the game's outfits wear come first. Double-click to add.", acc);
         if (pick == null) return;
         try { _session.AddPart(pick); }
         catch (Exception ex) { _status.Text = "Cannot add: " + ex.Message; return; }

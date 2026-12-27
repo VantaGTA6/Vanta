@@ -98,6 +98,24 @@ public static class Lang
 		}
 	}
 
+	/// <summary>A line of a technical report: "[Provisional] top: name - reason; note; note". Each part is translated on its own,
+	/// also inside another one; names and numbers stay.</summary>
+	public static string Report(string line) => Report(line, Current);
+
+	public static string Report(string line, string language)
+	{
+		if (string.IsNullOrEmpty(line)) return line;
+		lock (Tables)
+		{
+			if (!Tables.TryGetValue(language, out var t)) Tables[language] = t = Table.Load(language);
+			return t.FindDeep(line);
+		}
+	}
+
+	/// <summary>The place a part is worn in, by the game's word ("head", "outer"); a word without a translation stays.</summary>
+	public static string Slot(string slot) => Slot(slot, Current);
+	public static string Slot(string slot, string language) => Exact("slot " + slot, language) is var t && t != "slot " + slot ? t : slot;
+
 	// ---- windows ------------------------------------------------------------------------------------
 
 	public static void Apply(Control control)
@@ -140,12 +158,13 @@ public static class Lang
 		if (c.ContextMenuStrip is { } menu) Show(menu.Items);
 	}
 
-	static readonly ConditionalWeakTable<TextBox, object> MessageBoxes = new();
+	static readonly ConditionalWeakTable<TextBox, Func<string, string>> MessageBoxes = new();
 
-	/// <summary>Shows what the code writes in a read-only box in the language too, each line on its own.</summary>
-	public static void FollowMessages(TextBox box)
+	/// <summary>Shows what the code writes in a read-only box in the language too, each line on its own;
+	/// <paramref name="report"/> when the lines are those of <see cref="Report(string)"/>.</summary>
+	public static void FollowMessages(TextBox box, bool report = false)
 	{
-		if (!MessageBoxes.TryAdd(box, box)) return;
+		if (!MessageBoxes.TryAdd(box, report ? Report : T)) return;
 		box.TextChanged += (_, _) => ShowMessages(box);
 		ShowMessages(box);
 	}
@@ -153,10 +172,11 @@ public static class Lang
 	static void ShowMessages(TextBox box)
 	{
 		string text = box.Text;
+		if (!MessageBoxes.TryGetValue(box, out var translate)) return;
 		var o = Originals.GetOrCreateValue(Tip(box)); // the box itself stands for its placeholder
 		if (text != o.Shown) // written by the code: a new text, or lines added to the last one
 			o.Text = !string.IsNullOrEmpty(o.Shown) && text.StartsWith(o.Shown, StringComparison.Ordinal) ? o.Text + text[o.Shown.Length..] : text;
-		string to = string.Join("\r\n", (o.Text ?? "").Split("\r\n").Select(T));
+		string to = string.Join("\r\n", (o.Text ?? "").Split("\r\n").Select(translate));
 		o.Shown = to;
 		if (to != text) box.Text = to;
 	}
@@ -201,7 +221,7 @@ public static class Lang
 
 	internal sealed class Table
 	{
-		readonly Dictionary<string, string> _exact = new(StringComparer.Ordinal), _starts = new(StringComparer.Ordinal), _found = new(StringComparer.Ordinal);
+		readonly Dictionary<string, string> _exact = new(StringComparer.Ordinal), _starts = new(StringComparer.Ordinal), _found = new(StringComparer.Ordinal), _deep = new(StringComparer.Ordinal);
 		readonly List<(Regex Text, string To)> _patterns = new();
 
 		public static Table Load(string language)
@@ -250,6 +270,36 @@ public static class Lang
 			if (_found.TryGetValue(text, out to)) return to;
 			if (_found.Count > 4000) _found.Clear();
 			return _found[text] = Match(text) ?? text;
+		}
+
+		static readonly Regex PartLine = new(@"^\[(\w+)\] ([^:]+): (.+?) - (.*)$", RegexOptions.CultureInvariant);
+
+		/// <summary><see cref="Lang.Report(string)"/>.</summary>
+		public string FindDeep(string text)
+		{
+			if (string.IsNullOrWhiteSpace(text)) return text;
+			if (_exact.TryGetValue(text, out var to)) return to;
+			if (_deep.TryGetValue(text, out to)) return to;
+			if (_deep.Count > 4000) _deep.Clear();
+			return _deep[text] = Deep(text);
+		}
+
+		string Deep(string text)
+		{
+			if (PartLine.Match(text) is { Success: true } p)
+				return $"[{FindDeep(p.Groups[1].Value)}] {(_exact.TryGetValue("slot " + p.Groups[2].Value, out var slot) ? slot : p.Groups[2].Value)}: {p.Groups[3].Value} - {FindDeep(p.Groups[4].Value)}";
+			if (text.Contains("; ")) return string.Join("; ", text.Split("; ").Select(FindDeep));
+			// a part cut out of brackets keeps their ends
+			int end = text.Length, open = text.Count(c => c == '(') - text.Count(c => c == ')');
+			while (open < 0 && text[end - 1] == ')') { end--; open++; }
+			if (end < text.Length) return end == 0 ? text : FindDeep(text[..end]) + text[end..];
+			// a fixed start first: "warning: " may stand before any line
+			int at = text.IndexOf(": ", StringComparison.Ordinal);
+			if (at > 0 && _starts.TryGetValue(text[..(at + 1)], out var start)) return start + " " + FindDeep(text[(at + 2)..]);
+			foreach (var (pattern, to) in _patterns)
+				if (pattern.Match(text) is { Success: true } m)
+					return Regex.Replace(to, @"\{(\d)\}", x => FindDeep(m.Groups["v" + x.Groups[1].Value].Value));
+			return text;
 		}
 
 		string Match(string text)

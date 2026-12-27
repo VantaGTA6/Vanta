@@ -70,7 +70,7 @@ public sealed partial class Gta6NativePedSession : NativePedSession
     }
 
     public override string Model => _look.Model;
-    public override IReadOnlyList<string> Outfits => _look.Outfits.Select((o, i) => $"{i + 1}: {o.Label} ({o.Id})").ToList();
+    public override IReadOnlyList<string> Outfits => _look.Outfits.Select((o, i) => $"{i + 1}: {o.Label}{(string.IsNullOrEmpty(o.Id) ? "" : $" ({o.Id})")}").ToList();
     public override int Outfit { get => _outfit; set => LoadOutfit(value); }
     public override IReadOnlyList<NativePedPartView> Parts => _views;
     public override float BodyScale => UsualScale(_look.Outfits.Select(o => (float)o.Scale));
