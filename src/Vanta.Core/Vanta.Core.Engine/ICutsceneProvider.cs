@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace Vanta.Core.Engine;
 
@@ -12,6 +14,9 @@ public sealed record CutsceneActorSummary(int Index, string Clip, string Kind, s
 
 /// <summary>A loaded cutscene (base dictionary with its sections joined).</summary>
 public sealed record CutsceneDetails(string Name, string Source, IReadOnlyList<CutsceneActorSummary> Actors, string Note);
+
+/// <summary>A spoken line: the seconds of the scene it is on screen, who says it (null when not known) and the text in each language (null when missing).</summary>
+public sealed record CutsceneSubtitle(float Start, float End, string Speaker, string English, string Portuguese);
 
 /// <summary>Game plugin support for story cutscenes: list, load, play an actor's clip on an explicit target, export.</summary>
 public interface ICutsceneProvider
@@ -34,6 +39,15 @@ public interface ICutsceneProvider
 
 	/// <summary>Where the scene puts an actor over time (its clip's own movement), or null when the clip does not say.</summary>
 	CutscenePlacement GetCutscenePlacement(string scene, int actor);
+
+	/// <summary>What is said in the scene and when; empty when nothing is. Slow the first time; not for the UI thread.</summary>
+	IReadOnlyList<CutsceneSubtitle> ReadCutsceneLines(string scene);
+
+	/// <summary>
+	/// Reads the map around the scene, nearest first: <paramref name="loaded"/> gets each group of objects, in the scene's
+	/// space, with how many of how many are done. Returns a short report. Slow; not for the UI thread.
+	/// </summary>
+	string LoadCutsceneScenery(string scene, Action<IReadOnlyList<Entity>, int, int> loaded, CancellationToken cancel);
 
 	/// <summary>Target model with the actor clip as an animated GLB; returns a short report.</summary>
 	string ExportCutsceneGlb(string scene, int actor, PiecePack targetPack, Piece target, string folder);

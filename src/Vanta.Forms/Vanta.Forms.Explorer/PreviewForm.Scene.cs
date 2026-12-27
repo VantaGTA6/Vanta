@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Windows.Forms;
 using Vanta.Core.Engine;
@@ -13,6 +14,9 @@ public partial class PreviewForm
 	private ToolStripButton sceneCamera;
 	private CutsceneTimeline sceneTimeline;
 	private volatile bool useSceneCamera = true;
+	private ToolStripButton sceneScenery;
+	private readonly List<Entity> sceneryEntities = new();
+	private bool showScenery = true;
 
 	private ToolStripButton CreateSceneCameraButton()
 	{
@@ -22,9 +26,111 @@ public partial class PreviewForm
 		return sceneCamera;
 	}
 
+	private ToolStripButton CreateSceneryButton()
+	{
+		sceneScenery = new ToolStripButton("Scenery") { Name = "PreviewScenery", Visible = false, CheckOnClick = true, Checked = true,
+			ToolTipText = "Show the part of the map where the scene happens" };
+		sceneScenery.CheckedChanged += (_, _) =>
+		{
+			bool show = sceneScenery.Checked;
+			Editor.Invoke(() =>
+			{
+				showScenery = show;
+				foreach (var e in sceneryEntities) e.Enabled = show;
+			});
+		};
+		return sceneScenery;
+	}
+
+	private ToolStripButton sceneSubtitles;
+	private Label subtitle;
+	private IReadOnlyList<CutsceneSubtitle> subtitles = Array.Empty<CutsceneSubtitle>();
+
+	private ToolStripButton CreateSubtitlesButton()
+	{
+		sceneSubtitles = new ToolStripButton("Subtitles") { Name = "PreviewSubtitles", Visible = false, CheckOnClick = true, Checked = true,
+			ToolTipText = "Show what the characters say" };
+		sceneSubtitles.CheckedChanged += (_, _) => ShowSubtitles();
+		return sceneSubtitles;
+	}
+
+	/// <summary>The lines of the scene that is playing, under the picture. UI thread.</summary>
+	public void SetSubtitles(long scene, IReadOnlyList<CutsceneSubtitle> lines)
+	{
+		if (IsDisposed || scene != previewGeneration) return;
+		subtitles = lines;
+		sceneSubtitles.Visible = lines.Count > 0;
+		ShowSubtitles();
+		FitTimeline();
+	}
+
+	private void ShowSubtitles()
+	{
+		bool show = subtitles.Count > 0 && sceneSubtitles.Checked;
+		if (subtitle == null)
+		{
+			if (!show) return;
+			subtitle = new Label { Name = "PreviewSubtitle", Dock = DockStyle.Bottom, Height = 52, TextAlign = System.Drawing.ContentAlignment.MiddleCenter,
+				BackColor = System.Drawing.Color.Black, ForeColor = System.Drawing.Color.White, Font = new System.Drawing.Font(Font.FontFamily, 11f), UseMnemonic = false, AutoEllipsis = true };
+			Controls.Add(subtitle);
+			// docked from the back: the playback controls stay at the very bottom, the line above them
+			subtitle.SendToBack();
+			embeddedPlayback?.SendToBack();
+		}
+		subtitle.Visible = show;
+		if (previewAnimator is { } a) ShowSubtitle((float)System.Threading.Volatile.Read(ref a.CurrentTime));
+	}
+
+	private void ShowSubtitle(float time)
+	{
+		if (subtitle is not { Visible: true }) return;
+		string text = SubtitleAt(subtitles, time, Vanta.Forms.Themes.Lang.Current == Vanta.Forms.Themes.Lang.Portuguese);
+		if (subtitle.Text != text) subtitle.Text = text;
+	}
+
+	/// <summary>What is on screen at <paramref name="time"/>: the line said, or both when two overlap.</summary>
+	public static string SubtitleAt(IEnumerable<CutsceneSubtitle> lines, float time, bool portuguese) =>
+		string.Join("\n", lines.Where(l => l.Start <= time && time < l.End).TakeLast(2).Select(l => SubtitleText(l, portuguese)));
+
+	public static string SubtitleText(CutsceneSubtitle line, bool portuguese)
+	{
+		string text = (portuguese ? line.Portuguese ?? line.English : line.English ?? line.Portuguese) ?? "";
+		return string.IsNullOrEmpty(line.Speaker) ? text : $"{char.ToUpperInvariant(line.Speaker[0])}{line.Speaker[1..].Replace('_', ' ')}: {text}";
+	}
+
+	/// <summary>The timeline takes the room the other playback controls leave, so that none of them goes to the overflow menu.</summary>
+	private void FitTimeline()
+	{
+		if (embeddedPlayback == null) return;
+		int others = embeddedPlayback.Items.Cast<ToolStripItem>().Where(i => i.Available && i != animationTimelineHost).Sum(i => i.GetPreferredSize(System.Drawing.Size.Empty).Width + i.Margin.Horizontal);
+		int width = Math.Clamp(embeddedPlayback.DisplayRectangle.Width - others - animationTimelineHost.Margin.Horizontal - 12, 60, 600);
+		if (animationTimelineHost.Width != width) animationTimelineHost.Width = width;
+	}
+
+	/// <summary>Which scene is playing: scenery that arrives for an earlier one is left out.</summary>
+	public long SceneToken => previewGeneration;
+
+	/// <summary>Adds map objects around the scene that is playing. Safe on any thread.</summary>
+	public void AddScenery(long scene, IReadOnlyList<Entity> entities)
+	{
+		// few at a time: each new model is prepared for drawing when it first shows
+		foreach (var group in entities.Chunk(32))
+			Editor.Invoke(() =>
+			{
+				if (IsDisposed || scene != previewGeneration || sceneTimeline == null) return;
+				foreach (var e in group)
+				{
+					e.Enabled = showScenery;
+					Level.Add(e);
+					sceneryEntities.Add(e);
+				}
+			});
+	}
+
 	/// <summary>Editor thread: leave the scene's camera.</summary>
 	private void EndScene()
 	{
+		sceneryEntities.Clear();
 		sceneTimeline = null;
 		Scene.Camera.Override = null;
 	}
@@ -45,6 +151,7 @@ public partial class PreviewForm
 		PiecePack = actors[0].Pack;
 		FileEntry = null;
 		long generation = ++previewGeneration;
+		SetSubtitles(generation, Array.Empty<CutsceneSubtitle>());
 		SetAnimationControls(false);
 		Editor.Invoke(() =>
 		{
@@ -55,6 +162,7 @@ public partial class PreviewForm
 			boneOverlay = null;
 			Editor.Select(default, add: false, addUndoStage: false);
 			Level.Clear();
+			sceneryEntities.Clear();
 			Level.Name = name;
 			var scene = new SceneAnimator(timeline.Duration) { Speed = playbackSpeed, Loop = playbackLoop };
 			Entity lead = null;

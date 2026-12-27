@@ -104,6 +104,27 @@ public static class Gta6DrawableDecoder
     private static readonly Texture BatchSlodWhite = Texture.Create("Untextured batch albedo", 1, 1,
         TextureFormat.A8R8G8B8, [255, 255, 255, 255], genmips: false, TextureSamplerPreset.PointClamp);
 
+    /// <summary>
+    /// A room made to be repainted keeps marker colours (pure blue, green, magenta...) in its own palette, which the
+    /// game replaces. With four different ones or more, they are read as white: the material keeps its own colour.
+    /// </summary>
+    internal static Gta6EmbeddedTexture WithoutMarkerColours(Gta6EmbeddedTexture palette)
+    {
+        if (palette is not { Height: 1, Width: > 0 and <= 256 } || palette.Rgba?.Length != palette.Width * 4) return palette;
+        static bool IsMarker(byte r, byte g, byte b) =>
+            (r is 0 or >= 254) && (g is 0 or >= 254) && (b is 0 or >= 254) && (r | g | b) != 0 && (r & g & b) == 0;
+        var pure = new HashSet<int>();
+        for (int i = 0; i < palette.Rgba.Length; i += 4)
+            if (IsMarker(palette.Rgba[i], palette.Rgba[i + 1], palette.Rgba[i + 2]))
+                pure.Add((palette.Rgba[i] >> 7) | (palette.Rgba[i + 1] >> 7 << 1) | (palette.Rgba[i + 2] >> 7 << 2));
+        if (pure.Count < 4) return palette;
+        var rgba = (byte[])palette.Rgba.Clone();
+        for (int i = 0; i < rgba.Length; i += 4)
+            if (IsMarker(rgba[i], rgba[i + 1], rgba[i + 2]) || (rgba[i], rgba[i + 1], rgba[i + 2]) is (255, 128, 0))
+                rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;
+        return palette with { Rgba = rgba };
+    }
+
     private static Texture GetIndexedTintTexture(Gta6EmbeddedTexture palette) =>
         IndexedTintTextures.GetValue(palette, static src => CreateIndexedTintTexture(src, 1));
 
@@ -1629,7 +1650,7 @@ public static class Gta6DrawableDecoder
                             drawable.EmbeddedTextures.TryGetValue(palHash, out var pal) &&
                             pal.Height == 1 && pal.Width > 0 && pal.Rgba != null && pal.Rgba.Length >= pal.Width * 4)
                         {
-                            tintPalette = pal;
+                            tintPalette = WithoutMarkerColours(pal);
                             break;
                         }
                     }

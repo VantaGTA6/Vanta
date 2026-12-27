@@ -205,6 +205,8 @@ public sealed class CutsceneCatalogStep : IIndexStep
         var ix = ctx.Index(CutsceneCatalog.StoryArchive);
         if (ix == null) return;
         var dicts = CutsceneCatalog.Scan(ctx.ArchivePath(CutsceneCatalog.StoryArchive), ix, (d, t) => ctx.Report(Name, d, t), ctx.Cancel);
+        CutscenePlaces.Save(ctx.OutputPath(CutscenePlaces.FileName()), CutscenePlaces.Scan(ctx.ArchivePath(CutsceneCatalog.StoryArchive), ix, (d, t) => ctx.Report(Name, d, t), ctx.Cancel));
+        CutsceneLines.Save(ctx.OutputPath(CutsceneLines.FileName()), CutsceneLines.Scan(ctx.ArchivePath(CutsceneCatalog.StoryArchive), ix, (d, t) => ctx.Report(Name, d, t), ctx.Cancel));
         CutsceneCatalog.Save(ctx.OutputPath(Output), CutsceneCatalog.StoryArchive, dicts);
     }
 }

@@ -615,7 +615,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 		}
 	}
 
-	private static bool IsInvisibleProxyModel(string name)
+	internal static bool IsInvisibleProxyModel(string name)
 	{
 		// The static map has no mission state. Use the intact Pegassi tower and its LOD chain.
 		return name.StartsWith("bk_04_building_02d_des", StringComparison.OrdinalIgnoreCase)

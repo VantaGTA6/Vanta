@@ -129,7 +129,7 @@ public partial class PreviewForm : SceneForm
 		InitializePropAnimation(strip);
 		strip.Items.AddRange(new ToolStripItem[] { animationAssociate, animationOpenSet, animationClipPicker,
 			animationPlay, animationPause, animationRestart, animationTimelineHost, animationTime,
-			animationSpeed, animationLoop, animationBones, CreateSceneCameraButton() });
+			animationSpeed, animationLoop, animationBones, CreateSceneCameraButton(), CreateSceneryButton(), CreateSubtitlesButton() });
 	}
 
 	/// <summary>Editor thread: add or remove the bone overlay of the current animator.</summary>
@@ -258,6 +258,7 @@ public partial class PreviewForm : SceneForm
 		if (activeClipDuration <= 0 || !animationTimeline.Enabled) return;
 		double time = animationTimeline.Value * (double)activeClipDuration / animationTimeline.Maximum;
 		QueueAnimationCommand(a => { a.Playing = false; a.CurrentTime = time; a.Update(0); });
+		ShowSubtitle((float)time);
 		animationTime.Text = $"{time:0.00} / {activeClipDuration:0.00} s";
 	}
 
@@ -269,6 +270,7 @@ public partial class PreviewForm : SceneForm
 		double current = System.Threading.Volatile.Read(ref animator.CurrentTime);
 		if (!double.IsFinite(current)) return;
 		double time = Math.Clamp(current, 0, activeClipDuration);
+		ShowSubtitle((float)time);
 		animationTimeline.Value = (int)Math.Round(time * animationTimeline.Maximum / activeClipDuration);
 		animationTime.Text = $"{time:0.00} / {activeClipDuration:0.00} s";
 	}
@@ -286,12 +288,14 @@ public partial class PreviewForm : SceneForm
 			if (!available) return;
 			embeddedPlayback = new ToolStrip { Name = "PreviewPlayback", Dock = DockStyle.Bottom, GripStyle = ToolStripGripStyle.Hidden, Visible = false };
 			embeddedPlayback.Items.AddRange(new ToolStripItem[] { animationPlay, animationPause, animationRestart, animationTimelineHost,
-				animationTime, animationSpeed, animationLoop, animationBones, sceneCamera });
+				animationTime, animationSpeed, animationLoop, animationBones, sceneCamera, sceneScenery, sceneSubtitles });
+			embeddedPlayback.SizeChanged += (_, _) => FitTimeline();
 			Controls.Add(embeddedPlayback);
 			embeddedPlayback.SendToBack();
 			Vanta.Forms.Themes.Theme.Apply(embeddedPlayback);
 		}
 		embeddedPlayback.Visible = available;
+		FitTimeline();
 	}
 
 	/// <summary>
@@ -360,6 +364,11 @@ public partial class PreviewForm : SceneForm
 		animationSpeed.Visible = animationLoop.Visible = available && previewAnimator is IAnimationPlaybackControl;
 		animationBones.Visible = available && previewAnimator is IBoneOverlayAnimator;
 		sceneCamera.Visible = available && sceneTimeline is { Shots.Count: > 0 };
+		sceneScenery.Visible = available && sceneTimeline != null;
+		if (sceneTimeline == null && subtitles.Count > 0) subtitles = Array.Empty<CutsceneSubtitle>();
+		sceneSubtitles.Visible = available && subtitles.Count > 0;
+		if (subtitle != null) subtitle.Visible = subtitles.Count > 0 && sceneSubtitles.Checked;
+		FitTimeline();
 		animationTimeline.Enabled = hasSet && available;
 		if (hasSet && available) animationClock.Start(); else animationClock.Stop();
 		RefreshPropAnimation();

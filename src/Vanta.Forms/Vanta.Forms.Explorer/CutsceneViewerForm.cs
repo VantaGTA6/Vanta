@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Vanta.Core.Engine;
@@ -38,11 +39,12 @@ public class CutsceneViewerForm : Form
 	private readonly Label sceneCount;
 	private readonly ComboBox targetPicker;
 	private readonly Button sceneButton, playButton, exportButton, cameraButton, catalogButton;
-	private readonly Timer searchDelay;
+	private readonly System.Windows.Forms.Timer searchDelay;
 	private List<SceneItem> allScenes = new();
 	private SceneItem currentScene;
 	private CutsceneDetails currentDetails;
 	private int loadToken;
+	private CancellationTokenSource sceneryLoad;
 
 	public CutsceneViewerForm(Func<IEnumerable<FileManager>> fileManagers)
 	{
@@ -96,7 +98,7 @@ public class CutsceneViewerForm : Form
 		split.Panel2.Controls.Add(bottom);
 		Controls.Add(split);
 
-		searchDelay = new Timer { Interval = 250 };
+		searchDelay = new System.Windows.Forms.Timer { Interval = 250 };
 		searchDelay.Tick += (_, _) => { searchDelay.Stop(); FilterScenes(); };
 		sceneSearch.TextChanged += (_, _) => { searchDelay.Stop(); searchDelay.Start(); };
 		sceneList.SelectedIndexChanged += (_, _) => { if (sceneList.SelectedItem is SceneItem s) OpenScene(s); };
@@ -281,8 +283,16 @@ public class CutsceneViewerForm : Form
 		var piece = pack?.Pieces?.Values.FirstOrDefault(p => p?.Skeleton?.Bones?.Length > 0)
 			?? (needsBones ? null : pack?.Pieces?.Values.FirstOrDefault(p => p != null))
 			?? throw new InvalidDataException($"{model} has no skeleton to animate.");
+		if (IsPlaceholder(piece)) throw new InvalidDataException($"{model} has no body in its file, only a marker.");
 		if (piece.Skeleton?.Bones?.Length > 0) models[model] = (pack, piece, scale);
 		return (pack, piece, note, standIn ? 1f : scale);
+	}
+
+	/// <summary>An animal's own file has its bones and a flat sheet of 25 m; its body is in other files.</summary>
+	public static bool IsPlaceholder(Piece piece)
+	{
+		var size = piece.BoundingBox.Maximum - piece.BoundingBox.Minimum;
+		return piece.Skeleton?.Bones?.Length > 1 && size.Z < 0.001f && size.X > 5f && size.Y > 5f;
 	}
 
 	/// <summary>Loads the chosen target away from the window, then hands it to <paramref name="then"/> on the window's thread.</summary>
@@ -308,6 +318,7 @@ public class CutsceneViewerForm : Form
 				chosen = new TargetItem(null, own.Pack, own.Piece);
 				note = own.Note;
 			}
+			if (!await ExploreForm.WhenShown(this) || scene != currentScene) return;
 			then(scene, a, chosen, note);
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -371,13 +382,15 @@ public class CutsceneViewerForm : Form
 				try { players.Add(await Task.Run(() => LoadPlayer(scene, a, notes))); }
 				catch (Exception ex) when (ex is not OutOfMemoryException) { notes.Add($"{a.Clip} is not shown: {Lang.T(ex.Message)}"); }
 			}
-			if (IsDisposed || scene != currentScene) return;
+			if (!await ExploreForm.WhenShown(this) || scene != currentScene) return;
 			var form = OwnPreview();
 			form.PlayScene(scene.Scene.Name, timeline, players, scene.Manager, problem =>
 				BeginInvoke(() => { if (scene == currentScene) report.AppendText("\r\n" + problem); }));
 			form.Text = scene.Scene.Name;
 			report.Text = $"Playing {scene.Scene.Name}: {players.Count} of {cast.Count} actors, {Lang.T(timeline.Note)}, {timeline.Duration:0.0} s.\r\n"
 				+ string.Join("\r\n", notes.Distinct());
+			LoadSubtitles(scene, form);
+			LoadScenery(scene, form);
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
@@ -388,6 +401,43 @@ public class CutsceneViewerForm : Form
 			busy = false;
 			if (!IsDisposed) UpdateButtons();
 		}
+	}
+
+	/// <summary>Fills the playing scene with the map around it, in the background.</summary>
+	/// <summary>The lines come on their own: reading them for the first time takes some seconds.</summary>
+	private async void LoadSubtitles(SceneItem scene, PreviewForm form)
+	{
+		long token = form.SceneToken;
+		try
+		{
+			var lines = await Task.Run(() => scene.Provider.ReadCutsceneLines(scene.Scene.Name));
+			if (!IsDisposed && !form.IsDisposed) form.SetSubtitles(token, lines);
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException) { if (!IsDisposed && scene == currentScene) report.AppendText("\r\nNo subtitles: " + Lang.T(ex.Message)); }
+	}
+
+	private async void LoadScenery(SceneItem scene, PreviewForm form)
+	{
+		sceneryLoad?.Cancel();
+		var load = sceneryLoad = new CancellationTokenSource();
+		var cancel = load.Token;
+		long token = form.SceneToken;
+		string before = report.Text;
+		void Show(string line) { if (!IsDisposed && !cancel.IsCancellationRequested && scene == currentScene && form.SceneToken == token) report.Text = before.TrimEnd() + "\r\n" + line; }
+		Show("Loading the scenery...");
+		try
+		{
+			string note = await Task.Run(() => scene.Provider.LoadCutsceneScenery(scene.Scene.Name, (entities, done, total) =>
+			{
+				if (form.IsDisposed || form.SceneToken != token) load.Cancel();
+				cancel.ThrowIfCancellationRequested();
+				form.AddScenery(token, entities);
+				BeginInvoke(() => Show($"Loading the scenery: {done} of {total}..."));
+			}, cancel));
+			Show(note);
+		}
+		catch (OperationCanceledException) { }
+		catch (Exception ex) when (ex is not OutOfMemoryException) { Show("No scenery: " + ex.Message); }
 	}
 
 	private async void Play() => await WithTarget($"Opening {SelectedActor?.Model}...", (scene, a, target, note) =>
@@ -440,7 +490,7 @@ public class CutsceneViewerForm : Form
 
 	protected override void Dispose(bool disposing)
 	{
-		if (disposing) { ++loadToken; searchDelay?.Dispose(); }
+		if (disposing) { ++loadToken; sceneryLoad?.Cancel(); searchDelay?.Dispose(); }
 		base.Dispose(disposing);
 	}
 }

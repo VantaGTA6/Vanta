@@ -43,7 +43,7 @@ public partial class GTA6Map
 		return kept.ToArray();
 	}
 
-	private static bool IsBatchProxy(string name) => name != null &&
+	internal static bool IsBatchProxy(string name) => name != null &&
 		(name.Contains("_imposter", StringComparison.OrdinalIgnoreCase) ||
 		 name.Contains("_batchlod", StringComparison.OrdinalIgnoreCase) ||
 		 name.Contains("_batch_lod", StringComparison.OrdinalIgnoreCase) ||
