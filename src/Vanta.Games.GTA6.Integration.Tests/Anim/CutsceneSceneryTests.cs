@@ -139,12 +139,13 @@ public class CutsceneSceneryTests
     public void Lines_are_kept_and_shown_at_their_time_in_the_language_of_the_window()
     {
         string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "lines.json");
-        var scenes = new Dictionary<uint, List<CutsceneLine>> { [NameHash.Joaat("scene_a")] = new() { new(1.5f, 3.25f, "LINE_1", 7, "Hey!", "Oi!") } };
+        var scenes = new Dictionary<uint, List<CutsceneLines.Piece>> { [NameHash.Joaat("scene_a")] = new() { new(10f, new() { new(2f, 3f, "LINE_0", 7) }), new(4f, new() { new(1.5f, 3.25f, "LINE_1", 7, "Hey!", "Oi!") }) } };
         try
         {
             CutsceneLines.Save(file, scenes);
             var again = CutsceneLines.Load(file);
-            Assert.Equal(scenes.Values.Single(), CutsceneLines.Find(again, "cin@scene_a"));
+            // the second piece starts where the first ends; a line without text is not shown
+            Assert.Equal(new CutsceneLine(11.5f, 13.25f, "LINE_1", 7, "Hey!", "Oi!"), Assert.Single(CutsceneLines.Find(again, "cin@scene_a")));
             Assert.Empty(CutsceneLines.Find(again, "cin@scene_b"));
         }
         finally { Directory.Delete(Path.GetDirectoryName(file)!, true); }

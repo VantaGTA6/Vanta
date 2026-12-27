@@ -44,7 +44,8 @@ public class CutsceneViewerForm : Form
 	private SceneItem currentScene;
 	private CutsceneDetails currentDetails;
 	private int loadToken;
-	private CancellationTokenSource sceneryLoad;
+	private CancellationTokenSource sceneryLoad, soundLoad;
+	private string playNote = "", soundNote = "", sceneryNote = "";
 
 	public CutsceneViewerForm(Func<IEnumerable<FileManager>> fileManagers)
 	{
@@ -385,11 +386,14 @@ public class CutsceneViewerForm : Form
 			if (!await ExploreForm.WhenShown(this) || scene != currentScene) return;
 			var form = OwnPreview();
 			form.PlayScene(scene.Scene.Name, timeline, players, scene.Manager, problem =>
-				BeginInvoke(() => { if (scene == currentScene) report.AppendText("\r\n" + problem); }));
+				BeginInvoke(() => { if (scene == currentScene) { playNote += "\r\n" + problem; ShowNotes(); } }));
 			form.Text = scene.Scene.Name;
-			report.Text = $"Playing {scene.Scene.Name}: {players.Count} of {cast.Count} actors, {Lang.T(timeline.Note)}, {timeline.Duration:0.0} s.\r\n"
+			playNote = $"Playing {scene.Scene.Name}: {players.Count} of {cast.Count} actors, {Lang.T(timeline.Note)}, {timeline.Duration:0.0} s.\r\n"
 				+ string.Join("\r\n", notes.Distinct());
+			soundNote = sceneryNote = "";
+			ShowNotes();
 			LoadSubtitles(scene, form);
+			LoadSound(scene, form);
 			LoadScenery(scene, form);
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -403,7 +407,9 @@ public class CutsceneViewerForm : Form
 		}
 	}
 
-	/// <summary>Fills the playing scene with the map around it, in the background.</summary>
+	/// <summary>What was opened, then how the sound and the scenery are going.</summary>
+	private void ShowNotes() => report.Text = string.Join("\r\n", new[] { playNote.TrimEnd(), soundNote, sceneryNote }.Where(x => !string.IsNullOrEmpty(x)));
+
 	/// <summary>The lines come on their own: reading them for the first time takes some seconds.</summary>
 	private async void LoadSubtitles(SceneItem scene, PreviewForm form)
 	{
@@ -413,17 +419,36 @@ public class CutsceneViewerForm : Form
 			var lines = await Task.Run(() => scene.Provider.ReadCutsceneLines(scene.Scene.Name));
 			if (!IsDisposed && !form.IsDisposed) form.SetSubtitles(token, lines);
 		}
-		catch (Exception ex) when (ex is not OutOfMemoryException) { if (!IsDisposed && scene == currentScene) report.AppendText("\r\nNo subtitles: " + Lang.T(ex.Message)); }
+		catch (Exception ex) when (ex is not OutOfMemoryException) { if (!IsDisposed && scene == currentScene) { playNote += "\r\nNo subtitles: " + Lang.T(ex.Message); ShowNotes(); } }
 	}
 
+	/// <summary>The sound joins the picture when it is ready; finding it for the first time takes about a minute.</summary>
+	private async void LoadSound(SceneItem scene, PreviewForm form)
+	{
+		soundLoad?.Cancel();
+		var load = soundLoad = new CancellationTokenSource();
+		long token = form.SceneToken;
+		void Tell(string line) { if (!IsDisposed && !load.IsCancellationRequested && scene == currentScene) { soundNote = line; ShowNotes(); } }
+		Tell("Loading the sound (the first time takes a minute or two)...");
+		try
+		{
+			var sound = await Task.Run(() => scene.Provider.ReadCutsceneSound(scene.Scene.Name, load.Token));
+			if (IsDisposed || form.IsDisposed || load.IsCancellationRequested) return;
+			form.SetSound(token, sound.Samples);
+			Tell(sound.Note);
+		}
+		catch (OperationCanceledException) { }
+		catch (Exception ex) when (ex is not OutOfMemoryException) { Tell("No sound: " + ex.Message); }
+	}
+
+	/// <summary>Fills the playing scene with the map around it, in the background.</summary>
 	private async void LoadScenery(SceneItem scene, PreviewForm form)
 	{
 		sceneryLoad?.Cancel();
 		var load = sceneryLoad = new CancellationTokenSource();
 		var cancel = load.Token;
 		long token = form.SceneToken;
-		string before = report.Text;
-		void Show(string line) { if (!IsDisposed && !cancel.IsCancellationRequested && scene == currentScene && form.SceneToken == token) report.Text = before.TrimEnd() + "\r\n" + line; }
+		void Show(string line) { if (!IsDisposed && !cancel.IsCancellationRequested && scene == currentScene && form.SceneToken == token) { sceneryNote = line; ShowNotes(); } }
 		Show("Loading the scenery...");
 		try
 		{
@@ -490,7 +515,7 @@ public class CutsceneViewerForm : Form
 
 	protected override void Dispose(bool disposing)
 	{
-		if (disposing) { ++loadToken; sceneryLoad?.Cancel(); searchDelay?.Dispose(); }
+		if (disposing) { ++loadToken; sceneryLoad?.Cancel(); soundLoad?.Cancel(); searchDelay?.Dispose(); }
 		base.Dispose(disposing);
 	}
 }

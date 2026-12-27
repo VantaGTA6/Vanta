@@ -38,10 +38,10 @@ public partial class Rpf9FileManager
     }
 
     readonly object linesLock = new();
-    Dictionary<uint, List<CutsceneLine>> cutsceneLines;
+    Dictionary<uint, List<CutsceneLines.Piece>> cutsceneLines;
 
-    /// <summary>What is said in the scenes: the list in the index folder, or read from the story pack once and kept there.</summary>
-    Dictionary<uint, List<CutsceneLine>> CutsceneLineList()
+    /// <summary>The pieces of the scenes and what is said in them: the list in the index folder, or read from the story pack once and kept there.</summary>
+    Dictionary<uint, List<CutsceneLines.Piece>> CutsceneLineList()
     {
         lock (linesLock)
         {

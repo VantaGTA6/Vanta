@@ -129,7 +129,7 @@ public partial class PreviewForm : SceneForm
 		InitializePropAnimation(strip);
 		strip.Items.AddRange(new ToolStripItem[] { animationAssociate, animationOpenSet, animationClipPicker,
 			animationPlay, animationPause, animationRestart, animationTimelineHost, animationTime,
-			animationSpeed, animationLoop, animationBones, CreateSceneCameraButton(), CreateSceneryButton(), CreateSubtitlesButton() });
+			animationSpeed, animationLoop, animationBones, CreateSceneCameraButton(), CreateSceneryButton(), CreateSubtitlesButton(), CreateSoundButton() });
 	}
 
 	/// <summary>Editor thread: add or remove the bone overlay of the current animator.</summary>
@@ -288,7 +288,7 @@ public partial class PreviewForm : SceneForm
 			if (!available) return;
 			embeddedPlayback = new ToolStrip { Name = "PreviewPlayback", Dock = DockStyle.Bottom, GripStyle = ToolStripGripStyle.Hidden, Visible = false };
 			embeddedPlayback.Items.AddRange(new ToolStripItem[] { animationPlay, animationPause, animationRestart, animationTimelineHost,
-				animationTime, animationSpeed, animationLoop, animationBones, sceneCamera, sceneScenery, sceneSubtitles });
+				animationTime, animationSpeed, animationLoop, animationBones, sceneCamera, sceneScenery, sceneSubtitles, sceneSound });
 			embeddedPlayback.SizeChanged += (_, _) => FitTimeline();
 			Controls.Add(embeddedPlayback);
 			embeddedPlayback.SendToBack();
@@ -368,6 +368,8 @@ public partial class PreviewForm : SceneForm
 		if (sceneTimeline == null && subtitles.Count > 0) subtitles = Array.Empty<CutsceneSubtitle>();
 		sceneSubtitles.Visible = available && subtitles.Count > 0;
 		if (subtitle != null) subtitle.Visible = subtitles.Count > 0 && sceneSubtitles.Checked;
+		if (sceneTimeline == null && available) EndSound();
+		sceneSound.Visible = available && sound != null;
 		FitTimeline();
 		animationTimeline.Enabled = hasSet && available;
 		if (hasSet && available) animationClock.Start(); else animationClock.Stop();
@@ -755,7 +757,7 @@ public partial class PreviewForm : SceneForm
 
 	protected override void Dispose(bool disposing)
 	{
-		if(disposing) { ++previewGeneration; if(Editor!=null) Editor.Notify-=DictionaryEditorNotify; }
+		if(disposing) { ++previewGeneration; EndSound(); if(Editor!=null) Editor.Notify-=DictionaryEditorNotify; }
 		if (disposing && components != null)
 		{
 			components.Dispose();

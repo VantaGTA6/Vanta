@@ -128,7 +128,7 @@ public static class AudioBankIndex
     }
 }
 
-/// <summary>Index step: the bank table of audio.rpf.</summary>
+/// <summary>Index step: the bank tables of audio.rpf and of the story pack (dialogue, and the sound of the cutscenes).</summary>
 public sealed class AudioBankStep : IIndexStep
 {
     const string ArchiveId = "audio.rpf";
@@ -137,6 +137,16 @@ public sealed class AudioBankStep : IIndexStep
     public string Output => AudioBankIndex.FileName(ArchiveId);
     public IReadOnlyList<string> Archives { get; } = new[] { ArchiveId };
 
-    public void Build(IndexContext ctx) => AudioBankIndex.Save(ctx.OutputPath(Output), ArchiveId,
-        AudioBankIndex.Scan(ctx.ArchivePath(ArchiveId), (d, t) => ctx.Report(Name, d, t), ctx.Cancel));
+    public void Build(IndexContext ctx)
+    {
+        const string story = Anim.CutsceneCatalog.StoryArchive;
+        string pack = ctx.ArchivePath(story);
+        if (File.Exists(pack))
+        {
+            var banks = AudioBankIndex.Scan(pack, (d, t) => ctx.Report(Name, d, t), ctx.Cancel);
+            AudioBankIndex.Save(ctx.OutputPath(AudioBankIndex.FileName(story)), story, banks);
+            CutsceneSounds.Save(ctx.OutputPath(CutsceneSounds.FileName()), CutsceneSounds.Scan(pack, banks, ctx.Cancel));
+        }
+        AudioBankIndex.Save(ctx.OutputPath(Output), ArchiveId, AudioBankIndex.Scan(ctx.ArchivePath(ArchiveId), (d, t) => ctx.Report(Name, d, t), ctx.Cancel));
+    }
 }

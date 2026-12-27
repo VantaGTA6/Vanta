@@ -18,6 +18,9 @@ public sealed record CutsceneDetails(string Name, string Source, IReadOnlyList<C
 /// <summary>A spoken line: the seconds of the scene it is on screen, who says it (null when not known) and the text in each language (null when missing).</summary>
 public sealed record CutsceneSubtitle(float Start, float End, string Speaker, string English, string Portuguese);
 
+/// <summary>The sound of a scene from its first second (null when there is none) and what the user should know about it (empty: nothing).</summary>
+public sealed record CutsceneSound(AudioSamples Samples, string Note);
+
 /// <summary>Game plugin support for story cutscenes: list, load, play an actor's clip on an explicit target, export.</summary>
 public interface ICutsceneProvider
 {
@@ -42,6 +45,9 @@ public interface ICutsceneProvider
 
 	/// <summary>What is said in the scene and when; empty when nothing is. Slow the first time; not for the UI thread.</summary>
 	IReadOnlyList<CutsceneSubtitle> ReadCutsceneLines(string scene);
+
+	/// <summary>The sound of the scene: voices, effects and music together. Slow; not for the UI thread.</summary>
+	CutsceneSound ReadCutsceneSound(string scene, CancellationToken cancel);
 
 	/// <summary>
 	/// Reads the map around the scene, nearest first: <paramref name="loaded"/> gets each group of objects, in the scene's

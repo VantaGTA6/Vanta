@@ -98,6 +98,40 @@ public partial class PreviewForm
 		return string.IsNullOrEmpty(line.Speaker) ? text : $"{char.ToUpperInvariant(line.Speaker[0])}{line.Speaker[1..].Replace('_', ' ')}: {text}";
 	}
 
+	private ToolStripButton sceneSound;
+	private SyncedSound sound;
+	private volatile bool shown;
+
+	private ToolStripButton CreateSoundButton()
+	{
+		sceneSound = new ToolStripButton("Sound") { Name = "PreviewSound", Visible = false, CheckOnClick = true, Checked = true,
+			ToolTipText = "Play the voices, effects and music of the scene" };
+		sceneSound.CheckedChanged += (_, _) => { if (sound != null) sound.Muted = !sceneSound.Checked; };
+		// a control is not told when the section it is in goes away, so the clock of the playback looks
+		animationClock.Tick += (_, _) => shown = Visible;
+		return sceneSound;
+	}
+
+	/// <summary>The sound of the scene that is playing; null for none. UI thread.</summary>
+	public void SetSound(long scene, AudioSamples samples)
+	{
+		if (IsDisposed || scene != previewGeneration) return;
+		sound?.Dispose();
+		sound = null;
+		shown = Visible;
+		if (samples is { Frames: > 0 })
+			sound = new SyncedSound(samples, () => scene == previewGeneration && shown && previewAnimator is SceneAnimator a
+				? new(System.Threading.Volatile.Read(ref a.CurrentTime), a.Playing, a.Speed) : default) { Muted = !sceneSound.Checked };
+		sceneSound.Visible = sound != null;
+		FitTimeline();
+	}
+
+	private void EndSound()
+	{
+		sound?.Dispose();
+		sound = null;
+	}
+
 	/// <summary>The timeline takes the room the other playback controls leave, so that none of them goes to the overflow menu.</summary>
 	private void FitTimeline()
 	{
@@ -152,6 +186,7 @@ public partial class PreviewForm
 		FileEntry = null;
 		long generation = ++previewGeneration;
 		SetSubtitles(generation, Array.Empty<CutsceneSubtitle>());
+		SetSound(generation, null);
 		SetAnimationControls(false);
 		Editor.Invoke(() =>
 		{
