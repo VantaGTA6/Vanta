@@ -271,7 +271,7 @@ public sealed class GroundViewerForm : Form
 		_busy = true; UpdateButtons();
 		_status.Text = what;
 		UseWaitCursor = true;
-		try { (await Task.Run(work))?.Invoke(); }
+		try { var done = await Task.Run(work); if (await ExploreForm.WhenShown(this)) done?.Invoke(); }
 		catch (Exception ex) { if (!IsDisposed) _status.Text = "Failed: " + ex.Message; }
 		finally
 		{

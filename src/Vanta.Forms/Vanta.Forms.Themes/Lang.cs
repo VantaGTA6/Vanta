@@ -136,6 +136,7 @@ public static class Lang
 			break;
 		case DataGridView grid:
 			foreach (DataGridViewColumn h in grid.Columns) Set(h, h.HeaderText, t => h.HeaderText = t);
+			grid.Invalidate();
 			break;
 		case ComboBox combo when combo.DropDownStyle == ComboBoxStyle.DropDownList && combo.DrawMode == DrawMode.Normal && combo.DataSource == null:
 			// the items stay as they are: only what is drawn changes
@@ -168,6 +169,13 @@ public static class Lang
 		box.TextChanged += (_, _) => ShowMessages(box);
 		ShowMessages(box);
 	}
+
+	/// <summary>Shows the texts of a read-only column through <paramref name="translate"/>; the cells keep what the code wrote.</summary>
+	public static void FollowCells(DataGridView grid, string column, Func<string, string> translate) =>
+		grid.CellFormatting += (_, e) =>
+		{
+			if (e.ColumnIndex >= 0 && grid.Columns[e.ColumnIndex].Name == column && e.Value is string s) { e.Value = translate(s); e.FormattingApplied = true; }
+		};
 
 	static void ShowMessages(TextBox box)
 	{
@@ -288,6 +296,13 @@ public static class Lang
 		{
 			if (PartLine.Match(text) is { Success: true } p)
 				return $"[{FindDeep(p.Groups[1].Value)}] {(_exact.TryGetValue("slot " + p.Groups[2].Value, out var slot) ? slot : p.Groups[2].Value)}: {p.Groups[3].Value} - {FindDeep(p.Groups[4].Value)}";
+			if (text.Contains("; "))
+			{
+				// a whole line of the table with a semicolon of its own comes before its pieces
+				foreach (var (pattern, whole) in _patterns)
+					if (pattern.ToString().Contains(@";\ ") && pattern.Match(text) is { Success: true } m)
+						return Regex.Replace(whole, @"\{(\d)\}", x => FindDeep(m.Groups["v" + x.Groups[1].Value].Value));
+			}
 			if (text.Contains("; ")) return string.Join("; ", text.Split("; ").Select(FindDeep));
 			// a part cut out of brackets keeps their ends
 			int end = text.Length, open = text.Count(c => c == '(') - text.Count(c => c == ')');

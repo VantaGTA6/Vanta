@@ -68,6 +68,23 @@ public class LangTests
 			Line("hair: beard_f1: 12 strands x 4 points (link by asset id c07, confidence 1, exact table); colour hair preset 2f94 (outfit strand colour)"));
 	}
 
+	[Theory]
+	[InlineData("skeleton: 86 bones; 12 geometries, 900 triangles", "esqueleto: 86 ossos; 12 malhas, 900 triângulos")]
+	[InlineData("part x_bumf_01 [bumf]: on bumper_f (game data, fit 0.91), replaces the body's bumper_f; 40 triangles", "peça x_bumf_01 [bumf]: em bumper_f (dados do jogo, encaixe 0.91), no lugar da original em bumper_f; 40 triângulos")]
+	[InlineData("wheel_rf: collision disc r=0.355 m, mirrored, fit out 0.01 m wide 0.02 m", "wheel_rf: disco de colisão, raio 0.355 m, espelhada, afastada 0.01 m, alargada 0.02 m")]
+	[InlineData("wheel_rf: collision disc r=0.355 m, mirrored", "wheel_rf: disco de colisão, raio 0.355 m, espelhada")]
+	[InlineData("warning: game data: x_door: bone 1234 is not in the skeleton", "aviso: dados do jogo: x_door: o osso 1234 não está no esqueleto")]
+	[InlineData("on bonnet (part kind, fit 0.60); replaces bonnet", "em bonnet (tipo da peça, encaixe 0.60); no lugar de bonnet")]
+	[InlineData("Scenery: 751 objects of 542 models around 1548, 1263, 3.", "Cenário: 751 objetos de 542 modelos em volta de 1548, 1263, 3.")]
+	[InlineData("shown: 77 entities in 2 rooms and 0 entity sets; 77 models placed, 0 as markers", "à mostra: 77 entidades em 2 salas e 0 conjuntos; 77 modelos posicionados, 0 como marcadores")]
+	[InlineData("Left out to save memory: 40 smaller objects.", "Fora para poupar memória: 40 objetos menores.")]
+	[InlineData("w_clip (WAPClip) on WAPClip of w_pistol [forced]; 300 triangles", "w_clip (WAPClip) em WAPClip de w_pistol [forçada]; 300 triângulos")]
+	public void The_lines_of_vehicle_and_weapon_reports_are_translated(string line, string pt)
+	{
+		Assert.Equal(pt, Lang.Report(line, Lang.Portuguese));
+		Assert.Equal(line, Lang.Report(line, Lang.English));
+	}
+
 	[Fact]
 	public void Scene_panels_change_only_their_fixed_texts()
 	{

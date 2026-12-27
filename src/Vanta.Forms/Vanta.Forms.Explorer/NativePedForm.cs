@@ -28,7 +28,7 @@ public sealed class NativePedForm : Form
     (GameArchiveFileInfo Dictionary, int Clip, string Label)? _clip;
 
     readonly TextBox _search = new() { Dock = DockStyle.Top, PlaceholderText = "Search peds (every word must match: name or group)" };
-    readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false };
+    readonly ListView _list = new ThemeListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false };
     readonly ComboBox _outfit = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 330 };
     readonly NumericUpDown _lod = new() { Minimum = 0, Maximum = 2, Width = 45 };
     readonly CheckBox _strict = new() { Text = "Strict identity", AutoSize = true };
@@ -165,6 +165,10 @@ public sealed class NativePedForm : Form
         _clipButton.Click += (_, _) => PickClip();
         _stopClip.Click += (_, _) => { _clip = null; _clipLabel.Text = "no clip"; Changed(force: true); };
         _liveTimer.Tick += async (_, _) => { _liveTimer.Stop(); if (_busy) { _liveTimer.Start(); return; } if (_rebuildPending) await BuildAndView(); };
+        Lang.FollowCells(_parts, "slot", Lang.Slot);
+        Lang.FollowCells(_parts, "evidence", Lang.T);
+        Lang.FollowCells(_parts, "drawable", s => s.EndsWith(')') && s.LastIndexOf(" (") is > 0 and var at ? $"{s[..at]} ({Lang.T(s[(at + 2)..^1])})" : s);
+        Lang.FollowCells(_parts, "notes", s => string.Join(" | ", s.Split(" | ").Select(Lang.Report)));
         Theme.Apply(this);
         UpdateButtons();
     }
@@ -263,18 +267,18 @@ public sealed class NativePedForm : Form
                 var row = _parts.Rows[r];
                 row.Tag = v;
                 row.Cells["on"].Value = v.Enabled;
-                row.Cells["slot"].Value = Lang.Slot(v.Slot);
-                row.Cells["drawable"].Value = v.Origin == "outfit" ? v.Drawable : $"{v.Drawable} ({Lang.T(v.Origin)})";
+                row.Cells["slot"].Value = v.Slot;
+                row.Cells["drawable"].Value = v.Origin == "outfit" ? v.Drawable : $"{v.Drawable} ({v.Origin})";
                 var dyeText = Color.Empty;
                 if (v.Dye is { Length: >= 3 } dye) (row.Cells["slot"].Style.BackColor, dyeText) = (Color.FromArgb(dye[0], dye[1], dye[2]), dye[0] * 3 + dye[1] * 6 + dye[2] > 1280 ? Color.Black : Color.White);
-                row.Cells["evidence"].Value = Lang.T(v.Evidence);
+                row.Cells["evidence"].Value = v.Evidence;
                 var cell = (DataGridViewComboBoxCell)row.Cells["entry"];
                 cell.Items.Add(Lang.T("(automatic)"));
                 foreach (var c in v.Candidates) cell.Items.Add(c.Label);
                 cell.Value = v.ChosenCandidate >= 0 ? v.Candidates[v.ChosenCandidate].Label : Lang.T("(automatic)");
                 row.Cells["tint"].Value = v.TintRows > 0 ? (v.TintRow < 0 ? $"0/{v.TintRows}" : $"{v.TintRow}/{v.TintRows}") : (v.TintRow < 0 ? "" : v.TintRow.ToString());
                 row.Cells["hidden"].Value = v.HiddenTriangles > 0 ? v.HiddenTriangles.ToString() : "";
-                row.Cells["notes"].Value = string.Join(" | ", new[] { v.EvidenceText, v.Strands ? "strand hair: drawn from its groom (Show = strands on/off)" : null, v.Notes }.Where(x => !string.IsNullOrEmpty(x)).Select(Lang.Report));
+                row.Cells["notes"].Value = string.Join(" | ", new[] { v.EvidenceText, v.Strands ? "strand hair: drawn from its groom (Show = strands on/off)" : null, v.Notes }.Where(x => !string.IsNullOrEmpty(x)));
                 row.DefaultCellStyle.ForeColor = v.Evidence switch
                 {
                     "Confirmed" => Color.SeaGreen,
@@ -571,7 +575,7 @@ public sealed class NativePedForm : Form
         try
         {
             var done = await Task.Run(work);
-            done?.Invoke();
+            if (await ExploreForm.WhenShown(this)) done?.Invoke();
         }
         catch (Exception ex)
         {

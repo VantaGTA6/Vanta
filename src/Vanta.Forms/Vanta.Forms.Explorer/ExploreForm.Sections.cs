@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Vanta.Core.Engine;
 using Vanta.Forms.Themes;
@@ -196,6 +197,16 @@ public partial class ExploreForm
 		if (host == null || host.IsDisposed) return;
 		foreach (Form view in host.Panel2.Controls.OfType<Form>().ToArray()) view.Close();
 		host.Parent?.Controls.Remove(host);
+	}
+
+	/// <summary>
+	/// A preview only starts on a visible section. Work that ends after the user went to another section waits here until
+	/// they come back; false when the viewer was closed meanwhile.
+	/// </summary>
+	internal static async Task<bool> WhenShown(Form viewer)
+	{
+		while (!viewer.IsDisposed && !viewer.Visible) await Task.Delay(100);
+		return !viewer.IsDisposed;
 	}
 
 	/// <summary>Shows the 3D view of a viewer: beside it when the viewer is a section, in its own window otherwise.</summary>

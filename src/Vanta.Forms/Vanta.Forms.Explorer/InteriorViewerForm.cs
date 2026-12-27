@@ -131,6 +131,7 @@ public sealed class InteriorViewerForm : Form
 			if (_session == null || _portals.SelectedItems.Count == 0 || _portals.SelectedItems[0].Tag is not InteriorPortalView p) return;
 			await SetRooms(r => r == p.RoomFrom || r == p.RoomTo);
 		};
+		Lang.FollowMessages(_report, report: true);
 		Theme.Apply(this);
 		UpdateButtons();
 	}
@@ -253,7 +254,7 @@ public sealed class InteriorViewerForm : Form
 			var (pack, report) = session.Build();
 			return () =>
 			{
-				_report.Text = string.Join(Environment.NewLine, report.Replace("\r\n", "\n").Split('\n').Select(Lang.T));
+				_report.Text = report.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
 				if (pack?.Piece == null) { _status.Text = "Nothing to show."; return; }
 				if (_preview == null || _preview.IsDisposed)
 				{
@@ -276,7 +277,7 @@ public sealed class InteriorViewerForm : Form
 		try
 		{
 			var done = await Task.Run(work);
-			done?.Invoke();
+			if (await ExploreForm.WhenShown(this)) done?.Invoke();
 		}
 		catch (Exception ex)
 		{

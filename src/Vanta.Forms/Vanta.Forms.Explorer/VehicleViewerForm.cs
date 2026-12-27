@@ -25,7 +25,7 @@ public sealed class VehicleViewerForm : Form
     bool _busy, _filling;
 
     readonly TextBox _search = new() { Dock = DockStyle.Top, PlaceholderText = "Search vehicles (every word must match)" };
-    readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false };
+    readonly ListView _list = new ThemeListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false };
     readonly NumericUpDown _lod = new() { Minimum = 0, Maximum = 2, Width = 45 };
     readonly CheckBox _body = new() { Text = "Body", AutoSize = true, Checked = true };
     readonly CheckBox _wheels = new() { Text = "Wheels", AutoSize = true, Checked = true };
@@ -146,6 +146,8 @@ public sealed class VehicleViewerForm : Form
         _parts.DataError += (_, e) => e.ThrowException = false;
         _view.Click += async (_, _) => await BuildAndView();
         _export.Click += async (_, _) => await ExportNow();
+        Lang.FollowMessages(_report, report: true);
+        Lang.FollowCells(_parts, "notes", Lang.Report);
         Theme.Apply(this);
         UpdateButtons();
     }
@@ -228,10 +230,10 @@ public sealed class VehicleViewerForm : Form
                 row.Cells["kind"].Value = p.Kind;
                 row.Cells["name"].Value = p.Name;
                 var cell = (DataGridViewComboBoxCell)row.Cells["mount"];
-                cell.Items.Add("(automatic)");
+                cell.Items.Add(Lang.T("(automatic)"));
                 foreach (var b in _session.MountBones) cell.Items.Add(b);
                 if (!string.IsNullOrEmpty(p.MountBone) && !cell.Items.Contains(p.MountBone)) cell.Items.Add(p.MountBone);
-                cell.Value = string.IsNullOrEmpty(p.MountBone) ? "(automatic)" : p.MountBone;
+                cell.Value = string.IsNullOrEmpty(p.MountBone) ? Lang.T("(automatic)") : p.MountBone;
                 row.Cells["notes"].Value = p.Notes;
             }
         _filling = false;
@@ -248,7 +250,7 @@ public sealed class VehicleViewerForm : Form
             case "on": p.Enabled = cell.Value is true; return true;
             case "mount":
                 var v = cell.Value as string;
-                p.MountBone = v is null or "(automatic)" ? "" : v;
+                p.MountBone = v == null || v == "(automatic)" || v == Lang.T("(automatic)") ? "" : v;
                 return p.Enabled;
         }
         return false;
@@ -528,7 +530,7 @@ public sealed class VehicleViewerForm : Form
         try
         {
             var done = await Task.Run(work);
-            done?.Invoke();
+            if (await ExploreForm.WhenShown(this)) done?.Invoke();
         }
         catch (Exception ex)
         {

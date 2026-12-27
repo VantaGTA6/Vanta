@@ -28,7 +28,7 @@ public sealed class WeaponViewerForm : Form
     (GameArchiveFileInfo Dict, int Clip, string Label)? _clip;
 
     readonly TextBox _search = new() { Dock = DockStyle.Top, PlaceholderText = "Search weapons (every word must match)" };
-    readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false };
+    readonly ListView _list = new ThemeListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false };
     readonly NumericUpDown _lod = new() { Minimum = 0, Maximum = 2, Width = 45 };
     readonly CheckBox _shell = new() { Text = "Keep shell", AutoSize = true };
     readonly CheckBox _auto = new() { Text = "Auto view", AutoSize = true, Checked = true };
@@ -125,6 +125,8 @@ public sealed class WeaponViewerForm : Form
         _clipBox.DoubleClick += async (_, _) => await PlayClip();
         _play.Click += async (_, _) => await PlayClip();
         _stop.Click += async (_, _) => { _clip = null; await BuildAndView(); };
+        Lang.FollowMessages(_report, report: true);
+        Lang.FollowCells(_sockets, "notes", Lang.Report);
         Theme.Apply(this);
         UpdateButtons();
     }
@@ -345,7 +347,7 @@ public sealed class WeaponViewerForm : Form
         try
         {
             var done = await Task.Run(work);
-            done?.Invoke();
+            if (await ExploreForm.WhenShown(this)) done?.Invoke();
         }
         catch (Exception ex)
         {

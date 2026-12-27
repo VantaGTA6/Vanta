@@ -525,7 +525,7 @@ public static class VehicleAssembler
         foreach (var p in r.Parts)
             sb.AppendLine($"part {p.Name} [{p.Kind}]: on {p.Mount} ({p.How}, fit {p.Fit:0.00}){(p.Replaces != null ? $", replaces the body's {p.Replaces}" : "")}; {p.Triangles} triangles");
         if (r.HiddenBodyTriangles > 0) sb.AppendLine($"body: {r.HiddenBodyTriangles} triangles hidden under fitted parts");
-        foreach (var w in r.Wheels) sb.AppendLine("wheel " + w);
+        foreach (var w in r.Wheels) sb.AppendLine(w);
         foreach (var w in r.Warnings) sb.AppendLine("warning: " + w);
         return sb.ToString();
     }
