@@ -3,13 +3,16 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using Vanta.Core.Engine;
 using Vanta.Core.Numerics;
 using Vanta.Forms.Explorer;
 using Vanta.Games.GTA6.Integration.Anim;
 using Vanta.Games.GTA6.Integration.Index;
 using Vanta.Games.GTA6.Integration.Map;
+using Vanta.Games.GTA6.Integration.Materials;
 using Vanta.Games.GTA6.Integration.Names;
+using Vanta.Games.GTA6.RPF9;
 using Xunit;
 
 namespace Vanta.Games.GTA6.Integration.Tests.Anim;
@@ -77,6 +80,84 @@ public class CutsceneSceneryTests
         Assert.Same(full, TextureReduction.Reduce(full, 2)); // not a whole block
         var single = new Texture { Format = TextureFormat.BC1, Width = 16, Height = 16, Depth = 1, MipLevels = 1, Data = data };
         Assert.Same(single, TextureReduction.Reduce(single, 8));
+    }
+
+    [Theory]
+    [InlineData(1024, 512, 10)]
+    [InlineData(512, 2048, 10)]
+    [InlineData(16, 16, 5)]
+    [InlineData(300, 200, 6)]
+    public void Reading_only_the_lower_mips_stops_where_the_reduction_does(int width, int height, int mips)
+    {
+        int bytes = Enumerable.Range(0, mips).Sum(m => Math.Max(1, ((width >> m) + 3) / 4) * Math.Max(1, ((height >> m) + 3) / 4) * 8);
+        var full = new Texture { Format = TextureFormat.BC1, Width = (ushort)width, Height = (ushort)height, Depth = 1, MipLevels = (byte)mips, Stride = (ushort)((width + 3) / 4 * 8), Data = new byte[bytes] };
+        foreach (int size in new[] { 1, 4, 8, 64, 512, 4096 })
+        {
+            int first = Rpf9File.FirstMip(width, height, mips - 1, size);
+            var reduced = TextureReduction.Reduce(full, size);
+            Assert.Equal((reduced.Width, reduced.Height, reduced.MipLevels), (width >> first, height >> first, mips - first));
+        }
+    }
+
+    [Fact]
+    public void Results_come_in_the_order_asked_and_a_slow_one_does_not_stop_the_others()
+    {
+        int reading = 0, most = 0, done = 0;
+        using var others = new ManualResetEventSlim();
+        int Read(int i)
+        {
+            int now = Interlocked.Increment(ref reading);
+            lock (others) most = Math.Max(most, now);
+            // the first waits until the rest of what may be read ahead is ready
+            if (i == 0) Assert.True(others.Wait(TimeSpan.FromSeconds(20)));
+            else if (Interlocked.Increment(ref done) == 11) others.Set();
+            Interlocked.Decrement(ref reading);
+            return i * 2;
+        }
+        Assert.Equal(Enumerable.Range(0, 50).Select(i => (i, i * 2)), OrderedReading.Run(Enumerable.Range(0, 50), Read, 3, CancellationToken.None));
+        Assert.InRange(most, 2, 3);
+    }
+
+    [Fact]
+    public void Nothing_is_still_being_read_after_the_caller_stops()
+    {
+        int reading = 0;
+        int Read(int i) { Interlocked.Increment(ref reading); Thread.Sleep(5); Interlocked.Decrement(ref reading); return i; }
+        Assert.Equal([0, 1], OrderedReading.Run(Enumerable.Range(0, 1000), Read, 4, CancellationToken.None).Take(2).Select(r => r.Result));
+        Assert.Equal(0, Volatile.Read(ref reading));
+        using var cancel = new CancellationTokenSource();
+        Assert.ThrowsAny<OperationCanceledException>(() => { foreach (var r in OrderedReading.Run(Enumerable.Range(0, 1000), Read, 4, cancel.Token)) if (r.Item == 3) cancel.Cancel(); });
+        Assert.Equal(0, Volatile.Read(ref reading));
+        Assert.Throws<InvalidDataException>(() => OrderedReading.Run<int, int>([1], _ => throw new InvalidDataException(), 2, CancellationToken.None).ToList());
+    }
+
+    [Fact]
+    public void Scenery_textures_are_shared_and_keep_the_sizes_the_effects_need()
+    {
+        var asked = new List<(ulong, int)>();
+        var textures = new SceneryTextures((hash, size) => { asked.Add((hash, size)); return hash == 9 ? null : new Texture { Width = 8, Height = 8, Data = new byte[8] }; });
+        var small = textures.For(64);
+        var one = small(1);
+        Assert.Same(one, small(1));
+        Assert.Same(one, textures.For(256)(1)); // both take it whole up to the same size
+        Assert.NotSame(one, textures.For(2048)(1));
+        Assert.Null(small(9));
+        Assert.Null(small(0));
+        Assert.Equal([(1ul, SceneryTextures.Whole), (1ul, 2048), (9ul, SceneryTextures.Whole)], asked);
+        Assert.True(SceneryTextures.MayReduce(1, 98)); // BC7
+        Assert.False(SceneryTextures.MayReduce(1, 65)); // A8: its pixels are checked one by one
+        Assert.False(SceneryTextures.MayReduce(0x7CDA8CB6C3AAF33F, 98)); // the curtains of the lit windows
+    }
+
+    [Fact]
+    public void The_colours_of_a_texture_read_without_its_larger_mips_are_still_corrected()
+    {
+        var info = new EtpfTextureInfo { Width = 1024, Height = 512, Slices = 1, W1 = 99u << 3 };
+        Texture Read(int w, int h) => new() { Name = "t", Format = TextureFormat.BC7, Width = (ushort)w, Height = (ushort)h, Depth = 1, MipLevels = 1, Data = new byte[16] };
+        Assert.Equal(TextureFormat.BC7SRGB, AlbedoColorSpacePreview.RestoreSrgb(Read(1024, 512), info).Format);
+        Assert.Equal(TextureFormat.BC7SRGB, AlbedoColorSpacePreview.RestoreSrgb(Read(256, 128), info).Format);
+        Assert.Equal(TextureFormat.BC7, AlbedoColorSpacePreview.RestoreSrgb(Read(256, 256), info).Format);
+        Assert.Equal(TextureFormat.BC7, AlbedoColorSpacePreview.RestoreSrgb(Read(2048, 1024), info).Format);
     }
 
     [Fact]

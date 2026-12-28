@@ -248,12 +248,18 @@ public class Rpf9File : GameArchive
 	{
 		const uint mod = 65521u;
 		uint s1 = 1u, s2 = 0u;
-		for (int i = 0; i < data.Length; i++)
+		while (data.Length > 0)
 		{
-			s1 += data[i];
-			if (s1 >= mod) s1 -= mod;
-			s2 += s1;
-			if (s2 >= mod) s2 -= mod;
+			// the most bytes whose sums still fit in 32 bits
+			var part = data[..Math.Min(data.Length, 5552)];
+			foreach (byte b in part)
+			{
+				s1 += b;
+				s2 += s1;
+			}
+			s1 %= mod;
+			s2 %= mod;
+			data = data[part.Length..];
 		}
 		return (s2 << 16) | s1;
 	}
@@ -942,7 +948,8 @@ public class Rpf9File : GameArchive
 	public byte[] ExtractEtpfTextureWithMips(Rpf9FileEntry entry, int slice)
 		=> ExtractEtpfTextureWithMips(entry, slice, false);
 
-	public byte[] ExtractEtpfTextureWithMips(Rpf9FileEntry entry, int slice, bool compactArrayRead)
+	/// <param name="maxSize">Leaves out the mips larger than this many pixels, without reading them.</param>
+	public byte[] ExtractEtpfTextureWithMips(Rpf9FileEntry entry, int slice, bool compactArrayRead, int maxSize = int.MaxValue)
 	{
 		if (entry?.TextureInfo is not { } info || (uint)slice >= (uint)info.Slices)
 			return null;
@@ -950,7 +957,7 @@ public class Rpf9File : GameArchive
 		{
 			using FileStream fs = File.Open(GetPhysicalFilePath(), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 			using BinaryReader br = new BinaryReader(fs);
-			return ExtractEtpfTexture(br, info, includeMips: true, slice: slice, compactArrayRead: compactArrayRead);
+			return ExtractEtpfTexture(br, info, includeMips: true, slice: slice, compactArrayRead: compactArrayRead, maxSize: maxSize);
 		}
 		catch
 		{
@@ -958,7 +965,16 @@ public class Rpf9File : GameArchive
 		}
 	}
 
-	private byte[] ExtractEtpfTexture(BinaryReader br, EtpfTextureInfo info, bool includeMips = false, int slice = 0, bool compactArrayRead = false)
+	/// <summary>The first mip not larger than <paramref name="size"/>, as <see cref="Vanta.Core.Engine.TextureReduction"/> picks it: 0 when that one is not made of whole blocks.</summary>
+	internal static int FirstMip(int width, int height, int last, int size)
+	{
+		int skip = 0;
+		while (skip < last && Math.Max(width >> skip, height >> skip) > size) skip++;
+		int w = width >> skip, h = height >> skip;
+		return w < 4 || h < 4 || w % 4 != 0 || h % 4 != 0 ? 0 : skip;
+	}
+
+	private byte[] ExtractEtpfTexture(BinaryReader br, EtpfTextureInfo info, bool includeMips = false, int slice = 0, bool compactArrayRead = false, int maxSize = int.MaxValue)
 	{
 		if (info == null || _rds5Chunks.Length < 2 || info.ResourceKind == 6)
 			return null;
@@ -990,10 +1006,23 @@ public class Rpf9File : GameArchive
 				mLast = m;
 			}
 
+			int first = FirstMip(info.Width, info.Height, mLast, maxSize);
+			if (first > 0)
+			{
+				minStart = long.MaxValue;
+				maxEnd = 0;
+				for (int m = first; m <= mLast; m++)
+				{
+					var (ms, me) = layout.MipSpan(m, slice);
+					minStart = Math.Min(minStart, ms);
+					maxEnd = Math.Max(maxEnd, me);
+				}
+			}
+
 			long totalSpan = maxEnd - minStart;
 			// Viewer arrays can interleave slices between mip spans. Avoid reading
 			// intervening layers; if any level is unavailable use the existing path.
-			if (compactArrayRead && info.Slices > 1 && mLast > 0)
+			if (compactArrayRead && info.Slices > 1 && mLast > 0 && first == 0)
 			{
 				long useful = 0;
 				for (int m = 0; m <= mLast; m++)
@@ -1032,7 +1061,7 @@ public class Rpf9File : GameArchive
 				if (fullBuf != null && fullBuf.Length >= totalSpan)
 				{
 					var mipList = new List<byte[]>(mLast + 1);
-					for (int m = 0; m <= mLast; m++)
+					for (int m = first; m <= mLast; m++)
 					{
 						var (ms, me) = layout.MipSpan(m, slice);
 						int relOff = (int)(ms - minStart);
@@ -1063,7 +1092,7 @@ public class Rpf9File : GameArchive
 					}
 
 					if (mipList.Count > 0)
-						return Gta6TextureDecoder.BuildDdsForFormatWithMips(info.Width, info.Height, fmt, mipList);
+						return Gta6TextureDecoder.BuildDdsForFormatWithMips(info.Width >> first, info.Height >> first, fmt, mipList);
 				}
 			}
 		}

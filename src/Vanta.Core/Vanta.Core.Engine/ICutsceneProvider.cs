@@ -49,6 +49,9 @@ public interface ICutsceneProvider
 	/// <summary>The sound of the scene: voices, effects and music together. Slow; not for the UI thread.</summary>
 	CutsceneSound ReadCutsceneSound(string scene, CancellationToken cancel);
 
+	/// <summary>Reads what the scenery of every scene needs, so that the first one shows sooner. Slow once; not for the UI thread.</summary>
+	void PrepareCutsceneScenery();
+
 	/// <summary>
 	/// Reads the map around the scene, nearest first: <paramref name="loaded"/> gets each group of objects, in the scene's
 	/// space, with how many of how many are done. Returns a short report. Slow; not for the UI thread.

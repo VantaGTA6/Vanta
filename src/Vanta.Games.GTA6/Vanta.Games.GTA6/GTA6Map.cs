@@ -36,6 +36,9 @@ public partial class GTA6MapFileCache : StreamingCache
 	// Models are read on several threads (Prefetch): _textures guards the texture tables, _dictCache and _archives themselves.
 	private readonly Dictionary<ulong, Lazy<Texture>> _texturesLoading = new();
 
+	/// <summary>At least 16 dictionaries are kept, and more while together they take less than this.</summary>
+	public long DictionaryBytes { get; set; }
+
 	public int CachedPieceCount => _pieces.Count;
 
 	private static readonly bool CacheAuditEnabled=Environment.GetEnvironmentVariable("VANTA_DIAGNOSTIC_STATIC_CACHE")=="1";
@@ -312,6 +315,10 @@ public partial class GTA6MapFileCache : StreamingCache
 	public Piece ReadPiece(string modelId, string name, bool loadTextures) =>
 		string.IsNullOrEmpty(modelId) ? null : LoadPiece(modelId, name, loadTextures);
 
+	/// <summary>The same with the caller's own textures. Safe on any thread.</summary>
+	public Piece ReadPiece(string modelId, string name, Func<ulong, Texture> textures) =>
+		string.IsNullOrEmpty(modelId) ? null : LoadPiece(modelId, name, loadTextures: true, textures);
+
 	private Piece Keep(string modelId, Piece piece)
 	{
 		if (piece == null)
@@ -335,7 +342,7 @@ public partial class GTA6MapFileCache : StreamingCache
 			}
 			else
 			{
-				if (_dictCache.Count >= 16)
+				if (_dictCache.Count >= 16 && _dictCache.Values.Sum(x => x.Data.IsValueCreated ? x.Data.Value.D1.LongLength + x.Data.Value.D2.LongLength : 0L) >= DictionaryBytes)
 					_dictCache.Remove(_dictCache.MinBy(kv => kv.Value.LastFrame).Key);
 				known.Data = new(() =>
 				{
@@ -350,7 +357,7 @@ public partial class GTA6MapFileCache : StreamingCache
 	}
 
 	/// <summary>Reads and builds a model; null when it cannot be read. Safe on several threads: only the caller keeps the result.</summary>
-	private Piece LoadPiece(string modelId, string name, bool loadTextures)
+	private Piece LoadPiece(string modelId, string name, bool loadTextures, Func<ulong, Texture> textures = null)
 	{
 		if (!TryParseModelId(modelId, out var archiveName, out var offset, out var memberName))
 			return null;
@@ -388,7 +395,7 @@ public partial class GTA6MapFileCache : StreamingCache
 				return null;
 
 			Func<ulong, Texture> texResolver = (loadTextures && FileManager != null && FileManager.TexturesByHash.Count > 0)
-				? TryGetTexture
+				? textures ?? TryGetTexture
 				: null;
 
 			var previewPalette = Gta6VehicleMaterialPreview.LoadPalette(rpf, offset);

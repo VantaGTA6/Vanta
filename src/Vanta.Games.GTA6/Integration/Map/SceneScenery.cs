@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Threading.Tasks;
 using Vanta.Games.GTA6.RPF9;
 
 namespace Vanta.Games.GTA6.Integration.Map;
@@ -43,12 +44,18 @@ public sealed class SceneScenery
     {
         _dump = dump;
         _streamer = new MapStreamer(dump) { FarLodDistance = FarthestLod };
-        _batches = dump.ReadBatches(requireData: true).Where(b => b.Kind == "prop" && b.Count > 0 && !string.IsNullOrEmpty(b.ModelId)
-            && !GTA6Map.IsBatchProxy(b.Name) && !_streamer.IsPreviewExcluded(b.Map)).ToList();
-        _interiors = File.Exists(dump.InteriorsPath)
+        List<MapBatch> batches = null;
+        List<InteriorInstance> interiors = null;
+        Dictionary<uint, ArchetypeLod> archetypes = null;
+        Parallel.Invoke(() => batches = dump.ReadBatches(requireData: true).Where(b => b.Kind == "prop" && b.Count > 0 && !string.IsNullOrEmpty(b.ModelId)
+            && !GTA6Map.IsBatchProxy(b.Name) && !_streamer.IsPreviewExcluded(b.Map)).ToList(),
+            () => interiors = File.Exists(dump.InteriorsPath)
             ? dump.ReadInteriors().Where(i => i.EntityIndices is { Length: > 0 } && !string.IsNullOrEmpty(i.InteriorFile) && !_streamer.IsPreviewExcluded(i.Map)).ToList()
-            : new();
-        foreach (var a in dump.ReadArchetypeLods().Values)
+            : new(),
+            () => archetypes = dump.ReadArchetypeLods());
+        _batches = batches;
+        _interiors = interiors;
+        foreach (var a in archetypes.Values)
             if (!string.IsNullOrEmpty(a.ModelId) && a.BsRadius > 0f) _spheres.TryAdd(a.ModelId, (a.BsCentre, a.BsRadius));
     }
 

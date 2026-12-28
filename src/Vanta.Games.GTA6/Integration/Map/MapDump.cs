@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using Vanta.Games.GTA6.Integration.Toc;
@@ -241,12 +242,18 @@ public sealed class MapDump
             yield break;
         bool hasProps = File.Exists(Path.Combine(directory, "batch_props.bin"));
         bool hasGrass = File.Exists(Path.Combine(directory, "batch_grass.bin"));
-        foreach (var d in Lines(path))
+        // some hundred thousand lines: the order stays
+        foreach (var batch in File.ReadLines(path).AsParallel().AsOrdered().Select(Read))
+            if (batch != null) yield return batch;
+
+        MapBatch Read(string line)
         {
+            if (line.Length == 0) return null;
+            using var d = JsonDocument.Parse(line);
             var e = d.RootElement;
             var kind = S(e, "kind") ?? S(e, "type");
             if (requireData && (kind switch { "prop" => !hasProps, "grass" => !hasGrass, _ => true }))
-                continue;
+                return null;
             var b = new MapBatch
             {
                 SourceDirectory = directory,
@@ -266,7 +273,7 @@ public sealed class MapDump
                 b.BoundsMin = V3(bb[0]);
                 b.BoundsMax = V3(bb[1]);
             }
-            yield return b;
+            return b;
         }
     }
 

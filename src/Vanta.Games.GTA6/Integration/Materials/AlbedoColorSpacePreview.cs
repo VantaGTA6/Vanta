@@ -8,11 +8,19 @@ namespace Vanta.Games.GTA6.Integration.Materials;
 /// </summary>
 public static class AlbedoColorSpacePreview
 {
+    /// <summary>The size of the texture in the game, or of one of its mips: it may have been read without the larger ones.</summary>
+    static bool IsMipSize(int width, int height, EtpfTextureInfo info)
+    {
+        for (int mip = 0; info.Width >> mip >= width; mip++)
+            if (info.Width >> mip == width && info.Height >> mip == height) return true;
+        return false;
+    }
+
     public static Texture RestoreSrgb(Texture source, EtpfTextureInfo info)
     {
         if (source is not { IsCube: false, Depth: 1, SourceView: null, AutoGenMips: false,
             Width: > 0, Height: > 0, MipLevels: > 0, Data.Length: > 0 }
-            || info == null || info.Slices != 1 || info.Width != source.Width || info.Height != source.Height)
+            || info == null || info.Slices != 1 || !IsMipSize(source.Width, source.Height, info))
             return source;
 
         var target = (source.Format, info.DxgiFormat) switch

@@ -178,6 +178,8 @@ public class CutsceneViewerForm : Form
 		UpdateButtons();
 		report.Text = $"Reading {s.Scene.Name} and its {s.Scene.Sections} sections...";
 		int token = ++loadToken;
+		// the scene one picks is likely to be played
+		Task.Run(s.Provider.PrepareCutsceneScenery);
 		Task.Run(() => s.Provider.ReadCutscene(s.Scene.Name)).ContinueWith(t =>
 		{
 			if (IsDisposed || token != loadToken) return;

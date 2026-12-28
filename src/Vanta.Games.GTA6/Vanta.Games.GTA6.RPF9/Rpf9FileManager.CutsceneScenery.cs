@@ -72,6 +72,26 @@ public partial class Rpf9FileManager
         return lines.Select(l => new CutsceneSubtitle(l.Start, l.End, names.GetValueOrDefault(l.Speaker), l.English, l.Portuguese)).ToList();
     }
 
+    public void PrepareCutsceneScenery()
+    {
+        lock (sceneryLock)
+            try
+            {
+                if (MapIntegration.Dump is not { } dump) return;
+                ReadSceneryLists(dump);
+                CutscenePlaceList(CancellationToken.None);
+            }
+            // the scenery itself says what is wrong
+            catch (Exception ex) when (ex is not OutOfMemoryException) { }
+    }
+
+    void ReadSceneryLists(MapDump dump)
+    {
+        if (ReferenceEquals(dump, sceneryDump)) return;
+        scenery = new SceneScenery(dump);
+        sceneryDump = dump;
+    }
+
     public string LoadCutsceneScenery(string scene, Action<IReadOnlyList<Entity>, int, int> loaded, CancellationToken cancel)
     {
         lock (sceneryLock)
@@ -80,7 +100,7 @@ public partial class Rpf9FileManager
                 return "The game files do not say where this scene happens: no scenery.";
             if (MapIntegration.Dump is not { } dump)
                 return "The map is not in the index yet: open the setup and click Build index.";
-            if (!ReferenceEquals(dump, sceneryDump)) { scenery = new SceneScenery(dump); sceneryDump = dump; }
+            ReadSceneryLists(dump);
 
             var (d, _) = LoadCutscene(scene);
             Matrix4x4.Invert(place, out var toScene);
@@ -97,24 +117,29 @@ public partial class Rpf9FileManager
                 .Where(x => x.Place != null).Select(x => (x.Name, Position: Vector3.Transform(x.Place(0f).Position, place))).ToList();
             parts.RemoveAll(p => moved.Any(m => m.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase) && Vector3.Distance(m.Position, p.Position) < 1f));
 
-            // full textures are kept only while they are being shared by neighbouring groups
-            var cache = new GTA6MapFileCache(this) { MaxCachedTextures = 384 };
+            // many models come from one file of the game: those files stay at hand while the scenery loads
+            var cache = new GTA6MapFileCache(this) { DictionaryBytes = SceneryBytes / 4 };
+            var textures = new SceneryTextures((hash, size) => TryLoadTextureByHash(hash,
+                TexturesByHash.TryGetValue(hash, out var file) && SceneryTextures.MayReduce(hash, file.TextureInfo?.DxgiFormat ?? 0) ? size : int.MaxValue));
             var reduced = new Dictionary<(string, ushort, ushort, int), Texture>();
             int done = 0, missing = 0, models = 0;
             long budget = SceneryBytes, used = 0;
             var counted = new HashSet<object>(ReferenceEqualityComparer.Instance);
             // what is near and large in the picture first, a few at a time, so that the scene fills while it plays
-            foreach (var group in parts.GroupBy(p => p.ModelId, StringComparer.OrdinalIgnoreCase).Chunk(24))
+            var toRead = parts.GroupBy(p => p.ModelId, StringComparer.OrdinalIgnoreCase).Select(g => (Parts: g.ToList(), Size: TextureSize(g.Max(p => p.Shown))));
+            Piece read((List<SceneScenery.Part> Parts, int Size) m)
+            {
+                try { return cache.ReadPiece(m.Parts[0].ModelId, m.Parts[0].Name, textures.For(m.Size)); }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or IndexOutOfRangeException) { return null; }
+            }
+            foreach (var ready in OrderedReading.Run(toRead, read, GTA6MapFileCache.ReadersInParallel.MaxDegreeOfParallelism, cancel).Chunk(24))
             {
                 cancel.ThrowIfCancellationRequested();
-                var pieces = new Piece[group.Length];
-                Parallel.For(0, group.Length, new ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = GTA6MapFileCache.ReadersInParallel.MaxDegreeOfParallelism }, i =>
-                {
-                    try { pieces[i] = cache.ReadPiece(group[i].Key, group[i].First().Name, loadTextures: true); }
-                    catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or IndexOutOfRangeException) { }
-                });
+                var group = ready.Select(r => r.Item.Parts).ToArray();
+                var pieces = ready.Select(r => r.Result).ToArray();
                 cache.BeginFrame();
-                for (int i = 0; i < group.Length; i++) ReduceTextures(pieces[i], group[i].Max(p => p.Shown), reduced);
+                textures.Trim();
+                for (int i = 0; i < group.Length; i++) ReduceTextures(pieces[i], ready[i].Item.Size, reduced);
                 var entities = new List<Entity>();
                 for (int i = 0; i < group.Length; i++)
                     foreach (var p in group[i])
@@ -140,11 +165,16 @@ public partial class Rpf9FileManager
     /// <summary>What the scenery's models may take in memory: an eighth of the computer's, at most 2 GB.</summary>
     static long SceneryBytes => Math.Clamp(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 8, 512L << 20, 2048L << 20);
 
-    /// <summary>Keeps of each texture about the pixels the model takes in a 1080-line picture.</summary>
-    static void ReduceTextures(Piece piece, float shown, Dictionary<(string, ushort, ushort, int), Texture> reduced)
+    static int TextureSize(float shown)
     {
         int size = 64;
         while (size < 4096 && size < shown * 1080f) size *= 2;
+        return size;
+    }
+
+    /// <summary>Keeps of each texture about the pixels the model takes in a 1080-line picture.</summary>
+    static void ReduceTextures(Piece piece, int size, Dictionary<(string, ushort, ushort, int), Texture> reduced)
+    {
         foreach (var mesh in piece?.AllModels?.Where(m => m?.Meshes != null).SelectMany(m => m.Meshes) ?? [])
             for (int i = 0; i < (mesh?.Textures?.Length ?? 0); i++)
             {
