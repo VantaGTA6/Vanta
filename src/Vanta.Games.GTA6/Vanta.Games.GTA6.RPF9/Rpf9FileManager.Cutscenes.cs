@@ -6,6 +6,7 @@ using System.Text;
 using Vanta.Core.Engine;
 using Vanta.Games.GTA6.Integration;
 using Vanta.Games.GTA6.Integration.Anim;
+using Vanta.Games.GTA6.Integration.Face;
 using Vanta.Games.GTA6.Integration.Index;
 
 namespace Vanta.Games.GTA6.RPF9;
@@ -131,7 +132,13 @@ public partial class Rpf9FileManager : ICutsceneProvider
     public NativeClipPreview CreateCutscenePreview(string scene, int actor, PiecePack targetPack, Piece target)
     {
         var (d, _) = LoadCutscene(scene);
-        return CreateNativePreview(d, NativeClipPlayback.ClipAt(d, actor), targetPack, target);
+        var clip = NativeClipPlayback.ClipAt(d, actor);
+        // a person's body and face are two clips of the same name; the face alone moves no bone
+        var face = Cutscenes.FaceOf(d, clip);
+        if (ReferenceEquals(face, clip)) clip = Cutscenes.BodyOf(d, clip) ?? clip;
+        if (face == null) return CreateNativePreview(d, clip, targetPack, target);
+        var (ownPack, own) = OwnFace(targetPack, target);
+        return WithFace(CreateNativePreview(d, clip, ownPack, own), d, face, targetPack);
     }
 
     public CutsceneTimeline ReadCutsceneTimeline(string scene)
@@ -149,7 +156,8 @@ public partial class Rpf9FileManager : ICutsceneProvider
     public string ExportCutsceneGlb(string scene, int actor, PiecePack targetPack, Piece target, string folder)
     {
         var (d, _) = LoadCutscene(scene);
-        return ExportAnimatedGlb(d, NativeClipPlayback.ClipAt(d, actor), targetPack, target, folder);
+        var clip = NativeClipPlayback.ClipAt(d, actor);
+        return ExportAnimatedGlb(d, Cutscenes.BodyOf(d, clip) ?? clip, targetPack, target, folder);
     }
 
     public string ExportCutsceneCamera(string scene, int actor, string folder)

@@ -220,6 +220,14 @@ public partial class PreviewForm
 			sceneTimeline = timeline;
 			void Follow(float elapsed) => Scene.Camera.FollowEntity.Position = lead.Position + new Vector3(0f, 0f, 1f);
 			scene.Posed = Follow;
+			scene.ShowsFace = place =>
+			{
+				var camera = Scene.Camera;
+				// the viewer's own camera is the one of the last frame; a scene's cut counts at once
+				var pose = (timeline.Shots.Count == 0 ? null : ScenePose(scene, timeline))
+					?? new CutsceneCameraPose(camera.Position, CutsceneCameraPose.Looking(camera.ViewDirection), camera.CurrentFieldOfView);
+				return pose.ShowsFace(place, camera.AspectRatio);
+			};
 			scene.Update(0f);
 			scene.Playing = true;
 			Scene.Camera.TargetDistance = Scene.Camera.CurrentDistance = 5f;

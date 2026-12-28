@@ -16,5 +16,6 @@
     <ProjectReference Include="..\Vanta.Core\Vanta.Core.csproj" />
     <PackageReference Include="Concentus" Version="2.2.3" />
     <EmbeddedResource Include="Resources\bcpack-tables.bin" />
+    <EmbeddedResource Include="Resources\face-points.bin" LogicalName="face-points.bin" />
   </ItemGroup>
 </Project>

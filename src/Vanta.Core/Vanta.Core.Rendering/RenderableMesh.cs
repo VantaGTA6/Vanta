@@ -184,6 +184,12 @@ public class RenderableMesh
 			MeshTransformMode = Mesh.MeshTransformMode;
 			MeshTransform = Mesh.MeshTransform;
 			break;
+		case MeshUpdateType.Vertices:
+			if (VertexBuffer != null && Mesh.VertexData?.Length == VertexBuffer.Description.SizeInBytes)
+			{
+				d.ImmediateContext.UpdateSubresource(Mesh.VertexData, VertexBuffer);
+			}
+			break;
 		}
 		return (long)TotalDataSize - (long)totalDataSize;
 	}

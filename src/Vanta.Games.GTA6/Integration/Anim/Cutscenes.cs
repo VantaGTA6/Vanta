@@ -106,6 +106,20 @@ public static class Cutscenes
         return n.EndsWith("_face", StringComparison.OrdinalIgnoreCase) ? n[..^5] : n;
     }
 
+    const string FaceSuffix = "_face";
+
+    /// <summary>The clip with the facial expressions of <paramref name="clip"/>'s person: itself when it is one, null when there is none.</summary>
+    public static Clip FaceOf(ClipDictionary d, Clip clip)
+    {
+        string name = clip.ShortName;
+        if (name.EndsWith(FaceSuffix, StringComparison.OrdinalIgnoreCase)) return clip;
+        return d.Clips.FirstOrDefault(c => c.ShortName.Equals(name + FaceSuffix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The body clip that goes with a face clip, or null.</summary>
+    public static Clip BodyOf(ClipDictionary d, Clip face) => !face.ShortName.EndsWith(FaceSuffix, StringComparison.OrdinalIgnoreCase) ? null
+        : d.Clips.FirstOrDefault(c => c.ShortName.Equals(face.ShortName[..^FaceSuffix.Length], StringComparison.OrdinalIgnoreCase));
+
     /// <summary>What a clip animates: camera from its tracks or name, otherwise from its first animation's name.</summary>
     public static CutsceneActor Actor(ClipDictionary d, Clip c)
     {

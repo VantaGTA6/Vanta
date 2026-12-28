@@ -29,6 +29,9 @@ public sealed record NativeClipPreview(PreviewClipInfo Clip, PiecePack Pack, str
 {
 	/// <summary>False when the clip holds every bone of the target still (weapon clips mostly drive named controls instead).</summary>
 	public bool MovesBones { get; init; } = true;
+
+	/// <summary>Why a person's expressions are not shown, or null.</summary>
+	public string FaceNote { get; init; }
 }
 
 /// <summary>A clip named after a model (map props: fans, doors, pumps), found by <see cref="INativeClipProvider.FindModelClips"/>.</summary>

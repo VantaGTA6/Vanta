@@ -12,7 +12,13 @@ public static class ClipSampling
     /// Tracks de osso de um clipe na linha de tempo do clipe (segundos de 0 a duracao). Cada janela contribui com os frames
     /// da animacao dentro de [start, end]; com (osso, tipo) repetido, a primeira vence. Mover (osso 0) e floats ficam de fora.
     /// </summary>
-    public static List<ClipTrack> GetClipTracks(ClipDictionary d, Clip c)
+    public static List<ClipTrack> GetClipTracks(ClipDictionary d, Clip c) =>
+        Tracks(d, c, t => t.Bone != 0 && t.Value != TrackValueType.Float);
+
+    /// <summary>The face controls of a clip on its timeline: <see cref="ClipTrack.Bone"/> is the control's hash.</summary>
+    public static List<ClipTrack> GetFaceTracks(ClipDictionary d, Clip c) => Tracks(d, c, t => t.Kind == Face.FaceLayout.ControlKind);
+
+    static List<ClipTrack> Tracks(ClipDictionary d, Clip c, Func<AnimTrack, bool> wanted)
     {
         var res = new List<ClipTrack>();
         // (osso, tipo) -> (indice da track, offset da secao que a preencheu por ultimo)
@@ -24,7 +30,7 @@ public static class ClipSampling
             if (keys.Count == 0) continue;
             foreach (var tr in a.Tracks)
             {
-                if (tr.Bone == 0 || tr.Value == TrackValueType.Float || tr.Frames.Count < a.Frames) continue;
+                if (!wanted(tr) || tr.Frames.Count < a.Frames) continue;
                 float[] Value(int f) => f < tr.Frames.Count ? tr.Frames[f] : new[] { 0f, 0f, 0f, 1f };
                 if (seen.TryGetValue((tr.Bone, tr.Kind), out var s))
                 {

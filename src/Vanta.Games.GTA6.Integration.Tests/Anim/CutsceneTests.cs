@@ -157,6 +157,44 @@ public class CutsceneTests
         Assert.Equal(0.942f, Vanta.Games.GTA6.RPF9.Gta6NativePedSession.UsualScale(new[] { 0f, 0.25f, 0.942f, 0.942f, 0f, 0f }));
     }
 
+    sealed class FaceAnimatorStub : Animator, IFaceAnimator
+    {
+        public bool FaceByScene { get; set; }
+        public Vector3? FacePlace => new Vector3(0, 0, 1.6f);
+        public int Faces;
+        public void UpdateFace() => Faces++;
+    }
+
+    [Fact]
+    public void SceneAnimator_WorksOutOnlyTheFacesThatShow_AlsoWhilePaused()
+    {
+        var near = new FaceAnimatorStub(); var behind = new FaceAnimatorStub();
+        var scene = new SceneAnimator(2f);
+        scene.Add(new Entity(), near, _ => (new Vector3(0, 3, 0), Quaternion.Identity));
+        scene.Add(new Entity(), behind, _ => (new Vector3(0, -3, 0), Quaternion.Identity));
+        Assert.True(near.FaceByScene);
+        var forward = Vector3.UnitY;
+        scene.ShowsFace = p => new CutsceneCameraPose(new Vector3(0, 0, 1.6f), CutsceneCameraPose.Looking(forward), 0.8f).ShowsFace(p, 1.7f);
+        scene.Update(0f);
+        Assert.Equal((1, 0), (near.Faces, behind.Faces));
+        forward = -Vector3.UnitY;
+        scene.Update(0f);
+        Assert.Equal((1, 1), (near.Faces, behind.Faces));
+    }
+
+    [Fact]
+    public void ShowsFace_NeedsItInTheFrame_AndLargeEnough()
+    {
+        var up = Vector3.Normalize(new Vector3(0.3f, -0.5f, 0.4f));
+        Assert.True((Vector3.Transform(Vector3.UnitY, CutsceneCameraPose.Looking(up)) - up).Length() < 1e-5f);
+        var wide = new CutsceneCameraPose(default, Quaternion.Identity, 0.8f);
+        Assert.True(wide.ShowsFace(new Vector3(0, 10, 0), 1.7f));
+        Assert.False(wide.ShowsFace(new Vector3(0, 40, 0), 1.7f));
+        Assert.True((wide with { FieldOfView = 0.1f }).ShowsFace(new Vector3(0, 40, 0), 1.7f)); // a long lens brings it near
+        Assert.True(wide.ShowsFace(new Vector3(6, 10, 0), 1.7f));
+        Assert.False(wide.ShowsFace(new Vector3(0, 10, 6), 1.7f));
+    }
+
     [Fact]
     public void Camera_NoTranslationGivesNoKeys()
     {

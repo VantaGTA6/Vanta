@@ -6,7 +6,7 @@ namespace Vanta.Games.GTA6.Integration.Anim;
 
 /// <summary>Adapts an explicitly supplied clip to a preview entity's private skeleton.
 /// The existing Level animator update and skeleton upload paths do the rendering.</summary>
-public sealed class ClipPlayerAnimator : Animator, ILocalClothAnimator, IAnimationPlaybackControl, IBoneOverlayAnimator
+public sealed class ClipPlayerAnimator : Animator, ILocalClothAnimator, IAnimationPlaybackControl, IBoneOverlayAnimator, IFaceAnimator
 {
     private readonly ClipPlayer player;
     private readonly Skeleton skeleton;
@@ -14,6 +14,13 @@ public sealed class ClipPlayerAnimator : Animator, ILocalClothAnimator, IAnimati
     private readonly Gta6DecodedSkeleton overlaySource;
     private Entity overlay;
     private float speed = 1f;
+
+    /// <summary>Facial expressions that go with the clip, or null.</summary>
+    public Vanta.Games.GTA6.Integration.Face.FaceAnimation Face { get; set; }
+    public bool FaceByScene { get; set; }
+    public Vector3? FacePlace => Face == null ? null : skeleton.Bones[faceBone].AnimTransform.Translation;
+    public void UpdateFace() => Face?.Apply((float)CurrentTime);
+    private readonly int faceBone;
 
     /// <summary>Playback rate (1 = real time, negative = backwards).</summary>
     public float Speed { get => speed; set => speed = float.IsFinite(value) ? Math.Clamp(value, -16f, 16f) : 1f; }
@@ -84,6 +91,7 @@ public sealed class ClipPlayerAnimator : Animator, ILocalClothAnimator, IAnimati
         Target = target;
         target.CreateSkeletonInstance();
         skeleton = target.Skeleton;
+        faceBone = Math.Max(0, Array.FindIndex(bones, b => string.Equals(b.Name, "FB_Jaw", StringComparison.OrdinalIgnoreCase)));
         cloth = Vanta.Games.GTA6.Integration.Physics.LocalPedCloth.TryCreate(target.Piece, skeleton);
         overlaySource = overlaySkeleton != null && overlaySkeleton.Bones.Count == bones.Length ? overlaySkeleton : null;
         Playing = false;
@@ -133,6 +141,7 @@ public sealed class ClipPlayerAnimator : Animator, ILocalClothAnimator, IAnimati
             os.UpdateBoneTransforms(false);
             os.UpdateThisFrame = true;
         }
+        if (!FaceByScene) UpdateFace();
         lastTime = CurrentTime;
         Posed?.Invoke(ElapsedTime);
     }

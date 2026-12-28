@@ -106,6 +106,24 @@ public class Piece : BaseObject, MetaNode
 		UpdateBounds();
 	}
 
+	/// <summary>The same piece with some meshes replaced; everything else is shared with this one, which stays as it is.</summary>
+	public Piece WithMeshes(System.Func<Mesh, Mesh> replace)
+	{
+		var copy = (Piece)MemberwiseClone();
+		var models = new Dictionary<Model, Model>();
+		Model Copy(Model m)
+		{
+			if (m == null) return null;
+			if (!models.TryGetValue(m, out var c))
+				models[m] = c = m.WithMeshes(m.Meshes == null ? null : System.Array.ConvertAll(m.Meshes, x => x == null ? null : replace(x)));
+			return c;
+		}
+		if (Lods != null)
+			copy.Lods = System.Array.ConvertAll(Lods, l => l == null ? null : new PieceLod { LodDist = l.LodDist, Models = l.Models == null ? null : System.Array.ConvertAll(l.Models, Copy) });
+		if (AllModels != null) copy.AllModels = System.Array.ConvertAll(AllModels, Copy);
+		return copy;
+	}
+
 	public void UpdateAllModels()
 	{
 		int num = 0;

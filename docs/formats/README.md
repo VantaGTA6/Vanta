@@ -34,6 +34,7 @@ Each section carries one of these labels:
 | [Materials and shaders](materials-shaders.md) | `Integration/Materials/`, `Gta6DrawableDecoder.cs` | Record layout Verified; parameter roles Provisional | Shader records in drawables. Effect bindings come from an external dump. |
 | [Map placements](map-placements.md) | `Integration/Map/MapDump.cs`, `MapModels.cs` | Unknown (binary); Vanta reads external dumps | Vanta does not decode map resources itself. |
 | [Animation clips](animation-clips.md) | `Integration/Anim/` | Verified | crClipDictionary reader. Not connected to the Explorer UI. |
+| [Faces](faces.md) | `Integration/Face/` | Verified (estimated eye angle) | Facial expressions in the Scenes section. |
 | [Peds (groom, head deltas, wardrobe)](peds.md) | `Integration/Ped/` | Verified (readers); assembly needs external indexes | Library code only; no viewer uses it yet. |
 | [Text tables](text-tables.md) | `Integration/Text/` | Verified | Label hash to UTF-8 string tables. |
 | [Timecycle](timecycle.md) | `Integration/Timecycle/` | Verified | Weather and modifier XML documents. |

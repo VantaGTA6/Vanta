@@ -49,6 +49,14 @@ public class Model : BaseObject, MetaNode
 	}
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	/// <summary>The same model with other meshes; this one stays as it is.</summary>
+	public Model WithMeshes(Mesh[] meshes)
+	{
+		var copy = (Model)MemberwiseClone();
+		copy.Meshes = meshes;
+		return copy;
+	}
+
 	public bool RenderInView(SceneViewType viewType)
 	{
 		if (!Enabled)

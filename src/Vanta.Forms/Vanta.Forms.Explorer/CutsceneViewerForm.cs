@@ -302,7 +302,6 @@ public class CutsceneViewerForm : Form
 		var a = SelectedActor;
 		var scene = currentScene;
 		if (busy || a == null || scene == null || a.Kind == "Camera") return;
-		if (a.Face && a.Bones == 0) { report.Text = $"{a.Clip} moves no bones: facial expressions are not drawn yet. Choose the body clip."; return; }
 		var chosen = targetPicker.SelectedItem as TargetItem;
 		if (chosen?.Form.IsDisposed == true) { RefreshTargets(); return; }
 		busy = true;
@@ -352,6 +351,7 @@ public class CutsceneViewerForm : Form
 		try
 		{
 			var clip = scene.Provider.CreateCutscenePreview(scene.Scene.Name, a.Index, own.Pack, own.Piece);
+			if (clip.FaceNote != null) notes.Add($"{a.Clip}: {Lang.T(clip.FaceNote)}");
 			return new CutscenePlayer(a.Clip, clip.Pack, clip.Pack.Pieces.Values.First(), clip.Clip.CreateAnimator, placement, own.Scale);
 		}
 		catch (Exception ex) when (placement != null && ex is (ArgumentException or InvalidDataException or NotSupportedException or InvalidOperationException))
