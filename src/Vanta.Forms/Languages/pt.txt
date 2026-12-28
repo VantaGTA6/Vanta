@@ -890,6 +890,7 @@ People need the ped index of the game archives. => As pessoas precisam do índic
 No ped found for {0}. => Nenhum personagem encontrado para {0}.
 {0} is not among the named models of the loaded archives. => {0} não está entre os modelos com nome dos arquivos carregados.
 {0} has no skeleton to animate. => {0} não tem esqueleto para animar.
+The faces of animals do not move yet. => O rosto dos animais ainda não se mexe.
 The face does not move: this head has another mesh. => O rosto não se mexe: esta cabeça tem outra malha.
 The face does not move: the game files hold no expressions made for this head. => O rosto não se mexe: os arquivos do jogo não têm expressões feitas para esta cabeça.
 The face does not move: its clip has no known control. => O rosto não se mexe: o clipe não tem nenhum controle conhecido.
@@ -1225,6 +1226,7 @@ colours: each room has its own colour (boxes, markers); portals: green between r
 A Blender scene holds at most {0} placements; export a smaller area. => Uma cena do Blender guarda no máximo {0} objetos. Escolha um raio menor.
 # -- cutscene and animation reports
 Man => Homem
+Creature => Animal
 Woman => Mulher
 Vehicle => Veículo
 Prop => Objeto

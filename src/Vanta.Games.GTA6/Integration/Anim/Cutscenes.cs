@@ -129,7 +129,9 @@ public static class Cutscenes
             return new CutsceneActor(cameraName ? CutsceneActorKind.Camera : CutsceneActorKind.Unknown, null, false);
         if (cameraName || animation.Tracks.Any(t => t.Kind == CameraFieldOfView || t.Kind == CameraTranslation && t.Bone == 0))
             return new CutsceneActor(CutsceneActorKind.Camera, null, false);
-        return Actor(animation.Name);
+        var actor = Actor(animation.Name);
+        // the face of some animals is named after the animation of the body: without this it would be a second animal
+        return !actor.Face && BodyOf(d, c) != null ? actor with { Face = true } : actor;
     }
 
     /// <summary>What a cutscene animation animates, from its name.</summary>
@@ -146,7 +148,7 @@ public static class Cutscenes
         if (actor == "player") return new CutsceneActor(CutsceneActorKind.Camera, null, false);
         if (actor is "biped" or "male" || actor.StartsWith("male_", StringComparison.Ordinal)) return new CutsceneActor(CutsceneActorKind.Man, null, face);
         if (actor is "female" || actor.StartsWith("female_", StringComparison.Ordinal)) return new CutsceneActor(CutsceneActorKind.Woman, null, face);
-        if (actor.StartsWith("crb_", StringComparison.Ordinal)) return new CutsceneActor(CutsceneActorKind.Creature, actor, face);
+        if (Ped.PedLook.IsAnimal(actor)) return new CutsceneActor(CutsceneActorKind.Creature, actor, face);
         int dash = actor.IndexOf('-');
         if (dash > 0) return new CutsceneActor(CutsceneActorKind.Vehicle, actor[..dash], face);
         return new CutsceneActor(CutsceneActorKind.Prop, actor, face);

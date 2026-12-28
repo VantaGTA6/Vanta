@@ -206,6 +206,13 @@ public class PedAssemblyTests
         Assert.Equal("ambient_kidbody", PedSkeletonSource.BodyFor("mk1"));
         Assert.Equal("ambient_infantbody", PedSkeletonSource.BodyFor("fi1"));
     }
+
+    [Theory]
+    [InlineData("crm_dog_boxer_m_00", null, "crm_dog_boxer_m_00")]
+    [InlineData("CRB_Crow_American_M_00", null, "crb_crow_american_m_00")]
+    [InlineData("a_somebody", "mr1", "ambient_malebody")]
+    [InlineData("a_somebody", null, "ambient_femalebody")]
+    public void SkeletonSource_AnAnimalHasItsOwn(string model, string? fit, string source) => Assert.Equal(source, PedSkeletonSource.For(model, fit));
 }
 
 public class PedCatalogTests

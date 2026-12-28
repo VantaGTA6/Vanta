@@ -47,6 +47,9 @@ public class CutsceneTests
     [InlineData("pack:/cinematic_q8@jet-jet_base_spec_preset0@0@60_0.anim", CutsceneActorKind.Vehicle, "jet", false)]
     [InlineData("cinematic_q8@player@0@30_0", CutsceneActorKind.Camera, null, false)]
     [InlineData("cinematic_q8@prop_am_till_04a@0@30_0", CutsceneActorKind.Prop, "prop_am_till_04a", false)]
+    [InlineData("cinematic_q8@crm_dog_boxer_m_00@0@60_0", CutsceneActorKind.Creature, "crm_dog_boxer_m_00", false)]
+    [InlineData("cinematic_q8@crb_crow_american_m_00@0@60_0", CutsceneActorKind.Creature, "crb_crow_american_m_00", false)]
+    [InlineData("cinematic_q8@crane_hook@0@60_0", CutsceneActorKind.Prop, "crane_hook", false)]
     [InlineData("loose_name", CutsceneActorKind.Unknown, null, false)]
     public void Actor_FromAnimationName(string animation, CutsceneActorKind kind, string model, bool face)
     {

@@ -275,6 +275,11 @@ public class CutsceneViewerForm : Form
 			scale = ped.BodyScale;
 			pack = ped.Build().Pack;
 		}
+		else if (a.Kind == "Creature" && scene.Manager is INativePedProvider { NativePedsUnavailableReason: null } animals)
+		{
+			// its bones, body and fur are put together from several files, as a person is; its clip is stored in its own size, not in a shared one
+			pack = animals.OpenNativePed(model).Build().Pack;
+		}
 		else if (a.Kind == "Vehicle" && scene.Manager is IVehicleProvider { VehiclesUnavailableReason: null } vehicles
 			&& vehicles.ListVehicles().Any(v => v.Model.Equals(model, StringComparison.OrdinalIgnoreCase)))
 			pack = vehicles.OpenVehicle(model).Build().Pack;

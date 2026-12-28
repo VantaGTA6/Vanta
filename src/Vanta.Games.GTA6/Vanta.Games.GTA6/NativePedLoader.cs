@@ -212,9 +212,10 @@ public sealed class NativePedLoader
     }
 
     /// <summary>The master skeleton for a body fit (largest copy of the body fragment).</summary>
-    public (Gta6DecodedSkeleton? Skeleton, string Source) Master(string? fit)
+    public (Gta6DecodedSkeleton? Skeleton, string Source) Master(string? fit) => MasterOf(PedSkeletonSource.BodyFor(fit));
+
+    (Gta6DecodedSkeleton? Skeleton, string Source) MasterOf(string body)
     {
-        var body = PedSkeletonSource.BodyFor(fit);
         if (_masters.TryGetValue(body, out var m)) return m;
         var entries = Index.Get(body, "ft");
         if (entries.Count == 0) return (null, $"{body}: not in packs.rpf");
@@ -269,7 +270,7 @@ public sealed class NativePedLoader
 
     public PedAssemblyResult Assemble(string model, string? fit, IReadOnlyList<PedComponent> components, int lod = 0, bool hides = true)
     {
-        var (master, source) = Master(fit);
+        var (master, source) = MasterOf(PedSkeletonSource.For(model, fit));
         var inputs = new List<PedPartInput>();
         // strand parts are drawn as strands (groom), never as their placeholder mesh
         var worn = components.Where(c => c.Enabled && c.Chosen is not null && !c.Part.Strands).ToList();

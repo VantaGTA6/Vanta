@@ -42,6 +42,9 @@ public sealed class PedPackIndex
 /// </summary>
 public static class PedSkeletonSource
 {
+    /// <summary>An animal has its bones in the fragment with its own name; a person shares those of its kind of body.</summary>
+    public static string For(string model, string? fit) => PedLook.IsAnimal(model.ToLowerInvariant()) ? model.ToLowerInvariant() : BodyFor(fit);
+
     public static string BodyFor(string? fit)
     {
         if (fit is { Length: >= 2 })

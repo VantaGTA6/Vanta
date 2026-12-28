@@ -151,6 +151,38 @@ public class FaceTests
         Assert.Null(Cutscenes.BodyOf(d, d.Clips[0]));
     }
 
+    /// <summary>The animation of an animal's face can carry the name of its body's: it is still one animal.</summary>
+    [Fact]
+    public void AnAnimalsFace_IsNotASecondAnimal()
+    {
+        var d = new ClipDictionary();
+        d.Animations.Add(new Vanta.Games.GTA6.Integration.Anim.Animation { Name = "pack:/cinematic_q8@crm_dog_boxer_m_00@0@60_1.anim" });
+        foreach (var name in new[] { "x/crm_dog_boxer_m_00", "x/crm_dog_boxer_m_00_face", "x/crm_cat_m_00_face" })
+        {
+            var c = new Clip { Name = name };
+            c.Bindings.Add(new Binding());
+            d.Clips.Add(c);
+        }
+        Assert.Equal(new[] { false, true, false }, d.Clips.Select(c => Cutscenes.Actor(d, c).Face));
+        Assert.All(d.Clips, c => Assert.Equal(CutsceneActorKind.Creature, Cutscenes.Actor(d, c).Kind));
+    }
+
+    /// <summary>An animal is put together on its own bones, not on those of a person.</summary>
+    [SkippableFact]
+    public void ARealAnimal_StandsOnItsOwnBones()
+    {
+        TestEnv.RequireGame();
+        var index = IndexStore.FindDir(TestEnv.DumpsDir, "packs.json");
+        Skip.If(index == null, "archive index not built");
+        var loader = NativePedLoader.TryCreate(TestEnv.GameDir, index, TestEnv.OpenArchive("packs.rpf"), out var why);
+        Skip.If(loader == null, why);
+        var look = loader!.LoadLook("crm_dog_malinoisbelgian_m_00");
+        var r = loader.Assemble(look.Model, look.Fit, loader.Components(look.Outfits[0], 0, false));
+        Assert.StartsWith("crm_dog_malinoisbelgian_m_00", r.MasterSkeleton);
+        Assert.InRange(r.MasterBones, 100, 300);
+        Assert.NotEmpty(r.Drawable.Geometries);
+    }
+
     /// <summary>On a real head: its own shapes are found, the closed eyelids meet, the mouth opens between the lips, and it all goes back.</summary>
     [SkippableFact]
     public void ARealHead_ClosesItsEyes_AndOpensItsMouth()

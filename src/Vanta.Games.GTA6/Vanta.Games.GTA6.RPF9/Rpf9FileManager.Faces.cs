@@ -40,6 +40,7 @@ public partial class Rpf9FileManager
     NativeClipPreview WithFace(NativeClipPreview preview, ClipDictionary d, Clip face, PiecePack person)
     {
         NativeClipPreview Without(string why) => preview with { Report = preview.Report + why + Environment.NewLine, FaceNote = why };
+        if (Cutscenes.Actor(d, face).Kind == CutsceneActorKind.Creature) return Without("The faces of animals do not move yet.");
         var mesh = FaceMesh.Find(preview.Pack.Piece, FacePoints.Default);
         if (mesh == null) return Without("The face does not move: this head has another mesh.");
         FaceRig rig;
