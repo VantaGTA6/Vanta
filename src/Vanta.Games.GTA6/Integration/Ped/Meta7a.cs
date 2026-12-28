@@ -36,7 +36,7 @@ public sealed class Meta7a
         if (!string.IsNullOrEmpty(n)) return n;
         _derived ??= DerivedExactNames.All.GroupBy(NameHash.JoaatExact).ToDictionary(g => g.Key, g => g.First());
         if (_derived.TryGetValue(h, out var d)) return d;
-        _lower ??= DerivedExactNames.Lower.GroupBy(NameHash.Joaat).ToDictionary(g => g.Key, g => g.First());
+        _lower ??= DerivedExactNames.Lower.Concat(Interiors.RoomNames.All).GroupBy(NameHash.Joaat).ToDictionary(g => g.Key, g => g.First());
         return _lower.TryGetValue(h, out var l) ? l : null;
     }
 
