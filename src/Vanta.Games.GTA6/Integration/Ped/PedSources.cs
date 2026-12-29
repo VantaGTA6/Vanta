@@ -67,6 +67,35 @@ public sealed class HairLinks
 
     public Dictionary<string, List<Link>> ByGuid { get; } = new(StringComparer.OrdinalIgnoreCase);
     public bool Exact { get; private set; }
+    /// <summary>The grooms around those of the animals, in the order of the archive, for <see cref="Around"/>.</summary>
+    public List<long> Animals { get; private set; } = new();
+
+    /// <summary>How far (pieces) a deduced link of an animal may be from its real place.</summary>
+    public const int Astray = 60;
+
+    /// <summary>
+    /// The grooms of an animal whose deduced ones are mostly of others: names and grooms are in one order, so the real ones are
+    /// some places away, together. <paramref name="fits"/> tells whether a groom is of the animal. Null when none is near.
+    /// </summary>
+    public List<long>? Around(IReadOnlyCollection<long> deduced, Func<long, bool> fits)
+    {
+        var at = deduced.Distinct().Select(o => Animals.IndexOf(o)).Where(i => i >= 0).OrderBy(i => i).ToList();
+        if (at.Count == 0) return null;
+        int first = Math.Max(0, at[0] - Astray), last = Math.Min(Animals.Count - 1, at[^1] + Astray);
+        var good = Enumerable.Range(first, last - first + 1).Where(i => fits(Animals[i])).ToHashSet();
+        var (shift, most) = (0, at.Count(good.Contains));
+        for (int d = 1; d <= Astray; d++)
+            foreach (int s in new[] { d, -d })
+                if (at.Count(i => good.Contains(i + s)) is var n && n > most) (shift, most) = (s, n);
+        if (most == 0) return null;
+        // the pieces between and beside them too, unless the run is longer than one animal's: others share the skin
+        var run = at.Select(i => i + shift).Where(good.Contains).ToHashSet();
+        var whole = new HashSet<int>(run);
+        for (int i = run.Min(); i <= run.Max(); i++) if (good.Contains(i)) whole.Add(i);
+        for (int i = run.Min() - 1; good.Contains(i); i--) whole.Add(i);
+        for (int i = run.Max() + 1; good.Contains(i); i++) whole.Add(i);
+        return (whole.Count <= 2 * at.Count ? whole : run).OrderBy(i => i).Select(i => Animals[i]).ToList();
+    }
 
     public static HairLinks Load(string path)
     {
@@ -81,6 +110,7 @@ public sealed class HairLinks
                 l.TryGetProperty("confidence", out var c) ? c.GetDouble() : 0,
                 l.TryGetProperty("grooms", out var g) ? g.EnumerateArray().Select(x => x.GetInt64()).ToList() : new(),
                 l.TryGetProperty("shared", out var s) && s.ValueKind == JsonValueKind.Array ? s.EnumerateArray().Select(x => x.GetInt64()).ToList() : new())).ToList();
+        if (r.TryGetProperty("animals", out var an)) h.Animals = an.EnumerateArray().Select(x => x.GetInt64()).ToList();
         return h;
     }
 
@@ -88,7 +118,7 @@ public sealed class HairLinks
 
     /// <summary>
     /// The link of a strand part: by its asset GUID (first link with grooms and the character's fit, else the first with grooms),
-    /// else the most confident link whose placeholder is the part's drawable. Garment fur below confidence 0.5 is ignored.
+    /// else the most confident link whose placeholder is the part's drawable. Garment fur below confidence 0.5 is ignored; that of an animal is checked against its skin instead.
     /// Not ported: dropping grooms a stronger link claims (the `rivals` refinement).
     /// </summary>
     public (Link Link, string By)? Resolve(string? guid, string drawable, string? fit)
@@ -105,5 +135,5 @@ public sealed class HairLinks
         return byName is null ? null : (byName, "placeholder name");
     }
 
-    static bool Usable(Link l) => l.Part is "hair" or "beard" or "brows" or "lashes" || l.Confidence >= 0.5;
+    static bool Usable(Link l) => l.Part is "hair" or "beard" or "brows" or "lashes" or "animal" || l.Confidence >= 0.5;
 }

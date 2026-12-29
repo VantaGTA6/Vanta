@@ -26,20 +26,24 @@ public sealed class NativePedLoader
     /// <summary>The hair asset to groom links; worked out on first use when none were imported (some seconds, once per index).</summary>
     public HairLinks? Hair
     {
-        get
-        {
-            lock (_hairLock)
-            {
-                if (_hair is not null || _hairTried) return _hair;
-                _hairTried = true;
-                try { if (Ped.GameDir is { } dir && Ped.IndexFile("packs.json") is { } packs) _hair = HairLinker.Open(dir, packs); }
-                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or AggregateException) { _hairError = ex.GetBaseException().Message; }
-                return _hair;
-            }
-        }
+        get { lock (_hairLock) return _hair ??= Worked(); }
     }
+    /// <summary>The links of fur: an imported file may have those of people only.</summary>
+    HairLinks? FurLinks
+    {
+        get { lock (_hairLock) return _fur ??= Hair is { } h && h.ByGuid.Values.Any(l => l.Any(x => x.Part == "animal")) ? h : Worked(); }
+    }
+
+    HairLinks? Worked()
+    {
+        if (_hairTried) return null;
+        _hairTried = true;
+        try { return Ped.GameDir is { } dir && Ped.IndexFile("packs.json") is { } packs ? HairLinker.Open(dir, packs) : null; }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or AggregateException) { _hairError = ex.GetBaseException().Message; return null; }
+    }
+
     readonly object _hairLock = new();
-    HairLinks? _hair;
+    HairLinks? _hair, _fur;
     bool _hairTried;
     string? _hairError;
     public Func<ulong, Texture>? TextureResolver { get; init; }
@@ -318,8 +322,10 @@ public sealed class NativePedLoader
     /// coloured by the slot's hair colour preset (<see cref="HairPresets.ForSlot"/>, or <paramref name="colourOverride"/> for every slot).
     /// Only enabled strand parts are grown.
     /// </summary>
-    public (List<HairPiece> Pieces, List<string> Report) HairPieces(Look look, LookOutfit outfit, IReadOnlyList<PedComponent> components, uint? colourOverride = null)
+    public (List<HairPiece> Pieces, List<string> Report) HairPieces(Look look, LookOutfit outfit, IReadOnlyList<PedComponent> components, uint? colourOverride = null,
+        PedAssemblyResult? body = null, int most = int.MaxValue)
     {
+        if (PedLook.IsAnimal(look.Model)) return FurPieces(components, body, most);
         var pieces = new List<HairPiece>();
         var report = new List<string>();
         if (!components.Any(x => x.Part.Strands && x.Enabled)) return (pieces, report);
@@ -340,8 +346,7 @@ public sealed class NativePedLoader
                 {
                     if (!_grooms.TryGetValue(off, out var gc))
                     {
-                        var res = PedResource.Load(Path.Combine(Ped.GameDir!, "packs.rpf"), off);
-                        var g0 = Groom.Parse(res.Sys, res.Gfx);
+                        var g0 = ReadGroom(off);
                         gc = _grooms[off] = (g0, g0.Coat(1f));
                     }
                     var piece = HairPiece.FromGroom(gc.Groom, gc.Coat, c.Part.Slot, off, link.Value.Link.Placeholder);
@@ -351,6 +356,64 @@ public sealed class NativePedLoader
                 }
                 catch (Exception ex) { report.Add($"groom packs.rpf@{off:x}: {ex.Message}"); }
             }
+        }
+        return (pieces, report);
+    }
+
+    Groom ReadGroom(long off)
+    {
+        var res = PedResource.Load(Path.Combine(Ped.GameDir!, "packs.rpf"), off);
+        return Groom.Parse(res.Sys, res.Gfx);
+    }
+
+    /// <summary>
+    /// The fur of an animal. Its strands grow from vertices of the skin: that tells whether a groom is really of this animal
+    /// (the links are deductions), what the strand moves with, and its colour, which is that of the coat at its root.
+    /// </summary>
+    (List<HairPiece> Pieces, List<string> Report) FurPieces(IReadOnlyList<PedComponent> components, PedAssemblyResult? body, int most)
+    {
+        var pieces = new List<HairPiece>();
+        var report = new List<string>();
+        var parts = components.Where(x => x.Part.Strands).ToList();
+        if (!parts.Any(x => x.Enabled) || body is null) return (pieces, report);
+        if (FurLinks is not { } links) { report.Add("no fur: the links between fur and grooms could not be worked out" + (_hairError is null ? "" : $" ({_hairError})")); return (pieces, report); }
+        var fur = new FurSkin(body.Drawable);
+        var read = new Dictionary<long, (Groom Groom, int[]? Roots)?>();
+        (Groom Groom, int[]? Roots)? Of(long off)
+        {
+            if (read.TryGetValue(off, out var had)) return had;
+            try { var g = ReadGroom(off); return read[off] = (g, fur.Roots(g)); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or IndexOutOfRangeException) { report.Add($"groom packs.rpf@{off:x}: {ex.Message}"); return read[off] = null; }
+        }
+        bool Fits(long off) => Of(off) is { Roots: not null };
+        var linked = new List<(PedComponent Part, string By, long Off)>();
+        foreach (var c in parts)
+        {
+            if (links.Resolve(c.Part.Guid, c.Part.Drawable, null) is not { } link) { report.Add($"{c.Part.Drawable}: no groom link"); continue; }
+            foreach (var off in link.Link.Grooms) if (linked.All(l => l.Off != off)) linked.Add((c, link.By, off));
+        }
+        if (2 * linked.Count(l => Fits(l.Off)) < linked.Count && links.Around(linked.Select(l => l.Off).ToList(), Fits) is { } near)
+        {
+            // the parts share them out in the order of their names, which is that of the grooms
+            var order = linked.Select(l => l.Part).OrderBy(p => p.Part.Drawable, StringComparer.Ordinal).ToList();
+            linked = near.Select((off, k) => (order[k * order.Count / near.Count], "the skin it grows from", off)).ToList();
+        }
+        var found = new List<(PedComponent Part, string By, long Off, Groom Groom, int[] Roots)>();
+        foreach (var (c, by, off) in linked.Where(l => l.Part.Enabled))
+            if (Of(off) is { } g)
+            {
+                if (g.Roots is { } roots) found.Add((c, by, off, g.Groom, roots));
+                else report.Add($"groom packs.rpf@{off:x}: left out, it does not grow from this skin");
+            }
+        float share = Math.Min(1f, most / (float)Math.Max(1, found.Sum(f => (long)f.Groom.StoredStrands)));
+        var coats = Colours.Coats(body);
+        foreach (var (c, by, off, g, roots) in found)
+        {
+            var coat = g.Coat(share);
+            var piece = HairPiece.FromGroom(g, coat, c.Part.Slot, off, c.Part.Drawable);
+            fur.Grow(piece, coat, roots, coats);
+            pieces.Add(piece);
+            report.Add($"{piece.Name}: {piece.Strands} of {g.StoredStrands} strands x {piece.K} points (link by {by}); colour {piece.ColourSource}");
         }
         return (pieces, report);
     }
@@ -388,7 +451,7 @@ public sealed class NativePedLoader
         if (animation is not null) sb.AppendLine($"animation {animation.Name}: {stats.AnimationChannels} channels, {animation.Times.Length} keys");
         if (hair)
         {
-            var (pieces, rep) = HairPieces(look, outfit, components, hairColour);
+            var (pieces, rep) = HairPieces(look, outfit, components, hairColour, assembled);
             if (pieces.Count > 0)
             {
                 string hg = Path.Combine(dir, safe + ".hair.glb");

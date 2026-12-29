@@ -56,6 +56,21 @@ public class HairLinkerTests
         Assert.False(at.ContainsKey(77));
     }
 
+    [Theory]
+    [InlineData("3 4", "3 4", "3 4")] // where they were said to be
+    [InlineData("3 4", "8 9", "8 9")]
+    [InlineData("3 4", "8 9 10", "8 9 10")] // and the piece beside them, which the names had missed
+    [InlineData("3 4", "8 9 10 11 12 13", "8 9")] // too many for one animal: its kin have the same skin
+    [InlineData("3 5", "1 3", "1 3")]
+    [InlineData("3 4", "", null)]
+    public void Around_FindsTheGroomsOfTheSkin(string deduced, string fits, string near)
+    {
+        static List<long> Of(string s) => s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(long.Parse).ToList();
+        var links = new HairLinks();
+        links.Animals.AddRange(Enumerable.Range(0, 20).Select(i => (long)i));
+        Assert.Equal(near == null ? null : Of(near), links.Around(Of(deduced), Of(fits).Contains));
+    }
+
     [SkippableFact]
     public void Build_AgreesWithTheReferenceOnMostHair()
     {

@@ -56,6 +56,12 @@ public sealed class HairPiece
         ColourPreset = c.Name;
         ColourSource = $"hair preset {c.Name:x8} ({c.Source})";
     }
+    /// <summary>For fur: the vertex of the skin (geometry, vertex) each strand grows from. It moves with that vertex.</summary>
+    public IReadOnlyList<(int Geometry, int Vertex)>? Skin;
+    /// <summary>For fur: half the width (m) it is drawn with at least, so that part of the strands covers the animal; 0 = as hair.</summary>
+    public float Broad;
+    /// <summary>For fur: the way the skin faces under each strand.</summary>
+    public IReadOnlyList<Vector3>? Normals;
     public IReadOnlyList<string>? Bones;
     /// <summary>joaat names of the bones the groom names (its strands hang from them); the preview binds each strand to the nearest.</summary>
     public uint[]? BoneHashes;

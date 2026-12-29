@@ -163,6 +163,24 @@ public sealed class SurfaceColours
         return o;
     }
 
+    /// <summary>The colour (linear) of each geometry of an animal at a texture coordinate, or null for one without a picture.</summary>
+    public IReadOnlyList<Func<Vector2, Vector4>?> Coats(PedAssemblyResult body)
+    {
+        var painted = Ped(body.Drawable, body.ShaderParts);
+        return body.Drawable.Geometries.Select(g =>
+        {
+            Pixels? p = painted.TryGetValue(g.Name, out var t) ? Read(t) : VehiclePaint.SamplerOf(body.Drawable, g.ShaderIndex, DiffuseParam) is var own && !Placeholder(own) ? Read(own) : null;
+            return p is null ? null : (Func<Vector2, Vector4>)(uv => At(p, uv));
+        }).ToList();
+    }
+
+    static Vector4 At(Pixels p, Vector2 uv)
+    {
+        int x = Math.Clamp((int)((uv.X - MathF.Floor(uv.X)) * p.W), 0, p.W - 1), y = Math.Clamp((int)((uv.Y - MathF.Floor(uv.Y)) * p.H), 0, p.H - 1), i = (y * p.W + x) * 4;
+        static float Linear(byte b) => b / 255f is var c && c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+        return new Vector4(Linear(p.Rgba[i]), Linear(p.Rgba[i + 1]), Linear(p.Rgba[i + 2]), 1f);
+    }
+
     static readonly uint GenericClean = Vanta.Games.GTA6.Integration.Names.NameHash.Joaat("ped_tint_generic_clean");
 
     /// <summary>
@@ -191,15 +209,18 @@ public sealed class SurfaceColours
         if (_pixels.TryGetValue(h, out var p)) return p;
         try
         {
-            if (_textures?.Invoke(h) is { } t && DDSIO.GetPixels(t, 0) is { } bgra && bgra.Length >= t.Width * t.Height * 4)
-            {
-                var rgba = bgra.AsSpan(0, t.Width * t.Height * 4).ToArray();
-                for (int i = 0; i < rgba.Length; i += 4) (rgba[i], rgba[i + 2]) = (rgba[i + 2], rgba[i]);
-                p = new Pixels(t.Width, t.Height, rgba);
-            }
+            if (_textures?.Invoke(h) is { } t) p = Read(t);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IndexOutOfRangeException or NotSupportedException) { }
         return _pixels[h] = p;
+    }
+
+    static Pixels? Read(Texture t)
+    {
+        if (DDSIO.GetPixels(t, 0) is not { } bgra || bgra.Length < t.Width * t.Height * 4) return null;
+        var rgba = bgra.AsSpan(0, t.Width * t.Height * 4).ToArray();
+        for (int i = 0; i < rgba.Length; i += 4) (rgba[i], rgba[i + 2]) = (rgba[i + 2], rgba[i]);
+        return new Pixels(t.Width, t.Height, rgba);
     }
 
     Texture Flat(byte[] c)

@@ -151,6 +151,9 @@ public static class PedLook
 
     public static bool IsStrandWord(string w) => StrandWords.Any(p => w.StartsWith(p, StringComparison.Ordinal));
 
+    /// <summary>Whether a drawable stands for strands (hair, or the fur of an animal) and has no mesh of its own.</summary>
+    public static bool IsStrands(string name) => IsAnimal(name) ? SlotOfDrawable(name).StartsWith("fur", StringComparison.Ordinal) : IsStrandWord(ItemWord(name));
+
     /// <summary>Slot de outfit de um drawable de ped.</summary>
     public static string SlotOfDrawable(string name)
     {
@@ -330,7 +333,7 @@ public static class PedLook
                     if (slot == "eyecaps" || slot.Contains("hiddenpoly") || parts.Any(x => x.Drawable == drawable)) continue;
                     parts.Add(new LookPart
                     {
-                        Strands = IsStrandWord(ItemWord(drawable)), Slot = slot, Drawable = drawable, Item = p.Item, Guid = p.Guid, Tint = p.Tint, Colour = p.Colour, ColourTag = p.ColourTag,
+                        Strands = IsStrands(drawable), Slot = slot, Drawable = drawable, Item = p.Item, Guid = p.Guid, Tint = p.Tint, Colour = p.Colour, ColourTag = p.ColourTag,
                         HairPreset = p.HairPreset, Preset = p.Preset,
                         PresetColours = p.Preset is not null && presets is not null && uint.TryParse(p.Preset, System.Globalization.NumberStyles.HexNumber, null, out var ph) && presets.Presets.ContainsKey(ph)
                             ? Enumerable.Range(0, 8).Select(s => presets.Colour(ph, s, 0) is byte[] c ? new[] { c[0], c[1], c[2] } : null).ToList() : new(),
@@ -339,7 +342,7 @@ public static class PedLook
                     });
                 }
             }
-            LookPart Plain(string slot, string drawable, string by) => new() { Slot = slot, Drawable = drawable, Strands = IsStrandWord(ItemWord(drawable)), FoundBy = by };
+            LookPart Plain(string slot, string drawable, string by) => new() { Slot = slot, Drawable = drawable, Strands = IsStrands(drawable), FoundBy = by };
             if (selfHead is not null && !parts.Any(p => p.Slot == "head")) parts.Add(Plain("head", selfHead, "own"));
             var headEyes = parts.FirstOrDefault(p => p.Slot == "head") is { } h
                 ? new[] { (h.Drawable.EndsWith("_full") ? h.Drawable[..^5] : h.Drawable) + "_eyes_full", (h.Drawable.EndsWith("_full") ? h.Drawable[..^5] : h.Drawable) + "_eyes" }.FirstOrDefault(Exists) : null;

@@ -60,7 +60,7 @@ public static class NativePedPreview
         int shown = 0, total = 0;
         if (hair is { Count: > 0 } && skeleton is not null && d.Skeleton is not null && piece.Lods is { Length: > 0 } lods)
         {
-            var hairMeshes = HairMeshes(hair, d.Skeleton, skeleton, warnings, out shown, out total);
+            var hairMeshes = HairMeshes(hair, d, d.Skeleton, skeleton, boneIndex, warnings, out shown, out total);
             if (hairMeshes.Count > 0)
             {
                 var hm = new Model(hairMeshes.ToArray()) { Name = "hair" };
@@ -85,10 +85,11 @@ public static class NativePedPreview
 
     /// <summary>
     /// Strand hair as thin ribbons for the preview: one quad per strand segment (both windings), coloured by the piece's
-    /// point colours (display square root) and bound rigidly to the nearest of the groom's bones.
+    /// point colours (display square root) and bound rigidly to the nearest of the groom's bones; fur moves with the skin it grows from.
     /// A preview stand-in for the game's strand renderer, not its look.
     /// </summary>
-    static List<Mesh> HairMeshes(IReadOnlyList<HairPiece> pieces, Gta6DecodedSkeleton ds, Skeleton skeleton, List<string> warnings, out int shown, out int total)
+    static List<Mesh> HairMeshes(IReadOnlyList<HairPiece> pieces, Gta6DecodedDrawable d, Gta6DecodedSkeleton ds, Skeleton skeleton,
+        Dictionary<uint, int> boneIndex, List<string> warnings, out int shown, out int total)
     {
         var list = new List<Mesh>();
         shown = 0; total = 0;
@@ -120,36 +121,46 @@ public static class NativePedPreview
                 using var ms = new MemoryStream(chunk.Count * k * 2 * layout.Stride);
                 using var w = new BinaryWriter(ms);
                 var idx = new List<ushort>(chunk.Count * (k - 1) * 12);
+                var weights = new float[8];
+                var joints = new byte[8];
                 int v0 = 0;
                 foreach (int s in chunk)
                 {
                     var root = p.Points[s * k];
                     int bone = bones.Count == 1 ? bones[0] : bones.OrderBy(b => Vector3.DistanceSquared(bindPos[b], root)).First();
-                    if (!local.TryGetValue(bone, out var lb)) { lb = (byte)used.Count; local[bone] = lb; used.Add(bone); }
+                    byte Local(int b)
+                    {
+                        if (!local.TryGetValue(b, out var l)) { l = (byte)used.Count; local[b] = l; used.Add(b); }
+                        return l;
+                    }
+                    Array.Clear(weights);
+                    Array.Clear(joints);
+                    if (p.Skin is not { } skin || !SkinOf(d.Geometries[skin[s].Geometry], skin[s].Vertex, boneIndex, weights, joints, Local)) { weights[0] = 1f; joints[0] = Local(bone); }
                     for (int j = 0; j < k; j++)
                     {
                         var pt = p.Points[s * k + j];
                         var tan = p.Points[s * k + Math.Min(j + 1, k - 1)] - p.Points[s * k + Math.Max(j - 1, 0)];
                         if (tan.LengthSquared() < 1e-12f) tan = Vector3.UnitZ;
                         tan = Vector3.Normalize(tan);
-                        var outward = pt - centre;
+                        var outward = p.Normals is { } facing ? facing[s] : pt - centre;
                         if (outward.LengthSquared() < 1e-12f) outward = Vector3.UnitY;
                         var side = Vector3.Cross(tan, outward);
                         if (side.LengthSquared() < 1e-12f) side = Vector3.Cross(tan, Vector3.UnitX);
                         side = Vector3.Normalize(side);
                         var nrm = Vector3.Normalize(Vector3.Cross(side, tan));
                         if (Vector3.Dot(nrm, outward) < 0) nrm = -nrm;
+                        if (p.Normals is not null) nrm = outward; // lit as the skin under it: a lone ribbon would be lit from its own side
                         float t = j / (float)(k - 1);
                         float width = p.Width is { } wd && wd.Count == n * k ? wd[s * k + j] : 0.0001f;
-                        float half = HalfWidth(p.Slot, width) * (1f - 0.6f * t);
+                        float half = (p.Broad > 0f ? MathF.Max(width, p.Broad) : HalfWidth(p.Slot, width)) * (1f - 0.6f * t);
                         var c = p.PointColours is { } pc && pc.Length == n * k ? pc[s * k + j] : p.Colour;
                         uint col = Pack(c);
                         for (int e = 0; e < 2; e++)
                         {
                             var pos = new Vector4(pt + side * (e == 0 ? -half : half), 1f);
                             w.Write(pos.X); w.Write(pos.Y); w.Write(pos.Z); w.Write(pos.W);
-                            w.Write(1f); for (int q = 1; q < 8; q++) w.Write(0f);
-                            w.Write(lb); for (int q = 1; q < 8; q++) w.Write((byte)0);
+                            foreach (float x in weights) w.Write(x);
+                            w.Write(joints);
                             w.Write(nrm.X); w.Write(nrm.Y); w.Write(nrm.Z);
                             w.Write(col);
                             w.Write((float)e); w.Write(t);
@@ -180,9 +191,28 @@ public static class NativePedPreview
         return list;
     }
 
+    /// <summary>The bones that carry a vertex of the skin; false when none is in the skeleton.</summary>
+    static bool SkinOf(Gta6DecodedGeometry g, int vertex, Dictionary<uint, int> boneIndex, float[] weights, byte[] joints, Func<int, byte> local)
+    {
+        if (g.Joints0 is null || g.Weights0 is null || g.BonePalette is null) return false;
+        float sum = 0f;
+        for (int q = 0; q < 8; q++)
+        {
+            var (j, w) = q < 4 ? (g.Joints0, g.Weights0) : (g.Joints1, g.Weights1);
+            int at = vertex * 4 + q % 4;
+            if (j is null || w is null || at >= j.Length || at >= w.Length || w[at] == 0) continue;
+            if (j[at] >= g.BonePalette.Length || !boneIndex.TryGetValue(g.BonePalette[j[at]], out int bone)) continue;
+            joints[q] = local(bone);
+            sum += weights[q] = w[at];
+        }
+        if (sum <= 0f) return false;
+        for (int q = 0; q < 8; q++) weights[q] /= sum;
+        return true;
+    }
+
     /// <summary>
     /// Half the drawn width (m) of a strand. Head hair is drawn wide, so the ribbons kept cover the scalp; body hair, beard,
-    /// brows and lashes lie on bare skin and stay near their own width.
+    /// brows and lashes lie on bare skin and stay near their own width. Fur has a width of its own (<see cref="HairPiece.Broad"/>).
     /// </summary>
     public static float HalfWidth(string? slot, float width) =>
         slot == "hair" ? MathF.Max(width * 4f, 0.0006f) : MathF.Max(width * 0.75f, 0.00015f);

@@ -164,6 +164,9 @@ public sealed partial class Gta6NativePedSession : NativePedSession
         return r;
     }
 
+    /// <summary>Strands of fur grown for the view: more would only be skipped when they are drawn.</summary>
+    const int FurShown = 60_000;
+
     uint? HairOverride => HairColour >= 0 && HairColours.Count > HairColour ? _hairColours[HairColour].Name : null;
 
     public override (PiecePack Pack, string Report) Build()
@@ -173,7 +176,7 @@ public sealed partial class Gta6NativePedSession : NativePedSession
         var hairReport = new List<string>();
         if (ShowHair && _components.Any(c => c.Part.Strands && c.Enabled))
         {
-            var (pieces, rep) = _loader.HairPieces(_look, Worn(), _components, HairOverride);
+            var (pieces, rep) = _loader.HairPieces(_look, Worn(), _components, HairOverride, r, FurShown);
             hair = pieces;
             hairReport = rep;
             foreach (var v in _views.Where(v => v.Strands))
@@ -288,7 +291,7 @@ public sealed partial class Gta6NativePedSession : NativePedSession
             dressed.FoundBy = "user";
             return WithFace(dressed);
         }
-        var part = new LookPart { Slot = slot, Drawable = n, Item = PedLook.ItemWord(n), Strands = PedLook.IsStrandWord(PedLook.ItemWord(n)), FoundBy = "user" };
+        var part = new LookPart { Slot = slot, Drawable = n, Item = PedLook.ItemWord(n), Strands = PedLook.IsStrands(n), FoundBy = "user" };
         if (like != null && like.Slot == slot)
         {
             // the replaced item's layer and hide masks stand in for the new item's (not read from the wardrobe)

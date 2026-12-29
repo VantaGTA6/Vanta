@@ -20,7 +20,7 @@ namespace Vanta.Games.GTA6.Integration.Ped;
 /// </summary>
 public static class HairLinker
 {
-    public const string FileName = "hair_links_inferred.json";
+    public const string FileName = "hair_links_inferred_2.json", OldFileName = "hair_links_inferred.json"; // the first one had no animals
     const uint TableGroups = 0x100;
     const int Features = 7, Rounds = 3;
 
@@ -364,7 +364,7 @@ public static class HairLinker
             try { return HairLinks.Load(path); } catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { }
         var links = Build(new IndexContext { GameDir = gameDir, Folder = folder }, ArchiveIndex.Load(packsJson));
         if (links is null) return null;
-        try { Save(links, path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        try { Save(links, path); File.Delete(Path.Combine(folder, OldFileName)); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return links;
     }
 
@@ -392,10 +392,15 @@ public static class HairLinker
         var pieces = Pieces(grooms);
         var at = Place(Slots(table, assets), pieces);
         var links = new HairLinks();
+        var animals = assets.Where(a => PartOf(Base(a.Value)) == "animal").SelectMany(a => table[a.Key]).Where(at.ContainsKey).Select(i => at[i]).ToList();
+        if (animals.Count > 0)
+        {
+            int first = Math.Max(0, animals.Min() - HairLinks.Astray), last = Math.Min(pieces.Count - 1, animals.Max() + HairLinks.Astray);
+            links.Animals.AddRange(pieces.Skip(first).Take(last - first + 1).Select(p => p.First.Off));
+        }
         foreach (var (guid, name) in assets)
         {
             string part = PartOf(Base(name));
-            if (part == "animal") continue;
             var found = table[guid].Where(at.ContainsKey).Select(i => pieces[at[i]].First.Off).Distinct().ToList();
             // the share of the listed pieces that was found; strands on clothing are not told apart well enough to be shown
             double sure = part == "other" ? 0.1 : (double)found.Count / table[guid].Length;
@@ -409,6 +414,9 @@ public static class HairLinker
         using var w = new Utf8JsonWriter(fs);
         w.WriteStartObject();
         w.WriteBoolean("exact", false);
+        w.WriteStartArray("animals");
+        foreach (var o in links.Animals) w.WriteNumberValue(o);
+        w.WriteEndArray();
         w.WriteStartObject("links");
         foreach (var (g, l) in links.ByGuid.OrderBy(x => x.Key, StringComparer.Ordinal))
         {
