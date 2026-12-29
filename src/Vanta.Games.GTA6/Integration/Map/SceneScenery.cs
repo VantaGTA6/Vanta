@@ -40,6 +40,9 @@ public sealed class SceneScenery
     readonly List<InteriorInstance> _interiors;
     readonly Dictionary<string, (Vector3 Centre, float Radius)> _spheres = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The buildings one can enter.</summary>
+    public IReadOnlyList<InteriorInstance> Buildings => _interiors;
+
     public SceneScenery(MapDump dump)
     {
         _dump = dump;
@@ -140,7 +143,7 @@ public sealed class SceneScenery
         {
             float size = Vector3.Distance(interior.BoundsMin, interior.BoundsMax);
             float reach = 40f + (float.IsFinite(size) && size > 1f ? Math.Clamp(size * 0.5f, 10f, 250f) : 40f);
-            if (near(interior.Position) > reach || _dump.ReadMapFileIfAvailable(interior.InteriorFile) is not { } file) continue;
+            if (near(interior.Position) > reach || _dump.ReadInteriorFile(interior.InteriorFile) is not { } file) continue;
             var turn = Turn(interior.RotationWorld);
             foreach (int i in interior.EntityIndices.Where(i => (uint)i < (uint)file.Entities.Count && string.IsNullOrEmpty(file.Entities[i]?.EntitySetHash))
                 .Concat(InteriorEntityPreview.SelectAuthoredGroups(interior, file)))

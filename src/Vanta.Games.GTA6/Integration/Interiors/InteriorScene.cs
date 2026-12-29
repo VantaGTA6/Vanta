@@ -30,6 +30,7 @@ public static class InteriorScene
 {
 	public static bool Shown(MloArchetype mlo, MloEntity e, InteriorView view)
 	{
+		if (e.Unseen) return false;
 		if (e.EntitySet >= 0 && view.EntitySets?.Contains(e.EntitySet) != true) return false;
 		if (view.Rooms == null) return true;
 		return e.Room < 0 ? view.Rooms.Contains(0) : view.Rooms.Contains(e.Room);

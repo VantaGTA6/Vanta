@@ -26,7 +26,7 @@ public partial class GTA6Map : IInteriorPreviewSession
             .OrderBy(x => x.distance)
             .Select(x =>
             {
-                var file = _dump.ReadMapFileIfAvailable(x.instance.InteriorFile);
+                var file = _dump.ReadInteriorFile(x.instance.InteriorFile);
                 var groups = InteriorEntityPreview.GetGroups(x.instance, file);
                 var selected = previews.GetValueOrDefault(x.id)?.SetHashes.ToArray();
                 string single = selected?.Length switch { 0 => string.Empty, 1 => selected[0], _ => null };
@@ -57,7 +57,7 @@ public partial class GTA6Map : IInteriorPreviewSession
         {
             var instance = interiors[id];
             var file = setHashes.Length > 0
-                ? _dump.ReadMapFileIfAvailable(instance.InteriorFile)
+                ? _dump.ReadInteriorFile(instance.InteriorFile)
                     ?? throw new ArgumentException("Os dados do interior selecionado não estão disponíveis.")
                 : null;
             var (hashes, indices) = InteriorEntityPreview.SelectGroups(instance, file, setHashes);

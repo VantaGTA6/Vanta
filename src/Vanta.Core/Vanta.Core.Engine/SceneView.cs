@@ -214,6 +214,7 @@ public class SceneView
 			sceneViewProjectionParams.Position64 = Camera.FollowEntity?.Position64 ?? default(Vector3L);
 			Params.Width = Camera.Width;
 			Params.Height = Camera.Height;
+			Params.Indoors = IndoorSpace.AnyContains(Scene?.Rooms, Camera.Position);
 		}
 		LocalProjection.Params = sceneViewProjectionParams;
 		LocalProjection.Frustum.Update(ref sceneViewProjectionParams.ViewProjMatrix);

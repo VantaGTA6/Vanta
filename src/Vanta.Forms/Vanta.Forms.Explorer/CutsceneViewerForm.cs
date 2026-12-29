@@ -459,6 +459,7 @@ public class CutsceneViewerForm : Form
 		Show("Loading the scenery...");
 		try
 		{
+			await Task.Run(() => form.SetRooms(token, scene.Provider.ReadCutsceneRooms(scene.Scene.Name)));
 			string note = await Task.Run(() => scene.Provider.LoadCutsceneScenery(scene.Scene.Name, (entities, done, total) =>
 			{
 				if (form.IsDisposed || form.SceneToken != token) load.Cancel();

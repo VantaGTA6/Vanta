@@ -104,6 +104,21 @@ public static class Gta6DrawableDecoder
     private static readonly Texture BatchSlodWhite = Texture.Create("Untextured batch albedo", 1, 1,
         TextureFormat.A8R8G8B8, [255, 255, 255, 255], genmips: false, TextureSamplerPreset.PointClamp);
 
+    private const int TintRowSize = 16;
+
+    /// <summary>The three colours every stand-in row starts with; pure blue and green follow them.</summary>
+    private static bool IsPlaceholderRow(byte[] rgba, int first)
+    {
+        ReadOnlySpan<int> start = [0x663f57, 0x7e7700, 0x6d5549, 0x0000ff, 0x00ff00];
+        if (rgba.Length < (first + start.Length) * 4) return false;
+        for (int i = 0; i < start.Length; i++)
+        {
+            int at = (first + i) * 4;
+            if ((rgba[at] << 16 | rgba[at + 1] << 8 | rgba[at + 2]) != start[i]) return false;
+        }
+        return true;
+    }
+
     /// <summary>
     /// A room made to be repainted keeps marker colours (pure blue, green, magenta...) in its own palette, which the
     /// game replaces. With four different ones or more, they are read as white: the material keeps its own colour.
@@ -119,6 +134,16 @@ public static class Gta6DrawableDecoder
                 pure.Add((palette.Rgba[i] >> 7) | (palette.Rgba[i + 1] >> 7 << 1) | (palette.Rgba[i + 2] >> 7 << 2));
         if (pure.Count < 4) return palette;
         var rgba = (byte[])palette.Rgba.Clone();
+        if (IsPlaceholderRow(rgba, 0))
+        {
+            // The shop picks one of the rows of 16 while the game runs; the first is a stand-in nobody sees. Show the first real one.
+            if (palette.Width >= 2 * TintRowSize && !IsPlaceholderRow(rgba, TintRowSize))
+            {
+                Array.Copy(rgba, TintRowSize * 4, rgba, 0, TintRowSize * 4);
+                return palette with { Rgba = rgba };
+            }
+            Array.Fill(rgba, (byte)255, 0, 3 * 4);
+        }
         for (int i = 0; i < rgba.Length; i += 4)
             if (IsMarker(rgba[i], rgba[i + 1], rgba[i + 2]) || (rgba[i], rgba[i + 1], rgba[i + 2]) is (255, 128, 0))
                 rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;

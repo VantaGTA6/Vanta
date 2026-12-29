@@ -17,6 +17,7 @@ public partial class PreviewForm
 	private ToolStripButton sceneScenery;
 	private readonly List<Entity> sceneryEntities = new();
 	private bool showScenery = true;
+	private IReadOnlyList<IndoorSpace> sceneRooms;
 
 	private ToolStripButton CreateSceneCameraButton()
 	{
@@ -37,6 +38,7 @@ public partial class PreviewForm
 			{
 				showScenery = show;
 				foreach (var e in sceneryEntities) e.Enabled = show;
+				Scene.Rooms = show ? sceneRooms : null;
 			});
 		};
 		return sceneScenery;
@@ -161,9 +163,18 @@ public partial class PreviewForm
 			});
 	}
 
+	/// <summary>The rooms the scene goes through: inside them the sky gives no light. Safe on any thread.</summary>
+	public void SetRooms(long scene, IReadOnlyList<IndoorSpace> rooms) => Editor.Invoke(() =>
+	{
+		if (IsDisposed || scene != previewGeneration || sceneTimeline == null) return;
+		sceneRooms = rooms;
+		Scene.Rooms = showScenery ? rooms : null;
+	});
+
 	/// <summary>Editor thread: leave the scene's camera.</summary>
 	private void EndScene()
 	{
+		Scene.Rooms = sceneRooms = null;
 		sceneryEntities.Clear();
 		sceneTimeline = null;
 		Scene.Camera.Override = null;
@@ -198,6 +209,7 @@ public partial class PreviewForm
 			Editor.Select(default, add: false, addUndoStage: false);
 			Level.Clear();
 			sceneryEntities.Clear();
+			Scene.Rooms = sceneRooms = null;
 			Level.Name = name;
 			var scene = new SceneAnimator(timeline.Duration) { Speed = playbackSpeed, Loop = playbackLoop };
 			Entity lead = null;

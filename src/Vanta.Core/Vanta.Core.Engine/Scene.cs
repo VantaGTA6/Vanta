@@ -39,6 +39,9 @@ public class Scene
 
 	public bool DontRender;
 
+	/// <summary>The rooms round the camera, in the space of its level. Replaced as a whole, from any thread; null for none.</summary>
+	public volatile IReadOnlyList<IndoorSpace> Rooms;
+
 	public List<UIControl> UIControls;
 
 	public Scene(SceneManager sceneMan, string name = null)

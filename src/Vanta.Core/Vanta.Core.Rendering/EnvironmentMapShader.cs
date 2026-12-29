@@ -18,6 +18,9 @@ public class EnvironmentMapShader : Shader
 
 	public ShaderCodePS BRDFPS = CoreShaders.GetCode<ShaderCodePS>("EnvMapBRDFPS");
 
+	/// <summary>Null when it could not be compiled: rooms then keep the light of the sky.</summary>
+	public ShaderCodePS IndoorPS = VantaIndoorLightShader.Bytecode is { } code ? new ShaderCodePS { Name = "VantaIndoorLightPS", Bytecode = code } : null;
+
 	public ShaderTexture EnvMapPrimary = new ShaderTexture("EnvMapPrimary");
 
 	public EnvironmentMapShader()
@@ -28,6 +31,12 @@ public class EnvironmentMapShader : Shader
 		IrradianceVS.InitVars(Vars);
 		IrradiancePS.InitVars(Vars);
 		IrradiancePS.InitTextures(EnvMapPrimary);
+		if (IndoorPS != null)
+		{
+			IndoorPS.InitVars(Vars);
+			IndoorPS.InitTextures(EnvMapPrimary);
+			AllCode = [.. AllCode, IndoorPS];
+		}
 	}
 
 	public override Shader Create()

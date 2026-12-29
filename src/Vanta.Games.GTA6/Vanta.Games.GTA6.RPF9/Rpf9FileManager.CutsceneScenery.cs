@@ -88,6 +88,7 @@ public partial class Rpf9FileManager
     void ReadSceneryLists(MapDump dump)
     {
         if (ReferenceEquals(dump, sceneryDump)) return;
+        dump.UnseenIn = UnseenIn;
         scenery = new SceneScenery(dump);
         sceneryDump = dump;
     }

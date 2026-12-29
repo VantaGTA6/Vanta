@@ -20,6 +20,11 @@ public class EnvironmentMap : CubeMap
 
 	public static readonly int IrradianceSize = 32;
 
+	/// <summary>The light of a room: as strong as the sky's, with no colour and almost the same from every side.</summary>
+	public GpuCubeTexture IndoorCube;
+
+	public static readonly int IndoorSize = 8;
+
 	public SamplerState SplitSumSampler;
 
 	public GpuCubeTexture SplitSumCube;
@@ -63,6 +68,8 @@ public class EnvironmentMap : CubeMap
 		IrradianceViewport = new Viewport(0f, 0f, IrradianceSize, IrradianceSize, 0f, 1f);
 		IrradianceCube = new GpuCubeTexture(Device, IrradianceSize, Format.R32G32B32A32_Float);
 		VramUsage += IrradianceCube.VramUsage;
+		IndoorCube = new GpuCubeTexture(Device, IndoorSize, Format.R32G32B32A32_Float);
+		VramUsage += IndoorCube.VramUsage;
 		SplitSumSampler = DXUtility.CreateSamplerState(Device, TextureAddressMode.Clamp, colourF, comparisonFunc, Filter.MinMagMipLinear, 0, SplitSumMips - 1, 0f, 0f);
 		SplitSumViewport = new Viewport(0f, 0f, SplitSumSize, SplitSumSize, 0f, 1f);
 		SplitSumCube = new GpuCubeTexture(Device, SplitSumSize, Format.R32G32B32A32_Float, SplitSumMips);
@@ -87,6 +94,8 @@ public class EnvironmentMap : CubeMap
 			IrradianceCube.Dispose();
 			IrradianceCube = null;
 		}
+		IndoorCube?.Dispose();
+		IndoorCube = null;
 		if (SplitSumSampler != null)
 		{
 			SplitSumSampler.Dispose();
@@ -131,6 +140,7 @@ public class EnvironmentMap : CubeMap
 		if (TryCompleteFace(renderer, context, face) && AllFacesCompleted)
 		{
 			ComputeIrradiance(renderer, context);
+			ComputeIndoor(renderer, context);
 			ComputeSplitSum(renderer, context);
 			if (!BRDFInitialised)
 			{
@@ -146,44 +156,57 @@ public class EnvironmentMap : CubeMap
 		{
 			renderer.SetShaderState(context, in ShaderState.SolidAddNoDepth, force: true);
 			RenderableMesh fullscreenQuad = renderer.RenderShapes.FullscreenQuad;
-			Vector3 vector = new Vector3(1f, 1f, -1f);
 			int num = 64;
 			float y = 1f / (float)num;
 			Vector4 f = new Vector4(num, y, 0f, 0f);
-			IrradianceCube.Clear(context, new ColourF(0f, 0f, 0f, 0f));
-			for (int i = 0; i < 6; i++)
-			{
-				IrradianceCube.SetRenderTarget(context, i);
-				context.Rasterizer.SetViewport(IrradianceViewport);
-				Vector3 vector2 = CubeMap.CubemapFwd[i];
-				Vector3 vector3 = CubeMap.CubemapUp[i];
-				Vector3 vector4 = Vector3.Cross(vector3, vector2);
-				Matrix4x4 m = default;
-				m.Row1(new Vector4(vector4 * vector, 0f));
-				m.Row2(new Vector4(vector3 * vector, 0f));
-				m.Row3(new Vector4(vector2 * vector, 0f));
-				m.Row4(Vector4.UnitW);
-				EnvironmentMapShaderVars vars = environmentMapShader.Vars;
-				vars.View.Set(ref m);
-				vars.SampleCountMult.Set(ref f);
-				vars.Update(context);
-				context.VertexShader.Set(environmentMapShader.IrradianceVS.Shader);
-				context.VertexShader.SetConstantBuffer(0, vars.Buffer);
-				context.PixelShader.Set(environmentMapShader.IrradiancePS.Shader);
-				context.PixelShader.SetConstantBuffer(0, vars.Buffer);
-				context.PixelShader.SetShaderResource(0, PrimaryCube.SRV);
-				context.PixelShader.SetSampler(0, PrimarySampler);
-				context.InputAssembler.InputLayout = environmentMapShader.IrradianceVS.GetInputLayout(Device, fullscreenQuad.VertexLayout);
-				fullscreenQuad.RenderInstanced(context, num);
-			}
-			context.VertexShader.SetConstantBuffer(0, null);
-			context.VertexShader.Set(null);
-			context.PixelShader.SetConstantBuffer(0, null);
-			context.PixelShader.SetShaderResource(0, null);
-			context.PixelShader.SetSampler(0, null);
-			context.PixelShader.Set(null);
-			context.OutputMerger.SetRenderTargets((RenderTargetView)null);
+			DrawDiffuseCube(environmentMapShader, environmentMapShader.IrradiancePS, PrimaryCube, PrimarySampler, IrradianceCube, IrradianceViewport, fullscreenQuad, f, num, context);
 		}
+	}
+
+	private void ComputeIndoor(Renderer renderer, DeviceContext context)
+	{
+		if (EnsureShader(renderer) is not { IndoorPS: not null } shader) return;
+		renderer.SetShaderState(context, in ShaderState.SolidNoBlendNoDepth, force: true);
+		DrawDiffuseCube(shader, shader.IndoorPS, IrradianceCube, IrradianceSampler, IndoorCube, new Viewport(0f, 0f, IndoorSize, IndoorSize, 0f, 1f), renderer.RenderShapes.FullscreenQuad, Vector4.UnitX, 1, context);
+	}
+
+	private void DrawDiffuseCube(EnvironmentMapShader environmentMapShader, ShaderCodePS code, GpuCubeTexture from, SamplerState sampler, GpuCubeTexture to, Viewport viewport,
+		RenderableMesh fullscreenQuad, Vector4 f, int num, DeviceContext context)
+	{
+		Vector3 vector = new Vector3(1f, 1f, -1f);
+		to.Clear(context, new ColourF(0f, 0f, 0f, 0f));
+		for (int i = 0; i < 6; i++)
+		{
+			to.SetRenderTarget(context, i);
+			context.Rasterizer.SetViewport(viewport);
+			Vector3 vector2 = CubeMap.CubemapFwd[i];
+			Vector3 vector3 = CubeMap.CubemapUp[i];
+			Vector3 vector4 = Vector3.Cross(vector3, vector2);
+			Matrix4x4 m = default;
+			m.Row1(new Vector4(vector4 * vector, 0f));
+			m.Row2(new Vector4(vector3 * vector, 0f));
+			m.Row3(new Vector4(vector2 * vector, 0f));
+			m.Row4(Vector4.UnitW);
+			EnvironmentMapShaderVars vars = environmentMapShader.Vars;
+			vars.View.Set(ref m);
+			vars.SampleCountMult.Set(ref f);
+			vars.Update(context);
+			context.VertexShader.Set(environmentMapShader.IrradianceVS.Shader);
+			context.VertexShader.SetConstantBuffer(0, vars.Buffer);
+			context.PixelShader.Set(code.Shader);
+			context.PixelShader.SetConstantBuffer(0, vars.Buffer);
+			context.PixelShader.SetShaderResource(0, from.SRV);
+			context.PixelShader.SetSampler(0, sampler);
+			context.InputAssembler.InputLayout = environmentMapShader.IrradianceVS.GetInputLayout(Device, fullscreenQuad.VertexLayout);
+			fullscreenQuad.RenderInstanced(context, num);
+		}
+		context.VertexShader.SetConstantBuffer(0, null);
+		context.VertexShader.Set(null);
+		context.PixelShader.SetConstantBuffer(0, null);
+		context.PixelShader.SetShaderResource(0, null);
+		context.PixelShader.SetSampler(0, null);
+		context.PixelShader.Set(null);
+		context.OutputMerger.SetRenderTargets((RenderTargetView)null);
 	}
 
 	private void ComputeSplitSum(Renderer renderer, DeviceContext context)

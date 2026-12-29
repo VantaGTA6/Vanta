@@ -161,6 +161,19 @@ public class CutsceneSceneryTests
     }
 
     [Fact]
+    public void A_stand_in_row_of_colours_gives_way_to_the_first_real_one()
+    {
+        static byte[] Rgba(IEnumerable<uint> colours) => colours.SelectMany(c => new[] { (byte)(c >> 16), (byte)(c >> 8), (byte)c, (byte)255 }).ToArray();
+        uint[] standIn = [0x663f57, 0x7e7700, 0x6d5549, 0x0000ff, 0x00ff00, 0x00fefe, 0x00ffff, 0xff0000, 0xff00ff, 0xff8000, 0x818181, 0xda949a, 0xffbbff, 0xffbbff, 0xffbbff, 0xffbbff];
+        uint[] real = Enumerable.Range(0, 16).Select(i => 0x303030u + (uint)i).ToArray();
+        var shop = Gta6DrawableDecoder.WithoutMarkerColours(new Gta6EmbeddedTexture(1, 48, 1, Rgba([.. standIn, .. real, .. standIn]))).Rgba;
+        Assert.Equal(Rgba(real), shop.Take(64));
+        var alone = Gta6DrawableDecoder.WithoutMarkerColours(new Gta6EmbeddedTexture(1, 16, 1, Rgba(standIn))).Rgba;
+        Assert.All(alone.Take(40), b => Assert.Equal(255, b));
+        Assert.Equal(0x81, alone[40]);
+    }
+
+    [Fact]
     public void Marker_colours_of_a_room_become_white_and_the_others_stay()
     {
         static byte[] Rgba(params uint[] colours) => colours.SelectMany(c => new[] { (byte)(c >> 16), (byte)(c >> 8), (byte)c, (byte)255 }).ToArray();

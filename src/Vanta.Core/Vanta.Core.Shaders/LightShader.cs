@@ -287,9 +287,10 @@ public class LightShader : Shader
 		if (flag)
 		{
 			string component = VantaDiagnostics.EnvironmentComponent;
-			EnvIrraMap.Update(component == "specular" ? null : environmentMap.IrradianceCube.SRV,
+			var indoor = view.Params.Indoors ? environmentMap.IndoorCube?.SRV : null;
+			EnvIrraMap.Update(component == "specular" ? null : indoor ?? environmentMap.IrradianceCube.SRV,
 				environmentMap.IrradianceSampler);
-			EnvSplitMap.Update(component == "diffuse" ? null : environmentMap.SplitSumCube.SRV,
+			EnvSplitMap.Update(component == "diffuse" ? null : indoor ?? environmentMap.SplitSumCube.SRV,
 				environmentMap.SplitSumSampler);
 			EnvBRDFMap.Update(environmentMap.BRDFMap.SRV, environmentMap.BRDFSampler);
 		}

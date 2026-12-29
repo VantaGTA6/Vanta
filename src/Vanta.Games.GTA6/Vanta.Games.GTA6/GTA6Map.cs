@@ -527,6 +527,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 		if (MapIntegration.Dump is { } dump)
 		{
 			_dump = dump;
+			if (FileManager is { } files) dump.UnseenIn = files.UnseenIn;
 			try
 			{
 				long benchInit=VantaBench.Stamp();
@@ -736,7 +737,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 			_interiorFileCache[interiorFileId] = (cached.File, Cache.CurrentFrame);
 			return cached.File;
 		}
-		MapFile mf = _dump.ReadMapFileIfAvailable(interiorFileId);
+		MapFile mf = _dump.ReadInteriorFile(interiorFileId);
 
 		if (_interiorFileCache.Count >= 32)
 		{
@@ -1059,6 +1060,7 @@ public partial class GTA6Map : StreamingLevel<GTA6Game, GTA6MapFileCache, Rpf9Fi
 		if (_interiors != null && _dump != null)
 		{
 			var interiorPreviews = System.Threading.Volatile.Read(ref _interiorPreviews);
+			UpdateRooms(camPos);
 			for (int ii = 0; ii < _interiors.Count; ii++)
 			{
 				var inst = _interiors[ii];

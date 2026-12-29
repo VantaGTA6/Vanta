@@ -147,6 +147,18 @@ public sealed class MapDump
         return mf;
     }
 
+    /// <summary>Which objects of an interior file the game's camera never shows, by their place in the file.</summary>
+    public Func<string, IEnumerable<int>> UnseenIn;
+
+    /// <summary>The objects of an interior, with those the camera never shows marked as not to be drawn.</summary>
+    internal MapFile ReadInteriorFile(string id)
+    {
+        if (ReadMapFileIfAvailable(id) is not { } file) return null;
+        foreach (int i in UnseenIn?.Invoke(id) ?? [])
+            if ((uint)i < (uint)file.Entities.Count && file.Entities[i] is { } e) e.Render = false;
+        return file;
+    }
+
     internal MapFile ReadMapFileIfAvailable(string id)
     {
         if (string.IsNullOrEmpty(id) || !File.Exists(PlacementPath(id)))

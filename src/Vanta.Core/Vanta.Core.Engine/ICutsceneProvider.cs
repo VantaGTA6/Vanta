@@ -52,6 +52,9 @@ public interface ICutsceneProvider
 	/// <summary>Reads what the scenery of every scene needs, so that the first one shows sooner. Slow once; not for the UI thread.</summary>
 	void PrepareCutsceneScenery();
 
+	/// <summary>The rooms of the buildings around the scene, in its own space; empty when it happens in the open. Not for the UI thread.</summary>
+	IReadOnlyList<IndoorSpace> ReadCutsceneRooms(string scene);
+
 	/// <summary>
 	/// Reads the map around the scene, nearest first: <paramref name="loaded"/> gets each group of objects, in the scene's
 	/// space, with how many of how many are done. Returns a short report. Slow; not for the UI thread.

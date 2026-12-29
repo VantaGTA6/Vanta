@@ -25,6 +25,13 @@ public sealed class MloEntity
 	public int Portal { get; set; } = -1;
 	/// <summary>Entity set index; -1 for base entities.</summary>
 	public int EntitySet { get; init; } = -1;
+	/// <summary>The passes of the picture that leave this object out, and the only ones that draw it (0 = no such limit).</summary>
+	public ushort LeftOutOf { get; init; }
+	public ushort OnlyIn { get; init; }
+	/// <summary>The pass one looks at; the others are shadows, reflections, mirrors and bounced light.</summary>
+	public const ushort MainPass = 64;
+	/// <summary>A simple copy of a room for shadows, reflections and bounced light, which the game's camera never shows.</summary>
+	public bool Unseen => (LeftOutOf & MainPass) != 0 || (OnlyIn != 0 && (OnlyIn & MainPass) == 0);
 }
 
 public sealed class MloRoom
@@ -106,7 +113,8 @@ public static class MloDecoder
 		FloorId = 0x8264e631, ExtVisDepth = 0x20f3d23e, Attached = 0x8e05312c,
 		PortalId = 0x1b60404d, RoomFrom = 0xf470d2fd, RoomTo = 0x9b649621, MirrorPriority = 0x46a92719, Opacity = 0xd9394f28,
 		AudioOcclusion = 0x4131e934, Corners = 0x4f42aeb3, Locations = 0xddfc2211,
-		EntPosition = 0x01166164, EntRotation = 0x77dd4010, EntArchetype = 0xa023a02c, EntAsset = 0xc8a7b90a;
+		EntPosition = 0x01166164, EntRotation = 0x77dd4010, EntArchetype = 0xa023a02c, EntAsset = 0xc8a7b90a,
+		EntLeftOut = 0xd66fe9a8, EntOnly = 0xb8930b1e;
 
 	/// <summary>True when the resource defines the interior archetype struct and holds at least one.</summary>
 	public static bool HasMlo(Meta7a meta) => meta.Structs.ContainsKey(ArchetypeStruct) && meta.Objects(ArchetypeStruct).Count > 0;
@@ -125,6 +133,7 @@ public static class MloDecoder
 		int Size(uint st) => meta.Structs.TryGetValue(st, out var sd) ? (int)sd.Size : 0;
 		Vector3 V3(int p) => new(r.F32(p), r.F32(p + 4), r.F32(p + 8));
 		uint U32(int o, uint st, uint m) => Off(st, m) is var x and >= 0 ? r.U32(o + x) : 0;
+		ushort U16(int o, uint m) => Off(EntityStruct, m) is var x and >= 0 ? r.U16(o + x) : (ushort)0;
 		float F32(int o, uint st, uint m) => Off(st, m) is var x and >= 0 ? r.F32(o + x) : 0;
 		Vector3 Vec(int o, uint st, uint m) => Off(st, m) is var x and >= 0 ? V3(o + x) : Vector3.Zero;
 		(int Base, int Count) Arr(int o, uint st, uint m)
@@ -157,6 +166,8 @@ public static class MloDecoder
 				Rotation = q,
 				Flags = U32(eo, EntityStruct, Flags),
 				EntitySet = set,
+				LeftOutOf = U16(eo, EntLeftOut),
+				OnlyIn = U16(eo, EntOnly),
 			};
 		}
 

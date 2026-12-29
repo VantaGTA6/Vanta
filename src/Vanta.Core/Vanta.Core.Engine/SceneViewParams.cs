@@ -21,4 +21,7 @@ public struct SceneViewParams
 	public int SampleQuality;
 
 	public bool PostProcessing;
+
+	/// <summary>The camera is inside a room: the sky does not light what it sees.</summary>
+	public bool Indoors;
 }
