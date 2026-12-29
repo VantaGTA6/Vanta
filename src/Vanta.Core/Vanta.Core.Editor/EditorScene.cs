@@ -15,6 +15,7 @@ namespace Vanta.Core.Editor;
 public class EditorScene : Scene
 {
 	public event Action<bool> MapSaveRequested;
+	public event Action MapPlacesRequested;
 
 	public string[] AvailableSelectionModes;
 
@@ -234,6 +235,7 @@ public class EditorScene : Scene
 		inputMan.RegisterKeyShortcut("DeleteSelected", Delete, InputKeys.Delete, InputKeys.None);
 		inputMan.RegisterKeyShortcut("FrameSelection", () => Invoke(() => FrameSelection()), InputKeys.Home, InputKeys.None);
 		inputMan.RegisterKeyShortcut("DropSelection", () => Invoke(() => DropSelectionToGround()), InputKeys.End, InputKeys.None);
+		inputMan.RegisterKeyShortcut("MapPlaces", () => MapPlacesRequested?.Invoke(), InputKeys.G, InputKeys.Control);
 		inputMan.RegisterKeyShortcut("Save", () => SaveProject(), InputKeys.S, InputKeys.Control);
 		inputMan.RegisterKeyShortcut("SaveAll", () => SaveProject(saveAll: true), InputKeys.S, InputKeys.Shift | InputKeys.Control);
 	}
@@ -932,6 +934,29 @@ public class EditorScene : Scene
 		camera.TargetRotation = camera.CurrentRotation = new Vector3(heading, EditorFraming.DownAngle, 0f);
 		camera.Update(0f);
 		return position;
+	}
+
+	/// <summary>The camera as it is now, or null when there is none to move.</summary>
+	public CameraView? GetView() => CurrentPlayer is { Mode: PlayerMode.Editor, Camera: { } camera } player
+		? new CameraView(player.Position, new Vector2(camera.TargetRotation.X, camera.TargetRotation.Y)) : null;
+
+	public bool SetView(CameraView view)
+	{
+		if (CurrentPlayer is not { Mode: PlayerMode.Editor } player || player.Camera is not { IsMapView: false, IsOrthographic: false } camera)
+			return false;
+		player.TeleportTo(view.Position);
+		camera.TargetRotation = camera.CurrentRotation = new Vector3(view.Rotation, 0f);
+		camera.Update(0f);
+		return true;
+	}
+
+	/// <summary>Puts the camera at a point, level, looking along a direction of the world.</summary>
+	public bool SetView(Vector3 position, Vector3 direction)
+	{
+		if (CurrentPlayer is not { } player)
+			return false;
+		var local = Vector3.Transform(direction, Quaternion.Inverse(player.Orientation));
+		return SetView(new CameraView(position, new Vector2(EditorFraming.Heading(local), 0f)));
 	}
 
 	/// <summary>Shows the selected objects. Returns false when nothing is selected.</summary>

@@ -333,7 +333,7 @@ public partial class GTA6Map : IMapEditorToolsSession
 		if (!ReferenceEquals(state, token.State))
 			throw new InvalidOperationException("O projeto mudou depois da prévia. Abra a importação de novo.");
 		var placements = state.Placements.ToBuilder();
-		var originals = state.Originals.ToBuilder();
+		var originals = OriginalsOf(state).ToBuilder();
 		foreach (var change in token.Diff.Changes)
 		{
 			var target = change.After ?? change.Before with { Deleted = true };

@@ -128,10 +128,14 @@ Open `Vanta.exe` with the world loaded in edit mode and use the **Mapa** [Map] m
 Portuguese ones, with the English ones in brackets.
 
 1. **Mapa → Novo projeto** [New project], or **Abrir projeto…** [Open project] for a `.vanta-map.json` file.
-2. With the **Entity** tool, select an object and use the viewport gizmos to move, rotate and scale it.
-3. **Mapa → Adicionar objeto…** [Add object] searches archetypes by name or model id and places the object in front
+2. **Mapa → Ir para…** [Go to] or **Ctrl+G** takes the camera to an interior, a mission scene, a place you saved or pasted
+   coordinates. The search also reads the names of the rooms: "bank" stops inside the bank.
+3. Right-click an object to select it and use the viewport gizmos to move, rotate and scale it.
+4. **Mapa → Adicionar objeto…** [Add object] searches archetypes by name or model id and places the object in front
    of the camera. Copy, paste, duplicate, delete, undo and redo are in the same menu.
-4. **Mapa → Salvar projeto** [Save project] or **Ctrl+S**. An asterisk in the menu marks unsaved changes.
+5. **Mapa → Alterações do projeto…** [Project changes] lists what was added, moved or deleted, takes you to each one and
+   puts back only the ones you choose.
+6. **Mapa → Salvar projeto** [Save project] or **Ctrl+S**. An asterisk in the menu marks unsaved changes.
 
 A project stores your changes on top of the base map version it was created with, so open it with that version.
 Direct editing covers individual HD entities; batched instances, MLO interior parts and aggregated LOD models

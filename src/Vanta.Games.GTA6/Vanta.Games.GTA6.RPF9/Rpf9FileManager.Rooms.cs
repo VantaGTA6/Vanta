@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using System.Threading.Tasks;
 using Vanta.Core.Engine;
 using Vanta.Games.GTA6.Integration.Anim;
@@ -23,6 +24,21 @@ public partial class Rpf9FileManager
 	{
 		if (string.IsNullOrEmpty(building.InteriorFile)) return Array.Empty<IndoorSpace>();
 		return InteriorFile(building.InteriorFile).FirstOrDefault(m => m.NameHash == building.Archetype) is { } mlo ? Rooms(mlo, building.Position, building.RotationWorld) : Array.Empty<IndoorSpace>();
+	}
+
+	/// <summary>What the rooms of a building are called; codes without a known word among them. Slow the first time.</summary>
+	public IEnumerable<string> RoomNamesOf(InteriorInstance building) => string.IsNullOrEmpty(building.InteriorFile) ? Array.Empty<string>()
+		: InteriorFile(building.InteriorFile).FirstOrDefault(m => m.NameHash == building.Archetype)?.Rooms.Where(r => !r.IsLimbo).Select(r => r.Name) ?? Array.Empty<string>();
+
+	/// <summary>The mission scenes whose place in the world is known.</summary>
+	public IReadOnlyList<(string Name, Vector3 Position)> ScenePlaces(CancellationToken cancel)
+	{
+		lock (sceneryLock)
+		{
+			var places = CutscenePlaceList(cancel);
+			return ListCutscenes().Select(c => (c.Name, Place: CutscenePlaces.Find(places, c.Name))).Where(c => c.Place != null)
+				.Select(c => (c.Name, c.Place!.Value.Translation)).ToList();
+		}
 	}
 
 	/// <summary>The objects of an interior file that the game's camera never shows, by their place in the file.</summary>

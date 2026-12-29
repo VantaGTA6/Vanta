@@ -28,6 +28,7 @@ public partial class MainForm
 	private bool mapStatusPending;
 	private bool mapCommandRunning;
 	private bool mapCloseApproved;
+	private IMapEditSession mapSelectReady;
 
 	private sealed record MapEditorState(IMapEditSession Session, string ProjectPath, bool IsDirty,
 		bool IsEditing, bool CanEditSelection, bool CanPaste, bool CanUndo, bool CanRedo,
@@ -126,6 +127,13 @@ public partial class MainForm
 		var scene = Core.SceneMan.MainScene;
 		bool editing = scene != null && !scene.DontRender && editor.CurrentScene == scene &&
 			editor.CurrentPlayer?.Mode == PlayerMode.Editor;
+		// A map opens ready to select: otherwise a click on an object does nothing until the arrow of the toolbar is found.
+		if (editing && !ReferenceEquals(mapSelectReady, session))
+		{
+			mapSelectReady = session;
+			if (editor.CurrentTool == null)
+				editor.SetSelectEnabled(true);
+		}
 		var selection = editor.CurrentSelection?.Items;
 		bool canEditSelection = selection is { Length: > 0 } && selection.All(item =>
 			item.Type == EditorSelectionType.Entity && item.Entity is { EditorLocked: false } entity

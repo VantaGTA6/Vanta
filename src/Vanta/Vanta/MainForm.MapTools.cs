@@ -41,6 +41,7 @@ public partial class MainForm
 		mapCopyText = AddMapCommand("Copiar seleção como texto", CopyMapSceneTextAsync);
 		AddMapCommand("Colar texto na frente da câmera", state => PasteMapSceneTextAsync(state, atCamera: true));
 		AddMapCommand("Colar texto na posição original", state => PasteMapSceneTextAsync(state, atCamera: false));
+		InitializeMapPlacesMenu();
 		AddMapCommand("Onde está… (buscar placements)", FindMapPlacementsAsync);
 		mapFrame = AddMapCommand("Enquadrar seleção", state => OnMapEditorThreadAsync(editor => editor.FrameSelection()));
 		mapFrame.ShortcutKeyDisplayString = "Home";

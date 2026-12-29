@@ -20,6 +20,9 @@ public static class EditorFraming
 		return Math.Clamp(radius * 1.25f / MathF.Sin(half), MinDistance, MaxDistance);
 	}
 
+	/// <summary>The heading of a camera that looks along a direction, in the space of <see cref="Back"/>.</summary>
+	public static float Heading(Vector3 forward) => MathF.Atan2(-forward.X, forward.Z);
+
 	/// <summary>Direction from the object to the camera for a camera rotation, as <see cref="Engine.Camera"/> reads it.</summary>
 	public static Vector3 Back(float heading, float down) =>
 		new(MathF.Sin(heading) * MathF.Cos(down), MathF.Sin(down), -MathF.Cos(heading) * MathF.Cos(down));
