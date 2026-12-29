@@ -39,12 +39,29 @@ Actual application captures from the Vanta community showcase.
 
 **More from Vanta** · [Natives](https://github.com/VantaGTA6/natives) · [Database](https://github.com/VantaGTA6/database) · [Zombies](https://github.com/VantaGTA6/zombies)
 
+## What the Explorer shows
+
+The side bar has one section for each kind of content. Everything is read from your copy of the game.
+
+| Section | What you can do |
+|---|---|
+| Files | browse the archives, search (`type:model size:>1mb`), preview, export models to GLB and textures to PNG or DDS |
+| Characters, Vehicles, Weapons | see them assembled, change clothes, hair, parts and paint, export |
+| Interiors, Collision | rooms, portals and furniture sets; collision and navigation of the map |
+| Animations, Cutscenes | play clips on a model; play whole cutscenes with cast, faces, cameras, scenery, sound and subtitles |
+| Particles | play and inspect the effects |
+| Audio | find what is said in the missions by its text, character or mission, listen and save it; every sound by audio bank |
+| Videos | list them and save them as Bink 2 (Vanta does not play them) |
+| Textures, Text, Scripts, Metadata | open, inspect and export |
+
+Both apps are in English and Portuguese, light or dark (the theme button, top right).
+
 ## What is in this repository
 
 | Path | What it is |
 |---|---|
 | `src/Vanta` | `Vanta.exe`, the World Editor: 3D viewer and map editor |
-| `src/Vanta.Explorer` | `Vanta.Explorer.exe`, the archive explorer with **Exportar para Blender** (export to Blender) |
+| `src/Vanta.Explorer` | `Vanta.Explorer.exe`, the archive explorer with export to Blender |
 | `src/Vanta.Core`, `src/Vanta.Forms*` | engine, renderer (Direct3D 11), physics (BepuPhysics2) and UI |
 | `src/Vanta.Games.GTA6` | GTA VI formats: RPF9, resources, textures (BCPack), meshes, skeletons, map, materials |
 | `src/Vanta.Games.GTA6.Integration.Tests` | xUnit tests |
@@ -107,8 +124,8 @@ Format notes are in [`docs/formats`](docs/formats/README.md).
 
 ## Map editor
 
-The app menus are in Portuguese for now; English glosses are in brackets. Open `Vanta.exe` with the world loaded
-in edit mode and use the **Mapa** [Map] menu.
+Open `Vanta.exe` with the world loaded in edit mode and use the **Mapa** [Map] menu. The names below are the
+Portuguese ones, with the English ones in brackets.
 
 1. **Mapa → Novo projeto** [New project], or **Abrir projeto…** [Open project] for a `.vanta-map.json` file.
 2. With the **Entity** tool, select an object and use the viewport gizmos to move, rotate and scale it.
@@ -184,6 +201,9 @@ modelos, texturas, materiais, animações e física, edita o mapa e exporta para
 
 - O repositório não contém arquivos do jogo. Use a sua própria cópia e nunca publique arquivos do jogo, dumps ou
   dados extraídos deles em issues, PRs ou releases.
+- O Explorer mostra personagens, veículos, armas, interiores, colisão, animações, cenas completas (com som e
+  legendas), partículas, falas das missões com o texto, vídeos, texturas, textos, scripts e metadados. Em português ou
+  inglês, no tema claro ou escuro.
 - Compile com `dotnet build src\Vanta\Vanta.csproj` (requer Windows x64 e .NET 10 SDK). Na primeira execução uma
   janela pede a pasta do jogo; clique em **Build index** uma vez (o índice fica em `%LOCALAPPDATA%\Vanta`). Uma
   pasta de dumps importados é opcional. Abra a janela de novo com `--setup`.
