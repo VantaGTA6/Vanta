@@ -131,6 +131,12 @@ public sealed class SurfaceColours
             {
                 if (_textures?.Invoke(painted) is { } t) { o[g.Name] = t; continue; }
             }
+            if (PedLook.IsAnimal(part.Drawable) && Stored(own) && !IsSrgb(own) && part.Tint is { Rows.Length: >= 3 } coat
+                && uint.TryParse(coat.Palette, System.Globalization.NumberStyles.HexNumber, null, out var ch) && _palette?.Invoke(ch) is { } fur && Coat(own, fur, ch, coat.Rows) is { } painting)
+            {
+                o[g.Name] = painting;
+                continue;
+            }
             // a painted (sRGB) base picture is the colour; a linear one (watches, rings) is a shade map with masks in R and B
             bool ownShade = !eyes && part.Slot != "head" && !part.Slot.StartsWith("body", StringComparison.Ordinal) && !Placeholder(own) && !IsSrgb(own);
             if (Stored(own) && !ownShade) continue;
@@ -262,6 +268,34 @@ public sealed class SurfaceColours
         var rgba = PedTint.Bake(s.Rgba, (pal, row));
         if (alpha) for (int i = 3; i < rgba.Length; i += 4) rgba[i] = s.Rgba[i];
         return _baked[key] = Make(key, new Pixels(s.W, s.H, rgba));
+    }
+
+    /// <summary>The coat of an animal, whose base picture is no colour but a tone (G) and where the second (R) and third (B) colours go.</summary>
+    Texture? Coat(ulong picture, Palette pal, uint palette, byte[] rows)
+    {
+        string key = $"{picture:x16} coat {palette:x8} {rows[0]} {rows[1]} {rows[2]}";
+        if (_baked.TryGetValue(key, out var t)) return t;
+        return _baked[key] = Read(picture) is { } s ? Make(key, Coat(s, pal, rows)) : null;
+    }
+
+    public static Pixels Coat(Pixels picture, Palette pal, byte[] rows)
+    {
+        // 255 = a colour the coat does not have
+        var ramps = rows.Take(3).Select(row => row == 255 ? null : Enumerable.Range(0, 256).Select(v => pal.Sample(row, (byte)v)).ToArray()).ToArray();
+        var o = new byte[picture.Rgba.Length];
+        for (int i = 0; i + 3 < o.Length; i += 4)
+        {
+            byte tone = picture.Rgba[i + 1];
+            for (int k = 0; k < 3; k++)
+            {
+                float c = ramps[0]?[tone][k] ?? tone;
+                if (ramps[1] is { } second) c += (second[tone][k] - c) * picture.Rgba[i] / 255f;
+                if (ramps[2] is { } third) c += (third[tone][k] - c) * picture.Rgba[i + 2] / 255f;
+                o[i + k] = (byte)MathF.Round(c);
+            }
+            o[i + 3] = 255;
+        }
+        return new Pixels(picture.W, picture.H, o);
     }
 
     static Texture Make(string name, Pixels p)

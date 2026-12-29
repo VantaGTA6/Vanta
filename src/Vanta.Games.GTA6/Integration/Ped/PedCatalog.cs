@@ -25,7 +25,7 @@ public sealed record PedCatalogEntry(string Model, PedGroup Group, bool HasOutfi
 /// <summary>
 /// The list of native peds: model names come from the drawable names of packs.rpf (`&lt;model&gt;_head_&lt;fit&gt;_...`
 /// and the other parts that carry the model prefix), joined with the game's outfit list (<c>ped_models.json</c>)
-/// by joaat when it is available. Pure: no archive access, so it is testable offline.
+/// by joaat when it is available. The parts of an animal have no body fit: its model ends in the sex and a number. Pure: no archive access, so it is testable offline.
 /// </summary>
 public static class PedCatalog
 {
@@ -38,6 +38,12 @@ public static class PedCatalog
         int dot = name.IndexOf('.');
         if (dot > 0) name = name[..dot];
         var t = name.Split('_');
+        if (PedLook.IsAnimal(name))
+        {
+            // <kind>_<animal>_<m|f>_<number>, then the part: crm_dog_boxer_m_00_fur_head_00
+            int sex = Array.FindIndex(t, 1, x => x is "m" or "f");
+            return sex > 1 && sex + 1 < t.Length && t[sex + 1].Length == 2 && t[sex + 1].All(char.IsAsciiDigit) ? string.Join("_", t[..(sex + 2)]) : null;
+        }
         int fit = Array.FindIndex(t, PedLook.IsFit);
         if (fit >= 2)
         {

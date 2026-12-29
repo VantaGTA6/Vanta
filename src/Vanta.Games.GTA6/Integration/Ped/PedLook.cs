@@ -154,6 +154,7 @@ public static class PedLook
     /// <summary>Slot de outfit de um drawable de ped.</summary>
     public static string SlotOfDrawable(string name)
     {
+        if (AnimalKind(name) is { } animal) return AnimalSlot(name[animal.Length..]);
         var w = ItemWord(name);
         if (w == "head") return name.Contains("_eyes") ? "eyes" : "head";
         if (w == "hand") return "body upper";
@@ -163,6 +164,22 @@ public static class PedLook
         foreach (var (p, s) in new[] { ("swimsuit", "full"), ("bodysuit", "full"), ("lingeriebodysuit", "full"), ("basebottoms", "bottom"), ("basetops", "top") })
             if (w.StartsWith(p, StringComparison.Ordinal)) return s;
         return SlotWord(w);
+    }
+
+    /// <summary>What animal a name is about, whatever its number: <c>crr_alligator_american_m_02</c> is <c>crr_alligator_american_m</c>. Null when it is none.</summary>
+    public static string? AnimalKind(string name)
+    {
+        if (!IsAnimal(name)) return null;
+        var t = name.Split('_');
+        int sex = Array.FindIndex(t, 2, x => x is "m" or "f");
+        return sex > 0 ? string.Join("_", t[..(sex + 1)]) : null;
+    }
+
+    /// <summary>The part of an animal, from the end of its name: <c>_fur_body_short_00</c> is "fur body", <c>_collar_06_salon</c> is "collar".</summary>
+    static string AnimalSlot(string part)
+    {
+        var words = part.Split('_', StringSplitOptions.RemoveEmptyEntries).SkipWhile(w => char.IsAsciiDigit(w[0])).TakeWhile(w => !char.IsAsciiDigit(w[0])).ToArray();
+        return words.Length == 0 ? "body" : words[0] is "fur" or "ribbon" ? string.Join(' ', words.Take(2)) : string.Join(' ', words);
     }
 
     static readonly string[] GarmentWords = { "shirts", "tshirts", "tanktops", "hoodies", "jackets", "pants", "shorts", "skirts", "dresses", "shoes", "boots" };
@@ -270,7 +287,7 @@ public static class PedLook
             flat.Add((o, vs));
         }
         if (flat.Count == 0) throw new InvalidOperationException($"none of the {listed.Count} outfits of {model} is in its wardrobe resource");
-        string? selfHead = drawables.Where(n => n.StartsWith($"{model}_head_", StringComparison.Ordinal) && !n.Contains("_eye") && !n.Contains("_earring")).OrderBy(n => n, StringComparer.Ordinal).FirstOrDefault();
+        string? selfHead = drawables.Where(n => n.StartsWith($"{model}_head_", StringComparison.Ordinal) && !n.Contains("_eye") && !n.Contains("_earring") && SlotOfDrawable(n) == "head").OrderBy(n => n, StringComparer.Ordinal).FirstOrDefault();
         fit ??= selfHead?.Split('_').FirstOrDefault(IsFit);
 
         var outfits = new List<LookOutfit>();
@@ -291,7 +308,7 @@ public static class PedLook
                     (string, string)? Own()
                     {
                         if (p.Guid is null || !ulong.TryParse(p.Guid, System.Globalization.NumberStyles.HexNumber, null, out var g) || !byGuid.TryGetValue(g, out var n)) return null;
-                        return SlotOfDrawable(n) != "head" && !n.EndsWith("_fp") && !n.Contains("_fp_") ? (n, "asset id (name)") : null;
+                        return (IsAnimal(n) || SlotOfDrawable(n) != "head") && !n.EndsWith("_fp") && !n.Contains("_fp_") ? (n, "asset id (name)") : null;
                     }
                     (string, string)? ByAsset() => p.Guid is not null && assets?.Pick(p.Guid, fit, Exists) is string d ? (d, "asset id") : null;
                     var found = Own() ?? Choose(p, fit, Exists) ?? ByAsset();
@@ -355,7 +372,16 @@ public static class PedLook
                 BodyShape = bodyShape, Parts = parts, StrandColours = strandColours, Unresolved = unresolved, NotShown = notShown, Variations = vs.Select(v => v.Id).ToList(),
             });
         }
+        if (IsAnimal(model)) LendCoats(outfits);
         return DressedFirst(new Look { Model = model, Resource = $"packs.rpf@{resource:x}", Fit = fit, Outfits = outfits });
+    }
+
+    /// <summary>Some outfits of an animal name no colour for its coat, and the coat alone is only a map of where each colour goes: they get the one of the next outfit that names it.</summary>
+    public static void LendCoats(IReadOnlyList<LookOutfit> outfits)
+    {
+        foreach (var part in outfits.SelectMany(o => o.Parts).Where(p => p.Tint is null).ToList())
+            if (outfits.SelectMany(o => o.Parts).FirstOrDefault(p => p.Drawable == part.Drawable && p.Tint is { OfAnotherOutfit: false })?.Tint is { } coat)
+                part.Tint = coat with { OfAnotherOutfit = true };
     }
 
     /// <summary>O primeiro outfit e um vestido quando ha algum: para ~20 personagens o primeiro listado so tem acessorios e pele.</summary>

@@ -235,17 +235,22 @@ public sealed partial class Gta6NativePedSession : NativePedSession
         !n.Contains("_cull") && !n.EndsWith("_fp", StringComparison.Ordinal) && !n.Contains("_fp_") && !n.Contains("_alt_")
         && !n.Contains("_eyecap") && !n.Contains("_eyelashes") && !n.Contains("tattooprojection") && !n.Contains("_undertshirt") && !n.Contains("hiddenpoly") && !n.Contains("eyecaps") && !n.StartsWith("slod_", StringComparison.Ordinal);
 
-    /// <summary>Drawables of the ped's body fit by outfit slot (names that carry the fit token).</summary>
+    /// <summary>What every animal has: these are changed, not added.</summary>
+    static readonly string[] AnimalBody = { "body", "head", "eye", "eyes", "teeth", "tongue", "gill" };
+
+    /// <summary>Drawables of the ped's body fit by outfit slot (names that carry the fit token); those of an animal are the ones made for its kind.</summary>
     Dictionary<string, List<string>> BySlot()
     {
         if (_bySlot != null) return _bySlot;
         var fit = _look.Fit;
         var d = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        if (fit != null)
+        // several animals wear the parts of the first of their kind
+        var animals = PedLook.IsAnimal(_look.Model) ? _components.Select(c => PedLook.AnimalKind(c.Part.Drawable)).Append(PedLook.AnimalKind(_look.Model)).OfType<string>().ToHashSet() : null;
+        if (fit != null || animals != null)
             foreach (var n in _loader.DrawableNames)
             {
                 var l = n.ToLowerInvariant();
-                if (!l.Split('_').Contains(fit) || !Pickable(l)) continue;
+                if (!(animals != null ? PedLook.AnimalKind(l) is { } kind && animals.Contains(kind) : l.Split('_').Contains(fit)) || !Pickable(l)) continue;
                 var slot = PedLook.SlotOfDrawable(l);
                 if (!d.TryGetValue(slot, out var list)) d[slot] = list = new();
                 list.Add(l);
@@ -267,7 +272,7 @@ public sealed partial class Gta6NativePedSession : NativePedSession
     }
 
     public override IReadOnlyList<string> Accessories() =>
-        AccessorySlots.SelectMany(s => BySlot().TryGetValue(s, out var l) ? l : new List<string>())
+        (PedLook.IsAnimal(_look.Model) ? BySlot().Keys.Except(AnimalBody).OrderBy(s => s, StringComparer.Ordinal) : AccessorySlots.AsEnumerable()).SelectMany(s => BySlot().TryGetValue(s, out var l) ? l : new List<string>())
             .Where(n => !_components.Any(c => c.Part.Drawable == n)).ToList();
 
     LookPart NewPart(string drawable, LookPart like)

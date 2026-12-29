@@ -325,6 +325,13 @@ public partial class PreviewForm : SceneForm
 		Follow(0f);
 	}
 
+	/// <summary>How far a model of these half sizes (width, length, height) has to be, seen from the front, for none of it to be cut off.</summary>
+	private float DistanceToFit(Vector3 half)
+	{
+		float up = MathF.Tan(Math.Clamp(Scene.Camera.TargetFieldOfView, 0.2f, 2.5f) / 2f), across = up * Math.Clamp(Scene.Camera.AspectRatio, 0.3f, 4f);
+		return half.Y + 1.08f * Math.Max(half.Z / up, half.X / across);
+	}
+
 	/// <summary>Clips turn a ped (a walk faces away, a cutscene any way): walk round to its face, and back for the next model.</summary>
 	private void FaceCamera(Skeleton skeleton)
 	{
@@ -622,7 +629,7 @@ public partial class PreviewForm : SceneForm
 		Editor.Select(default,add:false,addUndoStage:false);
 		Level.Clear();
 		Level.Name = gameArchiveFileInfo?.Name ?? "Level";
-		Vector3 position = Vector3.Zero;
+		Vector3 position = Vector3.Zero, half = Vector3.Zero;
 		float num = 0f;
 		string selmode = "Entity";
 		if (pcp?.Pieces != null)
@@ -656,6 +663,7 @@ public partial class PreviewForm : SceneForm
 					{
 						position = value.BoundingSphere.Center * value.MetersPerUnit;
 						num = num2;
+						half = value.BoundingBox.Size * (0.5f * value.MetersPerUnit);
 					}
 				}
 			}
@@ -682,6 +690,7 @@ public partial class PreviewForm : SceneForm
 		}
 		Scene.Camera.FollowEntity.Position = position;
 		float frameDistance = num * ((localPedPack != null && ReferenceEquals(localPedPack, pcp)) ? 2.8f : 1.6f);
+		frameDistance = Math.Max(frameDistance, DistanceToFit(half));
 		Scene.Camera.TargetDistance = frameDistance;
 		Scene.Camera.CurrentDistance = frameDistance;
 		FaceCamera(previewAnimator?.Target?.Skeleton);

@@ -317,7 +317,7 @@ public static class PedAssembler
                     + (noRegions > 0 ? $"; {noRegions} geometr{(noRegions == 1 ? "y has" : "ies have")} no region stream" : ""));
             if (underShape > 0) notes.Add($"no layer data: {underShape} triangle(s) under the garments over it are not drawn (by shape)");
             if (c.Part.Skins.Count > 0) notes.Add($"{c.Part.Skins.Count} skin texture set(s) listed (the first painted one is the colour)");
-            if (c.Part.Tint is { } pt) notes.Add($"wardrobe tint {pt.Spec}{(pt.PaletteName is null ? "" : $" ({pt.PaletteName})")}");
+            if (c.Part.Tint is { } pt) notes.Add($"wardrobe tint {pt.Spec}{(pt.PaletteName is null ? "" : $" ({pt.PaletteName})")}{(pt.OfAnotherOutfit ? ", of another outfit: this one names none" : "")}");
             res.Parts.Add(new PedAssemblyPartReport(d.Name, c.Part.Slot, c.Evidence, c.EvidenceText, geoms.Count, verts, tris,
                 own?.Count ?? 0, added, unresolved, c.TintRow, tintRows, notes) { HiddenTriangles = hidden + underShape });
             if (unresolved > 0) res.Warnings.Add($"{d.Name}: {unresolved} vertex influence(s) name a bone that is in no skeleton (dropped; weight given to the largest kept influence)");

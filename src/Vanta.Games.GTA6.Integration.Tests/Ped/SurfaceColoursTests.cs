@@ -78,6 +78,30 @@ public class SurfaceColoursTests
     }
 
     [Fact]
+    public void Coat_TakesTheToneFromGreen_AndPutsTheOtherColoursWhereRedAndBlueSay()
+    {
+        // three rows of one colour each: 10, 20 and 30
+        var pal = new Palette { W = 64, H = 3, Rgba = Enumerable.Range(0, 3).SelectMany(y => Enumerable.Range(0, 64).SelectMany(_ => new byte[] { (byte)(10 * (y + 1)), 0, 0, 255 })).ToArray() };
+        var map = new SurfaceColours.Pixels(4, 1, new byte[] { 0, 90, 0, 0, 255, 90, 0, 0, 0, 90, 255, 0, 51, 90, 0, 0 });
+        byte[] Red(params byte[] rows) => SurfaceColours.Coat(map, pal, rows).Rgba.Where((_, i) => i % 4 == 0).ToArray();
+        Assert.Equal(new byte[] { 10, 20, 30, 12 }, Red(0, 1, 2));
+        Assert.Equal(new byte[] { 10, 10, 30, 10 }, Red(0, 255, 2)); // 255: no such colour
+    }
+
+    [Fact]
+    public void LendCoats_OnlyToTheSamePartWithoutAColour()
+    {
+        var tint = new PartTint("c1713805:1.2.3", "c1713805", null, new byte[] { 1, 2, 3 }, "", false);
+        LookOutfit Of(params LookPart[] parts) => new() { Parts = parts.ToList() };
+        var outfits = new[] { Of(new LookPart { Drawable = "a_body" }, new LookPart { Drawable = "a_eye" }), Of(new LookPart { Drawable = "a_body", Tint = tint }) };
+        PedLook.LendCoats(outfits);
+        Assert.Equal(tint.Spec, outfits[0].Parts[0].Tint!.Spec);
+        Assert.True(outfits[0].Parts[0].Tint!.OfAnotherOutfit);
+        Assert.Null(outfits[0].Parts[1].Tint);
+        Assert.False(outfits[1].Parts[0].Tint!.OfAnotherOutfit);
+    }
+
+    [Fact]
     public void Split_OneColour_ReturnsTheGeometryItself()
     {
         var g = Quads(1, 1);

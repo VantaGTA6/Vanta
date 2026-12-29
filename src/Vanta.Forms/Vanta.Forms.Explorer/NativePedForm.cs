@@ -21,12 +21,14 @@ public sealed class NativePedForm : Form
     readonly INativePedProvider _provider;
     readonly FileManager _manager;
     IReadOnlyList<NativePedListItem> _all = Array.Empty<NativePedListItem>();
+    List<string> _groups = new();
     NativePedSession _session;
     PreviewForm _preview;
     bool _busy, _filling, _rebuildPending;
     string _failed;
     (GameArchiveFileInfo Dictionary, int Clip, string Label)? _clip;
 
+    readonly ComboBox _group = new() { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList };
     readonly TextBox _search = new() { Dock = DockStyle.Top, PlaceholderText = "Search peds (every word must match: name or group)" };
     readonly ListView _list = new ThemeListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false };
     readonly ComboBox _outfit = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 330 };
@@ -73,6 +75,7 @@ public sealed class NativePedForm : Form
         var left = new Panel { Dock = DockStyle.Fill };
         left.Controls.Add(_list);
         left.Controls.Add(_search);
+        left.Controls.Add(_group);
 
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(2) };
         bar.Controls.AddRange(new Control[]
@@ -136,6 +139,7 @@ public sealed class NativePedForm : Form
 
         Lang.FollowMessages(_report, report: true);
         _search.TextChanged += (_, _) => FillList();
+        _group.SelectedIndexChanged += (_, _) => FillList();
         _list.SelectedIndexChanged += async (_, _) => await OpenSelected();
         _outfit.SelectedIndexChanged += (_, _) => { if (!_filling && _session != null && _outfit.SelectedIndex >= 0) { _session.Outfit = _outfit.SelectedIndex; FillParts(); Changed(); } };
         _parts.CurrentCellDirtyStateChanged += (_, _) => { if (_parts.IsCurrentCellDirty && _parts.CurrentCell is DataGridViewCheckBoxCell or DataGridViewComboBoxCell) _parts.CommitEdit(DataGridViewDataErrorContexts.Commit); };
@@ -181,7 +185,7 @@ public sealed class NativePedForm : Form
             var why = _provider.NativePedsUnavailableReason;
             if (why != null) return (Action)(() => { _status.Text = "Native peds unavailable: " + why; _report.Text = why; });
             var list = _provider.ListNativePeds();
-            return () => { _all = list; FillList(); _status.Text = $"{list.Count} native peds"; };
+            return () => { _all = list; FillGroups(); _status.Text = $"{list.Count} native peds"; };
         });
     }
 
@@ -191,10 +195,22 @@ public sealed class NativePedForm : Form
         base.OnFormClosed(e);
     }
 
+    /// <summary>The kinds of character of the list, each with how many there are; the first entry is all of them.</summary>
+    void FillGroups()
+    {
+        _groups = _all.Select(p => p.Group).Distinct().ToList();
+        _group.Items.Clear();
+        _group.Items.Add($"{Lang.T("All characters")} ({_all.Count})");
+        foreach (string group in _groups) _group.Items.Add($"{Lang.T(group)} ({_all.Count(p => p.Group == group)})");
+        _group.SelectedIndex = 0;
+    }
+
     void FillList()
     {
+        string only = _group.SelectedIndex > 0 ? _groups[_group.SelectedIndex - 1] : null;
         var words = (_search.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var hits = _all.Where(p => words.All(w => p.Model.Contains(w, StringComparison.OrdinalIgnoreCase) || p.Group.Contains(w, StringComparison.OrdinalIgnoreCase)));
+        var hits = _all.Where(p => (only == null || p.Group == only) && words.All(w => p.Model.Contains(w, StringComparison.OrdinalIgnoreCase)
+            || p.Group.Contains(w, StringComparison.OrdinalIgnoreCase) || Lang.T(p.Group).Contains(w, StringComparison.OrdinalIgnoreCase)));
         _list.BeginUpdate();
         _list.Items.Clear();
         foreach (var p in hits)

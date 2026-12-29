@@ -225,6 +225,14 @@ public class PedCatalogTests
         Assert.Null(PedCatalog.ModelOf("braceletchain_fr1_004_small_ws00_full")); // shared clothing, no model
         Assert.Null(PedCatalog.ModelOf("char_head_fr1_000"));
         Assert.Null(PedCatalog.ModelOf("prop_bin_01"));
+        // the parts of an animal have no body fit
+        Assert.Equal("crm_dog_boxer_m_00", PedCatalog.ModelOf("crm_dog_boxer_m_00_fur_head_00"));
+        Assert.Equal("crr_snake_corn_m_00", PedCatalog.ModelOf("crr_snake_corn_m_00_body_00"));
+        Assert.Null(PedCatalog.ModelOf("crm_dog_collar_00"));
+        Assert.Equal("fur head", PedLook.SlotOfDrawable("crm_dog_boxer_m_00_fur_head_blood_00"));
+        Assert.Equal("collar", PedLook.SlotOfDrawable("crm_dog_poodlestandard_m_00_collar_06_salon"));
+        Assert.Equal("head", PedLook.SlotOfDrawable("crm_cat_shorthairamerican_m_head_12_discoaf"));
+        Assert.Equal("body", PedLook.SlotOfDrawable("crr_snake_corn_m_00_body_00"));
     }
 
     [Fact]

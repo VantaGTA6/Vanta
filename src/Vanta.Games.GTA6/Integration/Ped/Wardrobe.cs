@@ -8,7 +8,11 @@ namespace Vanta.Games.GTA6.Integration.Ped;
 
 // Sem os presets de sujeira (XML de common.rpf).
 
-public sealed record PartTint(string Spec, string Palette, string? PaletteName, byte[] Rows, string FromItem, bool DefaultPalette);
+public sealed record PartTint(string Spec, string Palette, string? PaletteName, byte[] Rows, string FromItem, bool DefaultPalette)
+{
+    /// <summary>The item itself names no colour: this one is of another outfit of the same animal.</summary>
+    public bool OfAnotherOutfit { get; init; }
+}
 
 /// <summary>Uma peca (item do guarda-roupa) de uma variacao.</summary>
 public sealed class Part
