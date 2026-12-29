@@ -95,7 +95,7 @@ public partial class PreviewForm
 	public static string SubtitleText(CutsceneSubtitle line, bool portuguese)
 	{
 		string text = (portuguese ? line.Portuguese ?? line.English : line.English ?? line.Portuguese) ?? "";
-		return string.IsNullOrEmpty(line.Speaker) ? text : $"{char.ToUpperInvariant(line.Speaker[0])}{line.Speaker[1..].Replace('_', ' ')}: {text}";
+		return string.IsNullOrEmpty(line.Speaker) ? text : $"{SpeechText.Name(line.Speaker)}: {text}";
 	}
 
 	private ToolStripButton sceneSound;

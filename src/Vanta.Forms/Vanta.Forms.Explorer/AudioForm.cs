@@ -5,6 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Media;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Vanta.Core.Engine;
@@ -16,6 +17,7 @@ namespace Vanta.Forms.Explorer;
 /// <summary>
 /// Audio panel: the sounds of an audio pack with codec, length and whether Vanta can decode them; play/stop, a waveform,
 /// and export (WAV, Ogg Opus, or the lossless/raw formats the game plugin offers for sounds it cannot decode).
+/// With <see cref="ShowSpeech"/> it also has what is said in the missions, to be found by its text.
 /// </summary>
 public class AudioForm : Form
 {
@@ -28,11 +30,24 @@ public class AudioForm : Form
 	readonly ToolStripButton _exportOgg = new ToolStripButton("Export Ogg...") { Enabled = false };
 	readonly ToolStripButton _exportOther = new ToolStripButton("Export other...") { Enabled = false };
 	readonly ToolStripButton _exportAll = new ToolStripButton("Export all...") { Enabled = false };
+	readonly ToolStripButton _cancel = new ToolStripButton("Cancel") { Visible = false };
+	readonly ToolStripButton _speechMode = new ToolStripButton("Speech") { ToolTipText = "What is said in the missions, with its text" };
+	readonly ToolStripButton _bankMode = new ToolStripButton("Banks") { ToolTipText = "Every sound of the game, by audio bank" };
+	readonly ToolStrip _tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden };
+	readonly SplitContainer _split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, FixedPanel = FixedPanel.Panel2 };
 	readonly ToolStripStatusLabel _status = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
-	readonly Timer _timer = new Timer { Interval = 40 };
+	readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer { Interval = 40 };
 	readonly Stopwatch _clock = new Stopwatch();
 	List<Audio> _audios = new List<Audio>();
 	AudioSamples _samples;
+	Audio _sound;
+	bool _playWhenReady;
+	ISpeechProvider _speech;
+	SpeechPanel _lines;
+	Splitter _bankSplitter;
+	SearchList _bankList;
+	string _bankStatus = "", _speechStatus = "";
+	CancellationTokenSource _reading, _exporting;
 	SoundPlayer _player;
 	MemoryStream _playing;
 	int _decodeId, _loadId;
@@ -59,10 +74,101 @@ public class AudioForm : Form
 				if (id == _loadId && !IsDisposed) _status.Text = $"{bank.Name}: {ex.Message}";
 			}
 		};
-		Controls.Add(new Splitter { Dock = DockStyle.Left, Width = 4 });
-		Controls.Add(list);
+		Controls.Add(_bankSplitter = new Splitter { Dock = DockStyle.Left, Width = 4 });
+		Controls.Add(_bankList = list);
 		Theme.Apply(this);
 		_status.Text = banks.Count > 0 ? $"{banks.Count} audio banks. Choose one on the left." : "No audio banks in the index. Open an audio bank (.awc).";
+	}
+
+	/// <summary>Adds the lines of the missions beside the banks, and opens on them.</summary>
+	public void ShowSpeech(ISpeechProvider provider)
+	{
+		_speech = provider;
+		_lines = new SpeechPanel { Visible = false };
+		_lines.SelectionChanged += SpeechChosen;
+		_lines.Activated += () => { if (_sound != null) Play(); else _playWhenReady = _lines.Selected is [{ HasSound: true }]; };
+		_lines.Filtered += () => { if (_lines.Total > 0) SetSpeechStatus($"{_lines.Shown.Count:N0} of {_lines.Total:N0} lines"); UpdateExports(); };
+		_split.Panel1.Controls.Add(_lines);
+		_tools.Items.Insert(0, _speechMode);
+		_tools.Items.Insert(1, _bankMode);
+		_tools.Items.Insert(2, new ToolStripSeparator());
+		_speechMode.Click += (_, _) => SetMode(true);
+		_bankMode.Click += (_, _) => SetMode(false);
+		Theme.Apply(this);
+		SetMode(true);
+	}
+
+	bool SpeechShown => _speechMode.Checked;
+
+	void SetMode(bool speech)
+	{
+		if (speech && !SpeechShown) _bankStatus = _status.Text;
+		_speechMode.Checked = speech;
+		_bankMode.Checked = !speech;
+		_lines.Visible = speech;
+		_list.Visible = !speech;
+		if (_bankList != null) _bankList.Visible = _bankSplitter.Visible = !speech;
+		_status.Text = speech ? _speechStatus : _bankStatus;
+		StopPlayback();
+		if (speech) { SpeechChosen(); ReadSpeech(); }
+		else SelectionChanged();
+	}
+
+	void SetSpeechStatus(string text)
+	{
+		_speechStatus = text;
+		if (SpeechShown) _status.Text = text;
+	}
+
+	async void ReadSpeech()
+	{
+		if (_reading != null || _lines.Total > 0) return;
+		_reading = new CancellationTokenSource();
+		var token = _reading.Token;
+		SetSpeechStatus("Reading what is said in the missions...");
+		string doing = null;
+		int percent = -1;
+		void Progress(string what, float part)
+		{
+			int now = (int)(part * 100f);
+			if (token.IsCancellationRequested || (what == doing && now == percent)) return;
+			(doing, percent) = (what, now);
+			try { BeginInvoke(() => { if (!IsDisposed && _lines.Total == 0) SetSpeechStatus($"{what} {now}%"); }); }
+			catch (InvalidOperationException) { } // the window is gone
+		}
+		try
+		{
+			var lines = await Task.Run(() => _speech.ReadSpeech(Progress, token), token);
+			if (!IsDisposed) _lines.SetLines(lines);
+		}
+		catch (OperationCanceledException) { }
+		catch (Exception ex) when (ex is not OutOfMemoryException) { if (!IsDisposed) SetSpeechStatus("Failed: " + ex.Message); }
+		_reading = null;
+	}
+
+	/// <summary>Reads the sound of the chosen line, away from the window.</summary>
+	async void SpeechChosen()
+	{
+		if (!SpeechShown) return;
+		var chosen = _lines.Selected;
+		var line = chosen.Count == 1 ? chosen[0] : null;
+		_playWhenReady = false;
+		ShowSound(null, line == null ? "" : line.HasSound ? "Decoding..." : "The files have no sound of its own for this line. What is said in a cutscene plays in Cutscenes.");
+		UpdateExports();
+		if (line is not { HasSound: true }) return;
+		int id = _decodeId;
+		try
+		{
+			var sound = await Task.Run(() => _speech.LoadSpeech(line));
+			if (IsDisposed || id != _decodeId) return;
+			bool play = _playWhenReady;
+			ShowSound(sound, sound == null ? "Could not decode" : null);
+			if (play) Play();
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			if (!IsDisposed && id == _decodeId) ShowSound(null, ex.Message);
+		}
 	}
 
 	public AudioForm(Func<string, AudioPack> openFile = null)
@@ -71,7 +177,7 @@ public class AudioForm : Form
 		Text = "Audio - Vanta Explorer";
 		Size = new Size(980, 620);
 		StartPosition = FormStartPosition.CenterParent;
-		var tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden };
+		var tools = _tools;
 		if (openFile != null)
 		{
 			var open = new ToolStripButton("Open...");
@@ -79,7 +185,7 @@ public class AudioForm : Form
 			tools.Items.Add(open);
 			tools.Items.Add(new ToolStripSeparator());
 		}
-		tools.Items.AddRange(new ToolStripItem[] { _play, _stop, new ToolStripSeparator(), _exportWav, _exportOgg, _exportOther, _exportAll });
+		tools.Items.AddRange(new ToolStripItem[] { _play, _stop, new ToolStripSeparator(), _exportWav, _exportOgg, _exportOther, _exportAll, _cancel });
 		_list.Columns.Add("Name", 300);
 		_list.Columns.Add("Codec", 130);
 		_list.Columns.Add("Ch", 40);
@@ -88,12 +194,13 @@ public class AudioForm : Form
 		_list.Columns.Add("Status", 340);
 		_list.SelectedIndexChanged += (_, _) => SelectionChanged();
 		_list.DoubleClick += (_, _) => Play();
-		var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 380 };
+		var split = _split;
 		split.Panel1.Controls.Add(_list);
 		split.Panel2.Controls.Add(_wave);
 		var bar = new StatusStrip();
 		bar.Items.Add(_status);
 		Controls.Add(split);
+		split.SplitterDistance = Math.Max(split.Panel1MinSize, split.Height - 150); // the drawing keeps its height, the list gets the rest
 		Controls.Add(tools);
 		Controls.Add(bar);
 		_play.Click += (_, _) => Play();
@@ -103,7 +210,8 @@ public class AudioForm : Form
 		_exportOther.Click += (_, _) => ExportSelected(null);
 		_exportAll.Click += (_, _) => ExportAll();
 		_timer.Tick += (_, _) => TickPlayhead();
-		FormClosed += (_, _) => StopPlayback();
+		_cancel.Click += (_, _) => _exporting?.Cancel();
+		FormClosed += (_, _) => { StopPlayback(); _reading?.Cancel(); _exporting?.Cancel(); };
 		Theme.Apply(this);
 		_status.Text = openFile != null ? "Open an audio bank (.awc) or double-click one in the Explorer." : "";
 	}
@@ -130,7 +238,7 @@ public class AudioForm : Form
 		_list.EndUpdate();
 		int playable = _audios.Count(a => a.CanPlay);
 		_status.Text = $"{_audios.Count} sound(s), {playable} playable, {_audios.Count - playable} not decodable by Vanta (exportable raw or lossless).";
-		_exportAll.Enabled = _audios.Count > 0;
+		UpdateExports();
 		if (_list.Items.Count > 0) _list.Items[0].Selected = true;
 	}
 
@@ -158,16 +266,38 @@ public class AudioForm : Form
 
 	void SelectionChanged()
 	{
+		if (SpeechShown) return;
 		var sel = Selected();
-		var a = sel.Count == 1 ? sel[0] : null;
-		_play.Enabled = a?.CanPlay == true;
-		_exportWav.Enabled = sel.Any(x => x.ExportFormats.Contains("wav"));
-		_exportOgg.Enabled = sel.Any(x => x.ExportFormats.Contains("ogg"));
-		_exportOther.Enabled = sel.Any(x => x.ExportFormats.Any(f => f != "wav" && f != "ogg"));
-		_samples = null;
-		_wave.SetSamples(null, a?.Unsupported ?? (a == null ? "" : a.CanPlay ? "Decoding..." : "Not decoded"));
-		if (a == null || !a.CanPlay) return;
+		UpdateExports();
+		ShowSound(sel.Count == 1 ? sel[0] : null, "");
+	}
+
+	void UpdateExports()
+	{
+		bool free = _exporting == null;
+		if (SpeechShown)
+		{
+			_exportWav.Enabled = _exportOgg.Enabled = free && _lines.Selected.Any(l => l.HasSound);
+			_exportOther.Enabled = false;
+			_exportAll.Enabled = free && _lines.Shown.Any(l => l.HasSound);
+			return;
+		}
+		var sel = Selected();
+		_exportWav.Enabled = free && sel.Any(x => x.ExportFormats.Contains("wav"));
+		_exportOgg.Enabled = free && sel.Any(x => x.ExportFormats.Contains("ogg"));
+		_exportOther.Enabled = free && sel.Any(x => x.ExportFormats.Any(f => f != "wav" && f != "ogg"));
+		_exportAll.Enabled = free && _audios.Count > 0;
+	}
+
+	/// <summary>Makes a sound the one to play, and decodes it for the drawing; <paramref name="message"/> says why there is none.</summary>
+	void ShowSound(Audio a, string message)
+	{
 		int id = ++_decodeId;
+		_sound = a;
+		_samples = null;
+		_play.Enabled = a?.CanPlay == true;
+		_wave.SetSamples(null, Lang.T(a == null ? message : a.Unsupported ?? (a.CanPlay ? "Decoding..." : "Not decoded")));
+		if (a == null || !a.CanPlay) return;
 		Task.Run(() =>
 		{
 			try { return (a.Decode(), (string)null); }
@@ -177,16 +307,15 @@ public class AudioForm : Form
 			if (IsDisposed || id != _decodeId) return;
 			var (s, err) = t.Result;
 			_samples = s;
-			_wave.SetSamples(s, err ?? (s == null ? "Could not decode" : null));
+			_wave.SetSamples(s, err ?? (s == null ? Lang.T("Could not decode") : null));
 			if (err != null) _status.Text = "Decode failed: " + err;
 		}, TaskScheduler.FromCurrentSynchronizationContext());
 	}
 
 	void Play()
 	{
-		var sel = Selected();
-		if (sel.Count != 1 || !sel[0].CanPlay) return;
-		var s = _samples ?? sel[0].Decode();
+		if (_sound?.CanPlay != true) return;
+		var s = _samples ?? _sound.Decode();
 		if (s == null || s.Samples.Length == 0) return;
 		_samples = s;
 		StopPlayback();
@@ -241,54 +370,92 @@ public class AudioForm : Form
 	/// <summary>Exports the selection in <paramref name="format"/>, or (null) in each sound's first format other than wav/ogg.</summary>
 	void ExportSelected(string format)
 	{
-		var sel = Selected().Where(a => format == null ? a.ExportFormats.Any(f => f != "wav" && f != "ogg") : a.ExportFormats.Contains(format)).ToList();
-		if (sel.Count == 0) return;
-		if (sel.Count == 1)
+		if (SpeechShown)
 		{
-			string fmt = format ?? sel[0].ExportFormats.First(f => f != "wav" && f != "ogg");
-			using var dlg = new SaveFileDialog { Filter = Filter(fmt), FileName = SafeName(sel[0].Name) + "." + fmt };
-			if (dlg.ShowDialog(this) != DialogResult.OK) return;
-			WriteOne(sel[0], fmt, dlg.FileName);
+			var lines = _lines.Selected.Where(l => l.HasSound).ToList();
+			if (lines.Count > 1) { ExportTo(lines.Select(l => (Func<Audio>)(() => _speech.LoadSpeech(l))).ToList(), format); return; }
+			if (_sound != null) ExportOne(_sound, format);
 			return;
 		}
-		ExportTo(sel, format);
+		var sel = Selected().Where(a => format == null ? a.ExportFormats.Any(f => f != "wav" && f != "ogg") : a.ExportFormats.Contains(format)).ToList();
+		if (sel.Count == 0) return;
+		if (sel.Count == 1) ExportOne(sel[0], format);
+		else ExportTo(sel.Select(a => (Func<Audio>)(() => a)).ToList(), format);
 	}
 
-	void ExportAll() => ExportTo(_audios, null, preferOgg: true);
-
-	void ExportTo(List<Audio> audios, string format, bool preferOgg = false)
+	void ExportOne(Audio a, string format)
 	{
-		using var dlg = new FolderBrowserDialog { Description = "Export to folder" };
-		if (dlg.ShowDialog(this) != DialogResult.OK) return;
-		int ok = 0, failed = 0;
-		foreach (var a in audios)
-		{
-			string fmt = format
-				?? (preferOgg && a.ExportFormats.Contains("ogg") ? "ogg" : a.ExportFormats.FirstOrDefault(f => preferOgg || (f != "wav" && f != "ogg")));
-			if (fmt == null) continue;
-			if (WriteOne(a, fmt, Path.Combine(dlg.SelectedPath, SafeName(a.Name) + "." + fmt), quiet: true)) ok++;
-			else failed++;
-		}
-		_status.Text = $"Exported {ok} file(s) to {dlg.SelectedPath}" + (failed > 0 ? $", {failed} failed" : "");
+		string fmt = format ?? a.ExportFormats.First(f => f != "wav" && f != "ogg");
+		using var dlg = new SaveFileDialog { Filter = Filter(fmt), FileName = SafeName(a.Name) + "." + fmt };
+		if (dlg.ShowDialog(this) == DialogResult.OK) WriteOne(a, fmt, dlg.FileName);
 	}
 
-	bool WriteOne(Audio a, string fmt, string path, bool quiet = false)
+	void ExportAll() => ExportTo(SpeechShown ? _lines.Shown.Where(l => l.HasSound).Select(l => (Func<Audio>)(() => _speech.LoadSpeech(l))).ToList()
+		: _audios.Select(a => (Func<Audio>)(() => a)).ToList(), null, preferOgg: true);
+
+	/// <summary>Writes the sounds to a folder, away from the window.</summary>
+	async void ExportTo(List<Func<Audio>> audios, string format, bool preferOgg = false)
+	{
+		if (_exporting != null) return;
+		using var dlg = new FolderBrowserDialog { Description = Lang.T($"Export {audios.Count:N0} sounds to a folder"), UseDescriptionForTitle = true };
+		if (dlg.ShowDialog(this) != DialogResult.OK) return;
+		string folder = dlg.SelectedPath;
+		int ok = 0, failed = 0;
+		_exporting = new CancellationTokenSource();
+		var token = _exporting.Token;
+		_cancel.Visible = true;
+		UpdateExports();
+		var clock = Stopwatch.StartNew();
+		try
+		{
+			await Task.Run(() =>
+			{
+				foreach (var load in audios)
+				{
+					token.ThrowIfCancellationRequested();
+					try
+					{
+						var a = load();
+						string fmt = a == null ? null : format
+							?? (preferOgg && a.ExportFormats.Contains("ogg") ? "ogg" : a.ExportFormats.FirstOrDefault(f => preferOgg || (f != "wav" && f != "ogg")));
+						if (a != null && fmt == null) continue;
+						if (a?.Export(fmt) is not { } bytes) { failed++; continue; }
+						File.WriteAllBytes(Path.Combine(folder, SafeName(a.Name) + "." + fmt), bytes);
+						ok++;
+					}
+					catch (Exception ex) when (ex is not OutOfMemoryException) { failed++; }
+					if (clock.ElapsedMilliseconds < 200) continue;
+					clock.Restart();
+					string now = $"Exporting: {ok + failed:N0} of {audios.Count:N0}";
+					BeginInvoke(() => { if (_exporting != null && !IsDisposed) _status.Text = now; });
+				}
+			}, token);
+		}
+		catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException) { }
+		_exporting = null;
+		if (IsDisposed) return;
+		_cancel.Visible = false;
+		UpdateExports();
+		_status.Text = $"Exported {ok} file(s) to {folder}" + (failed > 0 ? $", {failed} failed" : "");
+	}
+
+	bool WriteOne(Audio a, string fmt, string path)
 	{
 		try
 		{
 			var bytes = a.Export(fmt);
 			if (bytes == null)
 			{
-				if (!quiet) MessageBoxEx.Show(this, $"{a.Name}: cannot export as {fmt}.");
+				MessageBoxEx.Show(this, $"{a.Name}: cannot export as {fmt}.");
 				return false;
 			}
 			File.WriteAllBytes(path, bytes);
-			if (!quiet) _status.Text = "Saved " + path;
+			_status.Text = "Saved " + path;
 			return true;
 		}
 		catch (Exception ex)
 		{
-			if (!quiet) MessageBoxEx.Show(this, ex.Message);
+			MessageBoxEx.Show(this, ex.Message);
 			return false;
 		}
 	}

@@ -97,6 +97,48 @@ public static class AudioBankIndex
         return list;
     }
 
+    /// <summary>The bank of each of the <paramref name="wanted"/> sounds (29-bit ids), from the headers of the banks. A sound in several banks: the first.</summary>
+    public static Dictionary<uint, (long Offset, long Size)> Find(string archivePath, IReadOnlyList<(long Offset, long Size)> banks, IReadOnlySet<uint> wanted,
+        Action<int, int> progress = null, CancellationToken cancel = default)
+    {
+        const int Usual = 4096;
+        var found = new Dictionary<uint, (long Offset, long Size)>();
+        int done = 0;
+        Parallel.ForEach(Partitioner.Create(0, banks.Count, 256), new ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount * 2 / 3, 1, 8) },
+            () => (File: new FileStream(archivePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1, FileOptions.RandomAccess), Buffer: new byte[Usual]),
+            (range, _, state) =>
+            {
+                var here = new List<(uint Id, (long, long) Bank)>();
+                for (int k = range.Item1; k < range.Item2; k++)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    var (offset, size) = banks[k];
+                    int got = Read(offset, (int)Math.Min(Usual, size));
+                    if (got < 16 || BitConverter.ToUInt32(state.Buffer, 0) != AwcBank.Magic) continue;
+                    uint flags = BitConverter.ToUInt32(state.Buffer, 4), n = BitConverter.ToUInt32(state.Buffer, 8);
+                    if (n > 20000) continue;
+                    long at = 16 + ((flags & 0x0040_0000) != 0 ? 4 : 0) + ((flags & 0x0001_0000) != 0 ? 2L * n : 0) + ((flags & 0x0020_0000) != 0 ? 4L * (n + 1) : 0);
+                    if (at + 4 * n > size) continue;
+                    if (at + 4 * n > got && Read(offset, (int)(at + 4 * n)) < at + 4 * n) continue;
+                    for (int i = 0; i < n; i++)
+                        if ((BitConverter.ToUInt32(state.Buffer, (int)at + 4 * i) & 0x1FFF_FFFF) is var id && wanted.Contains(id)) here.Add((id, banks[k]));
+                }
+                lock (found)
+                    foreach (var (id, bank) in here)
+                        if (!found.TryGetValue(id, out var known) || bank.Item1 < known.Offset) found[id] = bank;
+                progress?.Invoke(Interlocked.Add(ref done, range.Item2 - range.Item1), banks.Count);
+                return state;
+
+                int Read(long from, int count)
+                {
+                    if (state.Buffer.Length < count) state.Buffer = new byte[count];
+                    state.File.Position = from;
+                    return state.File.ReadAtLeast(state.Buffer.AsSpan(0, count), count, throwOnEndOfStream: false);
+                }
+            }, state => state.File.Dispose());
+        return found;
+    }
+
     public static void Save(string path, string archiveId, IReadOnlyList<(long Offset, long Size)> banks)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -128,7 +170,7 @@ public static class AudioBankIndex
     }
 }
 
-/// <summary>Index step: the bank tables of audio.rpf and of the story pack (dialogue, and the sound of the cutscenes).</summary>
+/// <summary>Index step: the bank tables of audio.rpf and of the story pack (dialogue, the sound of the cutscenes and what is said in the missions).</summary>
 public sealed class AudioBankStep : IIndexStep
 {
     const string ArchiveId = "audio.rpf";
@@ -146,6 +188,11 @@ public sealed class AudioBankStep : IIndexStep
             var banks = AudioBankIndex.Scan(pack, (d, t) => ctx.Report(Name, d, t), ctx.Cancel);
             AudioBankIndex.Save(ctx.OutputPath(AudioBankIndex.FileName(story)), story, banks);
             CutsceneSounds.Save(ctx.OutputPath(CutsceneSounds.FileName()), CutsceneSounds.Scan(pack, banks, ctx.Cancel));
+            string index = ctx.OutputPath(IndexStore.Stem(story) + ".json"), scenes = ctx.OutputPath(Anim.CutsceneCatalog.FileName());
+            if (File.Exists(index) && File.Exists(scenes))
+                MissionSpeech.Save(ctx.OutputPath(MissionSpeech.FileName()), MissionSpeech.Scan(pack, ArchiveIndex.Load(index), banks,
+                    Anim.Cutscenes.LoadCatalog(scenes).SelectMany(c => c.Clips).Select(Anim.Cutscenes.ClipModel).Distinct(),
+                    (_, part) => ctx.Report(Name, (long)(part * 100f), 100), ctx.Cancel));
         }
         AudioBankIndex.Save(ctx.OutputPath(Output), ArchiveId, AudioBankIndex.Scan(ctx.ArchivePath(ArchiveId), (d, t) => ctx.Report(Name, d, t), ctx.Cancel));
     }

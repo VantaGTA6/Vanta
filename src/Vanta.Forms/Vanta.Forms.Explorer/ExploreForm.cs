@@ -4383,6 +4383,7 @@ public partial class ExploreForm : Form
 			form.ShowBanks(archives.SelectMany(a => a.AllEntries ?? new List<GameArchiveEntry>()).OfType<GameArchiveFileInfo>()
 				.Where(f => f.Name?.EndsWith(".awc", StringComparison.OrdinalIgnoreCase) == true).ToList(),
 				f => fileManager.LoadAudioPack(f, f.Archive.ExtractFile(f)));
+		if (fileManager is ISpeechProvider speech) form.ShowSpeech(speech);
 		ShowTool(form);
 	}
 
