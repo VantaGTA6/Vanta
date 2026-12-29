@@ -47,6 +47,13 @@ public sealed class SpeechPanel : Panel
 		_list.SelectedIndexChanged += (_, _) => Chosen();
 		_list.VirtualItemsSelectionRangeChanged += (_, _) => Chosen();
 		_list.DoubleClick += (_, _) => Activated?.Invoke();
+		// what is said takes the room the other columns leave
+		_list.ClientSizeChanged += (_, _) =>
+		{
+			// room is kept for the scroll bar, which comes and goes with the search
+			int rest = _list.Width - SystemInformation.VerticalScrollBarWidth - 4 - _list.Columns.Cast<ColumnHeader>().Where(c => c.Index != 1).Sum(c => c.Width);
+			if (rest > 200 && rest != _list.Columns[1].Width) _list.Columns[1].Width = rest;
+		};
 		_list.KeyDown += (_, e) =>
 		{
 			if (e.KeyCode == Keys.Enter) Activated?.Invoke();

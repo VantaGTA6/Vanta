@@ -316,7 +316,7 @@ public sealed class ParticleViewerForm : Form
 		if (_player == null)
 		{
 			g.Clear(_viewport.BackColor);
-			TextRenderer.DrawText(g, "Choose a particle dictionary or an effect on the left.", Font, new Point(12, 12), Themes.Theme.GetTheme().Fore);
+			TextRenderer.DrawText(g, Lang.T("Choose a particle dictionary or an effect on the left."), Font, new Point(12, 12), Themes.Theme.GetTheme().Fore);
 			return;
 		}
 		if (_bitmap == null || _bitmap.Width != w || _bitmap.Height != h)

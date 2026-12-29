@@ -20,7 +20,7 @@ public sealed class VideoForm : Form
 	readonly Button _save = new() { Text = "Save selected...", AutoSize = true };
 	readonly Button _saveAll = new() { Text = "Save all...", AutoSize = true };
 	readonly Button _stop = new() { Text = "Stop", AutoSize = true };
-	readonly ProgressBar _bar = new() { Width = 220, Maximum = 1000 };
+	readonly ProgressBar _bar = new() { Width = 220, Maximum = 1000, Visible = false };
 	readonly Label _note = new() { AutoSize = true, Margin = new Padding(12, 7, 3, 0), Text = "Vanta saves the videos as they are (Bink 2) and does not play them." };
 	readonly Label _status = new() { Dock = DockStyle.Bottom, AutoSize = false, Height = 20, TextAlign = ContentAlignment.MiddleLeft };
 	CancellationTokenSource _cancel;
@@ -139,6 +139,7 @@ public sealed class VideoForm : Form
 
 	void UpdateButtons()
 	{
+		_bar.Visible = _cancel != null;
 		_save.Enabled = _cancel == null && _list.SelectedItems.Count > 0;
 		_saveAll.Enabled = _cancel == null && _list.Items.Count > 0;
 		_stop.Enabled = _cancel != null;

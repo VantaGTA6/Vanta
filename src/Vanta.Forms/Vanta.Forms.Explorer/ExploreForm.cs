@@ -501,6 +501,8 @@ public partial class ExploreForm : Form
 
 	private void EngineConsole_OnMessage(object sender, ConsoleMessage e)
 	{
+		// how the renderer manages its memory is for the log, not for the status line
+		if (e.Source as string == "Renderer") return;
 		UpdateStatus(e.Message);
 	}
 

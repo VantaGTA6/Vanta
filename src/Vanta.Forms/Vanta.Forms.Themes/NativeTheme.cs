@@ -236,7 +236,7 @@ internal static class NativeTheme
 		}
 	}
 
-	/// <summary>List colours that the dark list theme leaves light or black: header text and rows selected without the focus.</summary>
+	/// <summary>List colours that the dark list theme leaves light or black: header text and selected rows.</summary>
 	private sealed class HeaderPainter(ListView list) : Painter
 	{
 		private const int WmNotify = 0x4E;
@@ -275,10 +275,10 @@ internal static class NativeTheme
 				}
 			}
 			base.WndProc(ref m);
-			if (m.Msg == WmReflect + WmNotify && Theme is { IsDark: true } && !list.OwnerDraw && !list.Focused) DrawSelection(ref m);
+			if (m.Msg == WmReflect + WmNotify && Theme is { IsDark: true } && !list.OwnerDraw) DrawSelection(ref m);
 		}
 
-		/// <summary>Without the focus Windows fills selected rows with a light grey, whatever the theme.</summary>
+		/// <summary>Whatever the theme, Windows fills selected rows with a bright blue, or a light grey without the focus.</summary>
 		private void DrawSelection(ref Message m)
 		{
 			var draw = Marshal.PtrToStructure<CustomDraw>(m.LParam);
