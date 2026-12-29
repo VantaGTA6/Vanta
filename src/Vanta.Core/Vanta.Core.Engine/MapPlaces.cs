@@ -69,14 +69,20 @@ public static partial class MapPlaces
 		try
 		{
 			return (JsonSerializer.Deserialize<List<Kept>>(string.IsNullOrWhiteSpace(text) ? "[]" : text) ?? [])
-				.Where(k => k is { Name.Length: > 0, At.Length: 5 } && k.At.All(float.IsFinite))
-				.Select(k => (k.Name, new CameraView(new(k.At[0], k.At[1], k.At[2]), new(k.At[3], k.At[4])))).ToList();
+				.Where(k => k is { Name.Length: > 0 } && ViewOf(k.At) != null)
+				.Select(k => (k.Name, ViewOf(k.At).Value)).ToList();
 		}
 		catch (JsonException) { return []; }
 	}
 
 	public static string WriteSaved(IEnumerable<(string Name, CameraView View)> places) =>
-		JsonSerializer.Serialize(places.Select(p => new Kept(p.Name, [p.View.Position.X, p.View.Position.Y, p.View.Position.Z, p.View.Rotation.X, p.View.Rotation.Y])));
+		JsonSerializer.Serialize(places.Select(p => new Kept(p.Name, NumbersOf(p.View))));
+
+	/// <summary>Position, heading and pitch: a view as it is kept in the settings.</summary>
+	public static float[] NumbersOf(CameraView view) => [view.Position.X, view.Position.Y, view.Position.Z, view.Rotation.X, view.Rotation.Y];
+
+	public static CameraView? ViewOf(float[] at) => at is { Length: 5 } && at.All(float.IsFinite)
+		? new CameraView(new(at[0], at[1], at[2]), new(at[3], at[4])) : null;
 
 	/// <summary>
 	/// Inside the largest room, at eye height, a third of the way along it and looking down its length: the middle is often taken by furniture.

@@ -35,7 +35,8 @@ internal static class Program
 			Vanta.Forms.SetupWizard.Run(args);
 		if (bench == null)
 		{
-			Application.Run(new MainForm());
+			Application.Run(new MainForm(Array.Find(args, a => a.EndsWith(".vanta-map.json", StringComparison.OrdinalIgnoreCase)),
+				offerLostWork: Array.IndexOf(args, "--diagnostics") < 0));
 			return;
 		}
 

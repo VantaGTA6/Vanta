@@ -20,20 +20,6 @@ public partial class MainForm
 
 	private Form mapPlacesForm, mapChangesForm;
 
-	private void InitializeMapPlacesMenu()
-	{
-		AddMapCommand("Ir para… (lugares e coordenadas)", state => { ShowMapPlaces(state); return Task.CompletedTask; }).ShortcutKeyDisplayString = "Ctrl+G";
-		AddMapCommand("Alterações do projeto…", state => { ShowMapChanges(state); return Task.CompletedTask; });
-		var editor = Editor;
-		void Asked()
-		{
-			if (!IsDisposed && !Disposing && IsHandleCreated)
-				BeginInvoke(() => _ = RunMapCommandAsync(state => { ShowMapPlaces(state); return Task.CompletedTask; }));
-		}
-		editor.MapPlacesRequested += Asked;
-		Disposed += (_, _) => editor.MapPlacesRequested -= Asked;
-	}
-
 	private static IMapPlacesSession MapPlacesOf(MapEditorState state) =>
 		state.Session as IMapPlacesSession ?? throw new InvalidOperationException("O mapa ativo não oferece estas ferramentas de edição.");
 
@@ -100,7 +86,8 @@ public partial class MainForm
 		var shown = new List<MapPlace>();
 		var camera = Vector3.Zero;
 		bool reading = true;
-		MapPlace Selected() => list.SelectedIndices.Count == 1 && list.SelectedIndices[0] < shown.Count ? shown[list.SelectedIndices[0]] : null;
+		// with no row marked, the first one: Enter in the search box always goes to the best match
+		MapPlace Selected() => shown.ElementAtOrDefault(list.SelectedIndices.Count == 1 ? list.SelectedIndices[0] : 0);
 		string KindText(MapPlaceKind k) => Lang.T(k switch { MapPlaceKind.Saved => "Salvo", MapPlaceKind.Point => "Coordenada", MapPlaceKind.Interior => "Interior", _ => "Cena" });
 		list.RetrieveVirtualItem += (_, e) =>
 		{

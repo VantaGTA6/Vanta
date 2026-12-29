@@ -32,7 +32,7 @@ public partial class MainForm
 
 	private sealed record MapEditorState(IMapEditSession Session, string ProjectPath, bool IsDirty,
 		bool IsEditing, bool CanEditSelection, bool CanPaste, bool CanUndo, bool CanRedo,
-		bool PhysicsPreviewAvailable, bool PhysicsPreviewActive, bool HasSelection);
+		bool PhysicsPreviewAvailable, bool PhysicsPreviewActive, bool HasSelection, object EditStamp, bool CanOpenProject, CameraView? View);
 
 	private void InitializeMapProjectMenu()
 	{
@@ -46,49 +46,21 @@ public partial class MainForm
 			ToolTipText = "Editor de mapa do Vanta"
 		};
 		toolStrip.Items.Insert(0, mapProjectButton);
-		AddMapCommand("Novo projeto", NewMapProjectAsync);
-		AddMapCommand("Abrir projeto…", OpenMapProjectAsync);
-		AddMapCommand("Salvar projeto", state => SaveMapProjectAsync(state, saveAs: false)).ShortcutKeyDisplayString = "Ctrl+S";
-		AddMapCommand("Salvar como…", state => SaveMapProjectAsync(state, saveAs: true)).ShortcutKeyDisplayString = "Ctrl+Shift+S";
-		AddMapCommand("Exportar cena para SixM…", ExportSixMSceneAsync);
-		AddMapCommand("Estados de interiores…", PreviewInteriorsAsync);
-		AddMapCommand("Carregar prévia de terreno autoral…", LoadAuthoredTerrainAsync);
-		AddMapCommand("Remover prévias de terreno", RemoveAuthoredTerrainAsync);
-		mapPhysicsPreview = AddMapCommand("Simular física da seleção", ToggleMapPhysicsPreviewAsync);
-		mapPhysicsPreview.Visible = false;
-		AddMapCommand("Tocar/pausar animação do objeto", ToggleMapPropAnimationAsync);
-		AddMapCommand("Parar animações de objetos", StopMapPropAnimationsAsync);
-		mapProjectButton.DropDownItems.Add(new ToolStripSeparator());
-		AddMapCommand("Biblioteca de modelos (com miniaturas)", _ =>
-		{
-			Editor?.InvokeAction("PlayerMenu", new BaseValue("Objects"));
-			return Task.CompletedTask;
-		});
-		AddMapCommand("Adicionar objeto…", AddMapObjectAsync);
-		mapCopy = AddMapCommand("Copiar seleção", state => EditMapObjectsAsync(state,
-			(session, editor) => session.CopySelection(editor), "Seleção copiada."));
-		mapCopy.ShortcutKeyDisplayString = "Ctrl+C";
-		mapPaste = AddMapCommand("Colar objetos", state => EditMapObjectsAsync(state,
-			(session, editor) => session.PasteSelection(editor), "Objetos colados."));
-		mapPaste.ShortcutKeyDisplayString = "Ctrl+V";
-		mapDuplicate = AddMapCommand("Duplicar seleção", state => EditMapObjectsAsync(state,
-			(session, editor) => session.Duplicate(editor), "Seleção duplicada."));
-		mapDuplicate.ShortcutKeyDisplayString = "Ctrl+D";
-		mapDelete = AddMapCommand("Excluir seleção", state => EditMapObjectsAsync(state,
-			(session, editor) => session.Delete(editor), "Seleção excluída."));
-		mapDelete.ShortcutKeyDisplayString = "Del";
-		mapProjectButton.DropDownItems.Add(new ToolStripSeparator());
-		mapUndo = AddMapCommand("Desfazer", state => ReplayMapEditAsync(state, redo: false));
-		mapRedo = AddMapCommand("Refazer", state => ReplayMapEditAsync(state, redo: true));
-		InitializeMapToolsMenu();
+		BuildMapMenu();
 		Lang.Apply(toolStrip);
 
 		components ??= new Container();
 		var editor = Editor;
 		editor.MapSaveRequested += RequestMapSave;
+		editor.MapCommandRequested += RequestMapCommand;
 		// The handles show from the start: without them a selected object cannot be moved with the mouse.
 		editor.Invoke(() => editor.SetGizmoMode(GizmoMode.Transform));
-		Disposed += (_, _) => editor.MapSaveRequested -= RequestMapSave;
+		Disposed += (_, _) =>
+		{
+			editor.MapSaveRequested -= RequestMapSave;
+			editor.MapCommandRequested -= RequestMapCommand;
+			mapRecovery.Dispose();
+		};
 		var timer = new System.Windows.Forms.Timer(components) { Interval = 300 };
 		timer.Tick += async (_, _) => await RefreshMapEditorStateAsync();
 		timer.Start();
@@ -100,12 +72,90 @@ public partial class MainForm
 			BeginInvoke(() => _ = RunMapCommandAsync(state => SaveMapProjectAsync(state, saveAs)));
 	}
 
-	private ToolStripMenuItem AddMapCommand(string text, Func<MapEditorState, Task> action)
+	/// <summary>The menu follows the work: the project, finding things, changing objects, the look of the map, and what comes from or goes to other programs.</summary>
+	private void BuildMapMenu()
 	{
-		var item = new ToolStripMenuItem(text);
+		var items = mapProjectButton.DropDownItems;
+		ToolStripMenuItem Edit(string text, Func<IMapEditSession, EditorScene, bool> action, string done, string keys) =>
+			MapItem(text, state => EditMapObjectsAsync(state, action, done), keys);
+
+		items.Add(MapItem("Novo projeto", NewMapProjectAsync, "Ctrl+N"));
+		items.Add(MapItem("Abrir projeto…", OpenMapProjectAsync, "Ctrl+O"));
+		items.Add(BuildMapRecentMenu());
+		items.Add(MapItem("Salvar projeto", state => SaveMapProjectAsync(state, saveAs: false), "Ctrl+S"));
+		items.Add(MapItem("Salvar como…", state => SaveMapProjectAsync(state, saveAs: true), "Ctrl+Shift+S"));
+		items.Add(MapItem("Alterações do projeto…", state => { ShowMapChanges(state); return Task.CompletedTask; }));
+		items.Add(new ToolStripSeparator());
+
+		items.Add(MapItem("Ir para… (lugares e coordenadas)", state => { ShowMapPlaces(state); return Task.CompletedTask; }, "Ctrl+G"));
+		items.Add(MapItem("Onde está… (buscar placements)", FindMapPlacementsAsync));
+		items.Add(mapFrame = MapItem("Enquadrar seleção", state => OnMapEditorThreadAsync(editor => editor.FrameSelection()), "Home"));
+		items.Add(new ToolStripSeparator());
+
+		items.Add(MapItem("Adicionar objeto…", AddMapObjectAsync));
+		items.Add(MapItem("Biblioteca de modelos (com miniaturas)", _ =>
+		{
+			Editor?.InvokeAction("PlayerMenu", new BaseValue("Objects"));
+			return Task.CompletedTask;
+		}));
+		items.Add(mapCopy = Edit("Copiar seleção", (session, editor) => session.CopySelection(editor), "Seleção copiada.", "Ctrl+C"));
+		items.Add(mapPaste = Edit("Colar objetos", (session, editor) => session.PasteSelection(editor), "Objetos colados.", "Ctrl+V"));
+		items.Add(mapDuplicate = Edit("Duplicar seleção", (session, editor) => session.Duplicate(editor), "Seleção duplicada.", "Ctrl+D"));
+		items.Add(mapDelete = Edit("Excluir seleção", (session, editor) => session.Delete(editor), "Seleção excluída.", "Del"));
+		items.Add(mapDrop = MapItem("Encostar no chão", DropMapSelectionAsync, "End"));
+		items.Add(BuildMapSnappingMenu());
+		items.Add(mapUndo = MapItem("Desfazer", state => ReplayMapEditAsync(state, redo: false), "Ctrl+Z"));
+		items.Add(mapRedo = MapItem("Refazer", state => ReplayMapEditAsync(state, redo: true), "Ctrl+Y"));
+		items.Add(new ToolStripSeparator());
+
+		items.Add(BuildMapLayersMenu());
+		items.Add(BuildMapHourMenu());
+		items.Add(MapItem("Estados de interiores…", PreviewInteriorsAsync));
+		mapPhysicsPreview = MapItem("Simular física da seleção", ToggleMapPhysicsPreviewAsync);
+		mapPhysicsPreview.Visible = false;
+		items.Add(MapSubMenu("Animação e física",
+			MapItem("Tocar/pausar animação do objeto", ToggleMapPropAnimationAsync),
+			MapItem("Parar animações de objetos", StopMapPropAnimationsAsync),
+			mapPhysicsPreview));
+		items.Add(new ToolStripSeparator());
+
+		items.Add(BuildMapBlenderMenu());
+		mapCopyText = MapItem("Copiar seleção como texto", CopyMapSceneTextAsync);
+		items.Add(MapSubMenu("Compartilhar como texto", mapCopyText,
+			MapItem("Colar texto na frente da câmera", state => PasteMapSceneTextAsync(state, atCamera: true)),
+			MapItem("Colar texto na posição original", state => PasteMapSceneTextAsync(state, atCamera: false))));
+		items.Add(MapSubMenu("Terreno autoral",
+			MapItem("Carregar prévia de terreno autoral…", LoadAuthoredTerrainAsync),
+			MapItem("Remover prévias de terreno", RemoveAuthoredTerrainAsync)));
+		items.Add(MapItem("Exportar cena para SixM…", ExportSixMSceneAsync));
+		UpdateMapSnappingChecks();
+	}
+
+	private ToolStripMenuItem MapItem(string text, Func<MapEditorState, Task> action, string keys = null)
+	{
+		var item = new ToolStripMenuItem(text) { ShortcutKeyDisplayString = keys };
 		item.Click += async (_, _) => await RunMapCommandAsync(action);
-		mapProjectButton.DropDownItems.Add(item);
 		return item;
+	}
+
+	private static ToolStripMenuItem MapSubMenu(string text, params ToolStripItem[] items)
+	{
+		var menu = new ToolStripMenuItem(text);
+		menu.DropDownItems.AddRange(items);
+		return menu;
+	}
+
+	/// <summary>Ctrl+G, Ctrl+N and Ctrl+O, pressed over the map.</summary>
+	private void RequestMapCommand(string command)
+	{
+		Func<MapEditorState, Task> action = command switch
+		{
+			"New" => NewMapProjectAsync,
+			"Open" => OpenMapProjectAsync,
+			_ => state => { ShowMapPlaces(state); return Task.CompletedTask; }
+		};
+		if (!IsDisposed && !Disposing && IsHandleCreated)
+			BeginInvoke(() => _ = RunMapCommandAsync(action));
 	}
 
 	private IMapEditSession FindMapSession(EditorScene editor)
@@ -142,7 +192,8 @@ public partial class MainForm
 		return new MapEditorState(session, session.ProjectPath, session.HasUnsavedChanges, editing,
 			canEditSelection, session.HasCopiedPlacements,
 			editor.UndoStack.Count > 0, editor.RedoStack.Count > 0,
-			physicsPreview?.PhysicsPreviewAvailable == true, physicsPreview?.PhysicsPreviewStatus != null, selection is { Length: > 0 });
+			physicsPreview?.PhysicsPreviewAvailable == true, physicsPreview?.PhysicsPreviewStatus != null, selection is { Length: > 0 },
+			(session as IMapRecoverySession)?.EditStamp, session is not IMapRecoverySession { CanOpenProject: false }, editor.GetView());
 	}
 
 	private async Task<T> OnMapEditorThreadAsync<T>(Func<EditorScene, T> action)
@@ -179,6 +230,7 @@ public partial class MainForm
 			if (!IsDisposed && !Disposing)
 				UpdateMapMenu();
 		}
+		await KeepMapWorkAsync();
 	}
 
 	private void UpdateMapMenu()
@@ -186,6 +238,7 @@ public partial class MainForm
 		bool ready = !mapCommandRunning && mapEditorState?.IsEditing == true;
 		mapProjectButton.Enabled = ready;
 		mapProjectButton.Text = mapEditorState?.IsDirty == true ? "Mapa *" : "Mapa";
+		UpdateMapTitle();
 		mapCopy.Enabled = ready && mapEditorState.CanEditSelection;
 		mapPaste.Enabled = ready && mapEditorState.CanPaste;
 		mapDuplicate.Enabled = ready && mapEditorState.CanEditSelection;
@@ -239,6 +292,7 @@ public partial class MainForm
 	{
 		if (!await ConfirmMapChangesAsync(state))
 			return;
+		RememberMapView(state);
 		await UseMapSessionAsync(state, (session, _) =>
 		{
 			session.NewProject();
@@ -255,15 +309,8 @@ public partial class MainForm
 			Filter = Lang.T(MapProjectFilter),
 			RestoreDirectory = true
 		};
-		if (dialog.ShowDialog(this) != DialogResult.OK || !await ConfirmMapChangesAsync(state))
-			return;
-		string path = dialog.FileName;
-		await UseMapSessionAsync(state, (session, _) =>
-		{
-			session.OpenProject(path);
-			return true;
-		});
-		UpdateStatus($"Projeto de mapa aberto. {System.IO.Path.GetFileName(path)}");
+		if (dialog.ShowDialog(this) == DialogResult.OK && await ConfirmMapChangesAsync(state))
+			await OpenMapProjectAsync(state, dialog.FileName);
 	}
 
 	private async Task<bool> SaveMapProjectAsync(MapEditorState state, bool saveAs)
@@ -291,6 +338,7 @@ public partial class MainForm
 			session.SaveProject(path);
 			return true;
 		});
+		RememberMapProject(path, state.View);
 		UpdateStatus($"Projeto de mapa salvo. {System.IO.Path.GetFileName(path)}");
 		return true;
 	}
@@ -495,6 +543,10 @@ public partial class MainForm
 			var state = await OnMapEditorThreadAsync(ReadMapEditorState);
 			if (await ConfirmMapChangesAsync(state))
 			{
+				while (mapKeeping)
+					await Task.Delay(50);
+				RememberMapView(state);
+				ForgetMapCopy();
 				mapCloseApproved = true;
 				Close();
 			}

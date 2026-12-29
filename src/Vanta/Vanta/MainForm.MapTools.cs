@@ -32,26 +32,14 @@ public partial class MainForm
 	private readonly List<ToolStripMenuItem> mapGridStepItems = new();
 	private readonly List<ToolStripMenuItem> mapAngleStepItems = new();
 
-	private void InitializeMapToolsMenu()
+	private async Task DropMapSelectionAsync(MapEditorState state)
 	{
-		if (mapProjectButton == null)
-			return;
-		var items = mapProjectButton.DropDownItems;
-		items.Add(new ToolStripSeparator());
-		mapCopyText = AddMapCommand("Copiar seleção como texto", CopyMapSceneTextAsync);
-		AddMapCommand("Colar texto na frente da câmera", state => PasteMapSceneTextAsync(state, atCamera: true));
-		AddMapCommand("Colar texto na posição original", state => PasteMapSceneTextAsync(state, atCamera: false));
-		InitializeMapPlacesMenu();
-		AddMapCommand("Onde está… (buscar placements)", FindMapPlacementsAsync);
-		mapFrame = AddMapCommand("Enquadrar seleção", state => OnMapEditorThreadAsync(editor => editor.FrameSelection()));
-		mapFrame.ShortcutKeyDisplayString = "Home";
-		mapDrop = AddMapCommand("Encostar no chão", async state =>
-		{
-			int moved = await OnMapEditorThreadAsync(editor => editor.DropSelectionToGround());
-			UpdateStatus(moved == 0 ? "Nada a mover: já está no chão ou não há nada embaixo." : $"{moved} objeto(s) encostados no chão.");
-		});
-		mapDrop.ShortcutKeyDisplayString = "End";
+		int moved = await OnMapEditorThreadAsync(editor => editor.DropSelectionToGround());
+		UpdateStatus(moved == 0 ? "Nada a mover: já está no chão ou não há nada embaixo." : $"{moved} objeto(s) encostados no chão.");
+	}
 
+	private ToolStripMenuItem BuildMapSnappingMenu()
+	{
 		var snapping = new ToolStripMenuItem("Snap");
 		mapGridSnap = new ToolStripMenuItem("Snap à grade") { CheckOnClick = false };
 		mapGridSnap.Click += async (_, _) => await ApplyMapSnappingAsync(toggleGrid: true, toggleAngle: false);
@@ -82,16 +70,18 @@ public partial class MainForm
 			mapAngleStepItems.Add(item);
 			snapping.DropDownItems.Add(item);
 		}
-		items.Add(snapping);
+		return snapping;
+	}
 
-		var blender = new ToolStripMenuItem("Blender");
-		AddMapSubCommand(blender, "Exportar edições do projeto para Blender…", state => ExportBlenderSceneAsync(state, area: false));
-		AddMapSubCommand(blender, "Exportar área ao redor da câmera para Blender…", state => ExportBlenderSceneAsync(state, area: true));
-		AddMapSubCommand(blender, "Importar alterações do Blender…", ImportBlenderSceneAsync);
-		blender.DropDownItems.Add(new ToolStripSeparator());
-		AddMapSubCommand(blender, "Salvar complemento do Blender…", SaveBlenderAddonAsync);
-		items.Add(blender);
+	private ToolStripMenuItem BuildMapBlenderMenu() => MapSubMenu("Blender",
+		MapItem("Exportar edições do projeto para Blender…", state => ExportBlenderSceneAsync(state, area: false)),
+		MapItem("Exportar área ao redor da câmera para Blender…", state => ExportBlenderSceneAsync(state, area: true)),
+		MapItem("Importar alterações do Blender…", ImportBlenderSceneAsync),
+		new ToolStripSeparator(),
+		MapItem("Salvar complemento do Blender…", SaveBlenderAddonAsync));
 
+	private ToolStripMenuItem BuildMapLayersMenu()
+	{
 		var show = new ToolStripMenuItem("Mostrar no mapa");
 		foreach (var (text, name) in new[] { ("Luzes do mapa", "GTA6Map.MapLights"), ("Grama", "GTA6Map.Grass"), ("Árvores distantes", "GTA6Map.VegetationImpostors") })
 		{
@@ -100,19 +90,21 @@ public partial class MainForm
 			show.DropDownItems.Add(item);
 			show.DropDownOpening += (_, _) => item.Checked = bool.TryParse(Setting.Get(name), out bool on) && on;
 		}
-		items.Add(show);
+		return show;
+	}
 
+	private ToolStripMenuItem BuildMapHourMenu()
+	{
 		var hour = new ToolStripMenuItem("Hora do dia");
 		foreach (var (text, value) in new[] { ("Amanhecer (6h30)", 6.5f), ("Manhã (9h)", 9f), ("Meio-dia (12h)", 12f), ("Tarde (15h)", 15f), ("Pôr do sol (17h30)", 17.5f), ("Noite (22h)", 22f) })
-			AddMapSubCommand(hour, text, _ => OnMapEditorThreadAsync(editor =>
+			hour.DropDownItems.Add(MapItem(text, _ => OnMapEditorThreadAsync(editor =>
 			{
 				if (editor.CurrentPlayer is not { } player)
 					return false;
 				player.SetTimeOfDay(value);
 				return true;
-			}));
-		items.Add(hour);
-		UpdateMapSnappingChecks();
+			})));
+		return hour;
 	}
 
 	/// <summary>Turns a layer of the map on or off and has the map stream again, so that it shows at once.</summary>
@@ -129,13 +121,6 @@ public partial class MainForm
 			});
 		}
 		catch (Exception ex) { ShowMapProjectError(ex); }
-	}
-
-	private void AddMapSubCommand(ToolStripMenuItem parent, string text, Func<MapEditorState, Task> action)
-	{
-		var item = new ToolStripMenuItem(text);
-		item.Click += async (_, _) => await RunMapCommandAsync(action);
-		parent.DropDownItems.Add(item);
 	}
 
 	private void UpdateMapToolsMenu(bool ready)

@@ -15,7 +15,8 @@ namespace Vanta.Core.Editor;
 public class EditorScene : Scene
 {
 	public event Action<bool> MapSaveRequested;
-	public event Action MapPlacesRequested;
+	/// <summary>A key of the map menu: "Places", "New" or "Open".</summary>
+	public event Action<string> MapCommandRequested;
 
 	public string[] AvailableSelectionModes;
 
@@ -235,7 +236,9 @@ public class EditorScene : Scene
 		inputMan.RegisterKeyShortcut("DeleteSelected", Delete, InputKeys.Delete, InputKeys.None);
 		inputMan.RegisterKeyShortcut("FrameSelection", () => Invoke(() => FrameSelection()), InputKeys.Home, InputKeys.None);
 		inputMan.RegisterKeyShortcut("DropSelection", () => Invoke(() => DropSelectionToGround()), InputKeys.End, InputKeys.None);
-		inputMan.RegisterKeyShortcut("MapPlaces", () => MapPlacesRequested?.Invoke(), InputKeys.G, InputKeys.Control);
+		inputMan.RegisterKeyShortcut("MapPlaces", () => MapCommandRequested?.Invoke("Places"), InputKeys.G, InputKeys.Control);
+		inputMan.RegisterKeyShortcut("MapNew", () => MapCommandRequested?.Invoke("New"), InputKeys.N, InputKeys.Control);
+		inputMan.RegisterKeyShortcut("MapOpen", () => MapCommandRequested?.Invoke("Open"), InputKeys.O, InputKeys.Control);
 		inputMan.RegisterKeyShortcut("Save", () => SaveProject(), InputKeys.S, InputKeys.Control);
 		inputMan.RegisterKeyShortcut("SaveAll", () => SaveProject(saveAll: true), InputKeys.S, InputKeys.Shift | InputKeys.Control);
 	}

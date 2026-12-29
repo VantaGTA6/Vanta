@@ -12,8 +12,12 @@ public partial class MainForm : SceneForm
 
 	private IContainer components;
 
-	public MainForm()
+	/// <param name="projectAtStart">A project to open once the map is ready.</param>
+	/// <param name="offerLostWork">Whether to offer the work an earlier run left unsaved. Off for runs nobody watches.</param>
+	public MainForm(string projectAtStart = null, bool offerLostWork = false)
 	{
+		this.projectAtStart = projectAtStart;
+		this.offerLostWork = offerLostWork;
 		InitializeComponent();
 		InitializeMapProjectMenu();
 		EngineConsole.OnMessage += Console_OnMessage;

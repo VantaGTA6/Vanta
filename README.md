@@ -134,7 +134,9 @@ Format notes are in [`docs/formats`](docs/formats/README.md).
 Open `Vanta.exe` with the world loaded in edit mode and use the **Mapa** [Map] menu. The names below are the
 Portuguese ones, with the English ones in brackets.
 
-1. **Mapa → Novo projeto** [New project], or **Abrir projeto…** [Open project] for a `.vanta-map.json` file.
+1. **Mapa → Novo projeto** [New project] (**Ctrl+N**), or **Abrir projeto…** [Open project] (**Ctrl+O**) for a `.vanta-map.json`
+   file. **Projetos recentes** [Recent projects] opens one of the last eight where you left the camera, and
+   `Vanta.exe my-map.vanta-map.json` opens a project from the start.
 2. **Mapa → Ir para…** [Go to] or **Ctrl+G** takes the camera to an interior, a mission scene, a place you saved or pasted
    coordinates. The search also reads the names of the rooms: "bank" stops inside the bank.
 3. Right-click an object to select it and use the viewport gizmos to move, rotate and scale it.
@@ -142,7 +144,11 @@ Portuguese ones, with the English ones in brackets.
    of the camera. Copy, paste, duplicate, delete, undo and redo are in the same menu.
 5. **Mapa → Alterações do projeto…** [Project changes] lists what was added, moved or deleted, takes you to each one and
    puts back only the ones you choose.
-6. **Mapa → Salvar projeto** [Save project] or **Ctrl+S**. An asterisk in the menu marks unsaved changes.
+6. **Mapa → Salvar projeto** [Save project] or **Ctrl+S**. The title of the window has the name of the project, and an asterisk
+   while there are unsaved changes.
+
+Work that is not saved is copied to `%LOCALAPPDATA%\Vanta\Recovery` every 20 seconds at most. If the app closes before you
+save, the next start offers to bring the work back. The copy goes away when you save or decide not to.
 
 A project stores your changes on top of the base map version it was created with, so open it with that version.
 Direct editing covers individual HD entities; batched instances, MLO interior parts and aggregated LOD models

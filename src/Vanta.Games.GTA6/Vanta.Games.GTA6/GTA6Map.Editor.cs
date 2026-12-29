@@ -55,6 +55,11 @@ public partial class GTA6Map : IMapAuthoredTerrainSession
 	public void OpenProject(string path)
 	{
 		path = Path.GetFullPath(path);
+		ReadProject(path, path);
+	}
+
+	private void ReadProject(string path, string projectPath)
+	{
 		var project = MapEditProject.LoadComplete(path);
 		var placements = project.Placements;
 		if (_dump == null)
@@ -84,7 +89,7 @@ public partial class GTA6Map : IMapAuthoredTerrainSession
 		}
 		// Preview documents and bindings must all be admissible before replacing native placement state.
 		AuthoredTerrain.Replace(project.TerrainPreviewPaths);
-		ReplaceProject(path, overrides.ToImmutable(), originals.ToImmutable());
+		ReplaceProject(projectPath, overrides.ToImmutable(), originals.ToImmutable());
 	}
 
 	public void SaveProject(string path)
