@@ -43,7 +43,7 @@ public partial class MainForm : SceneForm
 		base.ClientSize = new System.Drawing.Size(1008, 729);
 		base.Icon = (System.Drawing.Icon)resources.GetObject("$this.Icon");
 		base.Name = "MainForm";
-		this.Text = "Vanta";
+		this.Text = AppVersion.Title("Vanta World Editor");
 		base.ResumeLayout(false);
 		base.PerformLayout();
 	}

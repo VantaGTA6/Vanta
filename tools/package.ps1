@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
-  Builds Vanta Explorer and Vanta World Editor in Release and packs one versioned zip per app,
-  plus SHA256SUMS.txt.
+  Builds Vanta Explorer or Vanta World Editor (or both) in Release and packs one versioned zip per
+  app, each with its own SHA256SUMS.txt. The two apps are released apart, each with its own version
+  and tag: explorer-v1.2.3 and world-editor-v1.2.3.
 
 .DESCRIPTION
   - Builds with `dotnet build` (not `dotnet publish`, which once dropped the GTA VI plugin) into a
@@ -14,11 +15,15 @@
     refuses any entry whose bytes contain the checkout path, the user profile path or the user name.
   - Writes SHA256SUMS.txt (sha256sum format) next to the zips.
 
+.PARAMETER App
+  Explorer, WorldEditor or All (default).
+
 .PARAMETER Version
-  Release version without the leading v, e.g. 0.1.0. Default: the latest v* tag, else 0.0.0-dev.
+  Release version without the leading v, e.g. 0.1.0. Default: the latest tag of the app, else 0.0.0-dev.
 
 .PARAMETER OutDir
-  Where the zips go. Default: export\release (git-ignored).
+  Where the zips go, in one folder per app named after the tag, such as explorer-v0.1.0.
+  Default: export\release (git-ignored).
 
 .PARAMETER SkipBuild
   Reuse the last build under export\package\build.
@@ -27,10 +32,12 @@
   Only verify existing zips (for example zips built by hand) with the same checks, then exit.
 
 .EXAMPLE
-  powershell -File tools\package.ps1 -Version 0.1.0
+  powershell -File tools\package.ps1 -App Explorer -Version 0.1.0
   powershell -File tools\package.ps1 -Verify Vanta-Explorer-0.1.0.zip
 #>
 param(
+    [ValidateSet("All", "Explorer", "WorldEditor")]
+    [string]$App = "All",
     [string]$Version = "",
     [string]$OutDir = "",
     [switch]$SkipBuild,
@@ -42,37 +49,40 @@ Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $root = (Resolve-Path -LiteralPath (Split-Path -Parent $PSScriptRoot)).ProviderPath.TrimEnd('\')
-if (-not $Version) {
-    $ErrorActionPreference = "Continue"
-    $tag = (git -C $root describe --tags --abbrev=0 --match "v*" 2>$null)
-    $Version = if ($LASTEXITCODE -eq 0 -and $tag) { "$tag".Trim().TrimStart('v') } else { "0.0.0-dev" }
-    $ErrorActionPreference = "Stop"
-}
-if ($Version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') { throw "Version '$Version' is not like 1.2.3 or 1.2.3-beta.1" }
 if (-not $OutDir) { $OutDir = Join-Path $root "export\release" }
 if (-not [IO.Path]::IsPathRooted($OutDir)) { $OutDir = Join-Path (Get-Location).ProviderPath $OutDir }
 $buildRoot = Join-Path $root "export\package\build"
 $stageRoot = Join-Path $root "export\package\stage"
 
 $apps = @(
-    @{ Project = "src\Vanta.Explorer\Vanta.Explorer.csproj"; Bin = "Vanta.Explorer"; Exe = "Vanta.Explorer.exe"; Name = "Vanta-Explorer";    Title = "Vanta Explorer" },
-    @{ Project = "src\Vanta\Vanta.csproj";                   Bin = "Vanta";          Exe = "Vanta.exe";          Name = "Vanta-WorldEditor"; Title = "Vanta World Editor" }
-)
+    @{ Project = "src\Vanta.Explorer\Vanta.Explorer.csproj"; Bin = "Vanta.Explorer"; Exe = "Vanta.Explorer.exe"; Name = "Vanta-Explorer";    Title = "Vanta Explorer";     Key = "Explorer";    Tag = "explorer-v" },
+    @{ Project = "src\Vanta\Vanta.csproj";                   Bin = "Vanta";          Exe = "Vanta.exe";          Name = "Vanta-WorldEditor"; Title = "Vanta World Editor"; Key = "WorldEditor"; Tag = "world-editor-v" }
+) | Where-Object { $App -eq "All" -or $_.Key -eq $App }
+foreach ($one in $apps) {
+    $one.Version = $Version
+    if (-not $Version) {
+        $ErrorActionPreference = "Continue"
+        $tag = (git -C $root describe --tags --abbrev=0 --match "$($one.Tag)*" 2>$null)
+        $one.Version = if ($LASTEXITCODE -eq 0 -and $tag) { "$tag".Trim().Substring($one.Tag.Length) } else { "0.0.0-dev" }
+        $ErrorActionPreference = "Stop"
+    }
+    if ($one.Version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') { throw "Version '$($one.Version)' is not like 1.2.3 or 1.2.3-beta.1" }
+}
 $required = @("Vanta.Core.dll", "Vanta.Forms.dll", "Vanta.Forms.Controls.dll", "Vanta.Games.GTA6.dll")
 $include  = @("*.exe", "*.dll", "*.pdb", "*.deps.json", "*.runtimeconfig.json")
 
 # ---------- build ----------
 if (-not $SkipBuild -and $Verify.Count -eq 0) {
     if (Test-Path -LiteralPath $buildRoot) { Remove-Item -LiteralPath $buildRoot -Recurse -Force }
-    foreach ($app in $apps) {
-        Write-Host "== BUILD $($app.Title) $Version =="
-        $proj = Join-Path $root $app.Project
+    foreach ($one in $apps) {
+        Write-Host "== BUILD $($one.Title) $($one.Version) =="
+        $proj = Join-Path $root $one.Project
         & dotnet build $proj -c Release -nologo -v:minimal `
             --artifacts-path $buildRoot `
             -p:ContinuousIntegrationBuild=true -p:Deterministic=true `
             "-p:PathMap=$root=/_/" `
-            "-p:Version=$Version" | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for $($app.Project)" }
+            "-p:Version=$($one.Version)" | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for $($one.Project)" }
     }
 }
 
@@ -139,13 +149,16 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $zips = @()
 $allProblems = @()
 $commit = (git -C $root rev-parse --short HEAD 2>$null)
-foreach ($app in $apps) {
-    $bin = Join-Path $buildRoot ("bin\{0}\release" -f $app.Bin)
-    if (-not (Test-Path -LiteralPath (Join-Path $bin $app.Exe))) { throw "Build output not found: $bin\$($app.Exe)" }
+foreach ($one in $apps) {
+    $bin = Join-Path $buildRoot ("bin\{0}\release" -f $one.Bin)
+    $exe = Join-Path $bin $one.Exe
+    if (-not (Test-Path -LiteralPath $exe)) { throw "Build output not found: $exe" }
+    $built = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+    if ($built -ne $one.Version) { throw "$($one.Exe) says version $built, not $($one.Version)" }
     foreach ($r in $required) {
-        if (-not (Test-Path -LiteralPath (Join-Path $bin $r))) { throw "$($app.Title): $r is missing from the build output (the GTA VI plugin must ship with every app)" }
+        if (-not (Test-Path -LiteralPath (Join-Path $bin $r))) { throw "$($one.Title): $r is missing from the build output (the GTA VI plugin must ship with every app)" }
     }
-    $name = "{0}-{1}-win-x64" -f $app.Name, $Version
+    $name = "{0}-{1}-win-x64" -f $one.Name, $one.Version
     $stage = Join-Path $stageRoot $name
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
     foreach ($pat in $include) {
@@ -153,7 +166,7 @@ foreach ($app in $apps) {
     }
     Copy-Item -LiteralPath (Join-Path $root "LICENSE") -Destination $stage
     $readme = @"
-$($app.Title) $Version (win-x64)
+$($one.Title) $($one.Version) (win-x64)
 Built from commit $commit of https://github.com/VantaGTA6/Vanta
 
 Requirements
@@ -162,10 +175,10 @@ Requirements
 - Your own copy of GTA VI. Vanta ships no game files.
 
 First run
-Start $($app.Exe). The setup window asks for the game folder (the folder with the game's .rpf files,
+Start $($one.Exe). The setup window asks for the game folder (the folder with the game's .rpf files,
 such as common.rpf), then click Build index once: Vanta reads the archives and keeps the index in
 %LOCALAPPDATA%\Vanta (it takes a while the first time; it can be stopped and continued).
-The choices are saved in Vanta.Settings.ini next to the .exe. Start $($app.Exe) --setup to change them later.
+The choices are saved in Vanta.Settings.ini next to the .exe. Start $($one.Exe) --setup to change them later.
 The environment variable GTA6_GAME_DIR, when set, still takes precedence.
 
 Never share game files, dumps or data generated from them.
@@ -173,7 +186,9 @@ Licence: GPL-3.0, see LICENSE.
 "@
     [IO.File]::WriteAllText((Join-Path $stage "README.txt"), $readme.Replace("`r`n", "`n").Replace("`n", "`r`n"), (New-Object Text.UTF8Encoding($false)))
 
-    $zipPath = Join-Path $OutDir ($name + ".zip")
+    $dir = Join-Path $OutDir ($one.Tag + $one.Version)
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $zipPath = Join-Path $dir ($name + ".zip")
     if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
     $zip = [IO.Compression.ZipFile]::Open($zipPath, [IO.Compression.ZipArchiveMode]::Create)
     try {
@@ -192,14 +207,12 @@ if ($allProblems.Count -gt 0) {
     throw "Packaging refused: $($allProblems.Count) problem(s). The zips were deleted."
 }
 
-$sums = foreach ($z in $zips) {
-    "{0}  {1}" -f (Get-FileHash -LiteralPath $z -Algorithm SHA256).Hash.ToLowerInvariant(), (Split-Path -Leaf $z)
-}
-$sumsPath = Join-Path $OutDir "SHA256SUMS.txt"
-[IO.File]::WriteAllText($sumsPath, (($sums -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
-
 Write-Host ""
-Write-Host "== PACKAGES ($Version) =="
-Get-Content -LiteralPath $sumsPath | ForEach-Object { Write-Host "  $_" }
+Write-Host "== PACKAGES =="
+foreach ($z in $zips) {
+    $sum = "{0}  {1}" -f (Get-FileHash -LiteralPath $z -Algorithm SHA256).Hash.ToLowerInvariant(), (Split-Path -Leaf $z)
+    [IO.File]::WriteAllText((Join-Path (Split-Path -Parent $z) "SHA256SUMS.txt"), "$sum`n", (New-Object Text.UTF8Encoding($false)))
+    Write-Host "  $sum"
+}
 Write-Host "Verified: no local paths, user names or game-data files in the zips."
 Write-Host "Output: $OutDir"

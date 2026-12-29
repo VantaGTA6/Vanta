@@ -78,8 +78,14 @@ Both apps are in English and Portuguese, light or dark (the theme button, top ri
 
 ## Install a release
 
-Download `Vanta-Explorer-<version>-win-x64.zip` or `Vanta-WorldEditor-<version>-win-x64.zip` from
-[Releases](https://github.com/VantaGTA6/Vanta/releases), check it against `SHA256SUMS.txt`
+The two apps are released apart, each with its own version (up to 0.5.0 they shared one page):
+
+| App | Downloads | File |
+|---|---|---|
+| Vanta Explorer | [Explorer releases](https://github.com/VantaGTA6/Vanta/releases?q=explorer-v&expanded=true) | `Vanta-Explorer-<version>-win-x64.zip` |
+| Vanta World Editor | [World Editor releases](https://github.com/VantaGTA6/Vanta/releases?q=world-editor-v&expanded=true) | `Vanta-WorldEditor-<version>-win-x64.zip` |
+
+Take the newest one, check it against the `SHA256SUMS.txt` of the same page
 (`Get-FileHash <zip> -Algorithm SHA256`), unzip it anywhere and start the `.exe`. The apps need the
 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).
 
@@ -110,11 +116,12 @@ dotnet build src\Vanta.Explorer\Vanta.Explorer.csproj
 
 The `export\` folder at the repository root is git-ignored: keep dumps and exports there.
 
-To build the release zips (Release build, PDBs without local paths, checked for game data and local paths, plus
-`SHA256SUMS.txt`) into `export\release`:
+To build the release zip of an app (Release build, PDBs without local paths, checked for game data and local paths,
+plus `SHA256SUMS.txt`) into a folder of `export\release` named after its tag:
 
 ```powershell
-powershell -File tools\package.ps1 -Version 0.1.0
+powershell -File tools\package.ps1 -App Explorer -Version 0.1.0      # tag explorer-v0.1.0
+powershell -File tools\package.ps1 -App WorldEditor -Version 0.1.0   # tag world-editor-v0.1.0
 ```
 
 Every push and pull request runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml): a guard

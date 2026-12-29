@@ -1,7 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>Vanta.Explorer</AssemblyName>
-    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <!-- tools/package.ps1 gives the version of a release; the window and the .exe show it -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
+    <IncludeSourceRevisionInInformationalVersion>False</IncludeSourceRevisionInInformationalVersion>
+    <Company>Vanta</Company>
+    <Product>Vanta Explorer</Product>
+    <AssemblyTitle>Vanta Explorer</AssemblyTitle>
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>True</UseWindowsForms>
     <TargetFramework>net10.0-windows7.0</TargetFramework>

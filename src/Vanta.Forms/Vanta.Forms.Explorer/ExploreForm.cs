@@ -5635,7 +5635,7 @@ public partial class ExploreForm : Form
 		base.Icon = (System.Drawing.Icon)resources.GetObject("$this.Icon");
 		base.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
 		base.Name = "ExploreForm";
-		this.Text = "Vanta Explorer";
+		this.Text = AppVersion.Title("Vanta Explorer");
 		base.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.ExploreForm_FormClosed);
 		base.Load += new System.EventHandler(this.ExploreForm_Load);
 		this.MainMenu.ResumeLayout(false);
