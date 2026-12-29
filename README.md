@@ -82,10 +82,10 @@ The two apps are released apart, each with its own version (up to 0.5.0 they sha
 
 | App | Downloads | File |
 |---|---|---|
-| Vanta Explorer | [Explorer releases](https://github.com/VantaGTA6/Vanta/releases?q=explorer-v&expanded=true) | `Vanta-Explorer-<version>-win-x64.zip` |
-| Vanta World Editor | [World Editor releases](https://github.com/VantaGTA6/Vanta/releases?q=world-editor-v&expanded=true) | `Vanta-WorldEditor-<version>-win-x64.zip` |
+| Vanta Explorer | [Newest Explorer](https://github.com/VantaGTA6/Vanta/releases/latest) | `Vanta-Explorer-<version>-win-x64.zip` |
+| Vanta World Editor | [World Editor 0.5.1](https://github.com/VantaGTA6/Vanta/releases/tag/world-editor-v0.5.1) | `Vanta-WorldEditor-<version>-win-x64.zip` |
 
-Take the newest one, check it against the `SHA256SUMS.txt` of the same page
+Every version is in [Releases](https://github.com/VantaGTA6/Vanta/releases). Check the zip against the `SHA256SUMS.txt` of the same page
 (`Get-FileHash <zip> -Algorithm SHA256`), unzip it anywhere and start the `.exe`. The apps need the
 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).
 
