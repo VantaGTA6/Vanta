@@ -30,6 +30,9 @@ public partial class Rpf9FileManager
 	public IEnumerable<string> RoomNamesOf(InteriorInstance building) => string.IsNullOrEmpty(building.InteriorFile) ? Array.Empty<string>()
 		: InteriorFile(building.InteriorFile).FirstOrDefault(m => m.NameHash == building.Archetype)?.Rooms.Where(r => !r.IsLimbo).Select(r => r.Name) ?? Array.Empty<string>();
 
+	public string RoomWordsOf(string name, string location) => MapPlaces.RoomWords(
+		InteriorFile(location).FirstOrDefault(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase))?.Rooms.Where(r => !r.IsLimbo).Select(r => r.Name) ?? Array.Empty<string>());
+
 	/// <summary>The mission scenes whose place in the world is known.</summary>
 	public IReadOnlyList<(string Name, Vector3 Position)> ScenePlaces(CancellationToken cancel)
 	{

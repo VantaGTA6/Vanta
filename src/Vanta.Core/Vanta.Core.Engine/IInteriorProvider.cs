@@ -29,6 +29,9 @@ public interface IInteriorProvider
 	/// <summary>The interiors placed on the map, from the game index; empty when it is not built.</summary>
 	IReadOnlyList<(string Name, string Where, string Location)> KnownInteriors() => Array.Empty<(string, string, string)>();
 
+	/// <summary>What the rooms of a listed interior are called, in a few words. Reads its file.</summary>
+	string RoomWordsOf(string name, string location) => "";
+
 	InteriorSession OpenInterior(InteriorListItem item);
 }
 

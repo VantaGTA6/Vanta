@@ -24,10 +24,10 @@ public sealed class InteriorViewerForm : Form
 	PreviewForm _preview;
 	bool _busy, _filling;
 	string _wanted, _name;
-	readonly SearchList _known = new("Search interiors", ("Interior", 210), ("Position", 110));
+	readonly SearchList _known = new("Search interiors", ("Interior", 135), ("Position", 85), ("Rooms", 100));
 
 	readonly ComboBox _interiors = new() { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-	readonly TextBox _where = new() { Width = 230, PlaceholderText = "levels.rpf@hexoffset" };
+	readonly TextBox _where = new() { Dock = DockStyle.Fill, PlaceholderText = "levels.rpf@hexoffset" };
 	readonly Button _open = new() { Text = "Open", AutoSize = true };
 	readonly ListView _rooms = new() { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, HideSelection = false };
 	readonly ListView _sets = new() { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, HideSelection = false };
@@ -56,8 +56,8 @@ public sealed class InteriorViewerForm : Form
 
 		var top = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4, Padding = new Padding(2) };
 		top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-		top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-		top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+		top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 65));
+		top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
 		top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 		top.Controls.Add(new Label { Text = "Interior", AutoSize = true, Margin = new Padding(3, 7, 3, 0) }, 0, 0);
 		top.Controls.Add(_interiors, 1, 0);
@@ -148,8 +148,8 @@ public sealed class InteriorViewerForm : Form
 		if (_provider.InteriorsUnavailableReason is string why) { _status.Text = "Interiors unavailable: " + why; return; }
 		await Run("Listing interiors...", () =>
 		{
-			var rows = _provider.KnownInteriors().Select(i => (new[] { i.Name, i.Where }, (object)i)).ToList();
-			return () => { _known.SetItems(rows); _status.Text = $"{rows.Count} interiors"; };
+			var rows = _provider.KnownInteriors().Select(i => (new[] { i.Name, i.Where, "" }, (object)i)).ToList();
+			return () => { _known.SetItems(rows); _status.Text = $"{rows.Count} interiors"; _ = ReadRoomNames(rows); };
 		});
 		if (!string.IsNullOrWhiteSpace(_location)) { _where.Text = _location; await OpenLocation(_location); return; }
 		if (_file == null) { _status.Text += Lang.T(". Choose one on the left, or type a location (levels.rpf@hexoffset) and press Open."); return; }
@@ -159,6 +159,18 @@ public sealed class InteriorViewerForm : Form
 			return () => Fill(list, _file.Name);
 		});
 		if (_interiors.SelectedItem is InteriorListItem first) await OpenInterior(first);
+	}
+
+	/// <summary>The names of the rooms come after the list, so that "bank" or "kitchen" can be searched.</summary>
+	async Task ReadRoomNames(IReadOnlyList<(string[] Cells, object Tag)> rows)
+	{
+		await Task.Run(() => Parallel.ForEach(rows, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, (row, loop) =>
+		{
+			if (IsDisposed) { loop.Stop(); return; }
+			var (name, _, location) = ((string, string, string))row.Tag;
+			row.Cells[2] = _provider.RoomWordsOf(name, location);
+		}));
+		if (!IsDisposed) _known.CellsChanged();
 	}
 
 	async Task OpenLocation(string location)

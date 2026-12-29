@@ -546,6 +546,13 @@ public partial class ExploreForm : Form
 
 	private void RefreshMainTreeView()
 	{
+		gameFilesListed = false;
+		try { ListGameFiles(); }
+		finally { GameFilesListed(); }
+	}
+
+	private void ListGameFiles()
+	{
 		Ready = false;
 		ClearMainTreeView();
 		UpdateStatus("Scanning...");
@@ -737,6 +744,7 @@ public partial class ExploreForm : Form
 			RefreshButton.Enabled = false;
 			SearchButton.Enabled = false;
 			EditModeButton.Enabled = false;
+			refreshingTree = true;
 			MainTreeView.Nodes.Clear();
 			MainListView.VirtualListSize = 0;
 		}
@@ -808,6 +816,9 @@ public partial class ExploreForm : Form
 		}
 	}
 
+	/// <summary>The tree picks its folder again by itself: a section opened meanwhile stays.</summary>
+	private bool refreshingTree;
+
 	private void MainTreeViewRefreshComplete()
 	{
 		try
@@ -850,6 +861,10 @@ public partial class ExploreForm : Form
 		}
 		catch
 		{
+		}
+		finally
+		{
+			if (!InvokeRequired) refreshingTree = false;
 		}
 	}
 
@@ -3874,7 +3889,7 @@ public partial class ExploreForm : Form
 		MainTreeFolder currentFolder = CurrentFolder;
 		CurrentFolder = e.Node?.Tag as MainTreeFolder;
 		LocationTextBox.Text = CurrentFolder?.Path ?? "";
-		if (sectionPanel.Visible) SelectSection(FilesSection);
+		if (sectionPanel.Visible && !refreshingTree) SelectSection(FilesSection);
 		if (!string.IsNullOrEmpty(CurrentFolder?.SearchTerm) && SearchTextBox.Text.Trim() != CurrentFolder.SearchTerm)
 		{
 			SearchTextBox.Text = CurrentFolder.SearchTerm;

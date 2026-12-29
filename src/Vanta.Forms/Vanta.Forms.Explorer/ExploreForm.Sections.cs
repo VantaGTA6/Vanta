@@ -66,6 +66,13 @@ public partial class ExploreForm
 
 	private Section openingSection;
 
+	/// <summary>Chosen while the game files are still being listed: it opens when they are, because a viewer looks things up in that list.</summary>
+	private Section waitingSection;
+
+	private volatile bool gameFilesListed;
+
+	private readonly Label waitingLabel = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Text = "Reading the game files...", Visible = false };
+
 	private void InitSections()
 	{
 		var labels = new ToolStripButton("Sections") { Name = "SideBarLabels", ToolTipText = "Show or hide the names", Tag = "\uE700" };
@@ -92,6 +99,7 @@ public partial class ExploreForm
 		close.Click += (_, _) => CloseSection(currentSection);
 		sectionTitle.Font = new Font(Font, FontStyle.Bold);
 		sectionStrip.Items.AddRange(new ToolStripItem[] { sectionTitle, new ToolStripSeparator(), back, reload, window, close });
+		sectionContent.Controls.Add(waitingLabel);
 		sectionPanel.Controls.Add(sectionContent);
 		sectionPanel.Controls.Add(sectionStrip);
 
@@ -129,8 +137,28 @@ public partial class ExploreForm
 		sideBar.ResumeLayout();
 	}
 
+	/// <summary>The game files are listed (or cannot be): opens the section chosen meanwhile.</summary>
+	private void GameFilesListed()
+	{
+		gameFilesListed = true;
+		if (IsDisposed || !IsHandleCreated) return;
+		BeginInvoke(() => { if (waitingSection is { } section) SelectSection(section); });
+	}
+
 	private void SelectSection(Section section)
 	{
+		waitingSection = section != FilesSection && !sectionForms.ContainsKey(section) && !gameFilesListed ? section : null;
+		waitingLabel.Visible = waitingSection != null;
+		if (waitingSection != null)
+		{
+			currentSection = section;
+			sectionTitle.Text = section.Name;
+			waitingLabel.BringToFront();
+			sectionPanel.Visible = true;
+			MainSplitContainer.Visible = false;
+			LayoutSideBar();
+			return;
+		}
 		if (section != FilesSection && !sectionForms.ContainsKey(section))
 		{
 			openingSection = section;
@@ -139,6 +167,7 @@ public partial class ExploreForm
 			if (!sectionForms.ContainsKey(section))
 			{
 				// The entry explained why it cannot open, or it has its own window.
+				if (currentSection == section) SelectSection(FilesSection);
 				LayoutSideBar();
 				return;
 			}
@@ -262,6 +291,7 @@ public partial class ExploreForm
 	private void CloseSection(Section section)
 	{
 		if (sectionForms.TryGetValue(section, out Form form)) form.Close();
+		else if (waitingSection == section) SelectSection(FilesSection);
 	}
 
 	private void PopOutSection()

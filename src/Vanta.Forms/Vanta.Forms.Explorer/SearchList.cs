@@ -42,6 +42,13 @@ public class SearchList : Panel
 		Fill();
 	}
 
+	/// <summary>Cells of the rows given earlier have new text: the selection and the place in the list stay.</summary>
+	public void CellsChanged()
+	{
+		if (_search.Text.Trim().Length > 0) Fill();
+		else _list.Invalidate();
+	}
+
 	void Fill()
 	{
 		var words = _search.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
