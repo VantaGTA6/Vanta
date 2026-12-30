@@ -93,6 +93,7 @@ public class LangTests
 		Assert.Equal("Objeto : prop_am_bench_22a", Exact("Entity : prop_am_bench_22a"));
 		Assert.Equal("1520 resultados", Exact("1520 results"));
 		Assert.Equal("Position:", Lang.Exact("Position:", Lang.English));
+		Assert.Equal("5× Objeto : prop_bench", Exact("5× Entity : prop_bench"));
 		foreach (var same in new[] { "-58.11392 m", "12 m", "prop_item_01 : 47", "Item_01", "Cannot read: x", "", null })
 			Assert.Equal(same, Exact(same));
 	}

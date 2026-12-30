@@ -17,6 +17,8 @@ public sealed class EditorGhostPlacementTool : EditorRayTool
 
 	private Entity _ghost;
 	private Func<Transform, bool> _place;
+	private Quaternion _rotation = Quaternion.Identity;
+	private Vector3 _scale = Vector3.One;
 	private float _yaw;
 	private float _rotateHold;
 	private bool _rotating;
@@ -41,11 +43,15 @@ public sealed class EditorGhostPlacementTool : EditorRayTool
 		};
 	}
 
-	/// <summary>Starts placing. ghost is an entity that is only rendered as an overlay; place creates the real object.</summary>
-	public void Begin(Entity ghost, Func<Transform, bool> place)
+	/// <summary>Starts placing. ghost is an entity that is only rendered as a preview; place creates the real object. The rotation is where Q and E start from.</summary>
+	public void Begin(Entity ghost, Func<Transform, bool> place, Quaternion? rotation = null, Vector3? scale = null)
 	{
 		_ghost = ghost ?? throw new ArgumentNullException(nameof(ghost));
+		// Otherwise the cursor would find the ghost itself, and it would come closer at every frame.
+		_ghost.DisableMouseSelect = true;
 		_place = place ?? throw new ArgumentNullException(nameof(place));
+		_rotation = rotation ?? Quaternion.Identity;
+		_scale = scale ?? Vector3.One;
 		_yaw = 0f;
 		PlacedCount = 0;
 		GhostTransform = null;
@@ -105,9 +111,10 @@ public sealed class EditorGhostPlacementTool : EditorRayTool
 			GhostTransform = null;
 			return;
 		}
+		value = new Transform(value.Position, value.Orientation * _rotation, _scale);
 		GhostTransform = value;
 		_ghost.SetTransform(value.Position, value.Orientation, value.Scale);
-		Editor.RenderOverlayEntity(_ghost);
+		Editor.RenderPreviewEntity(_ghost);
 
 		if (input.GetState("Fire").ButtonJustPressed && !input.MouseControlDisabled)
 		{

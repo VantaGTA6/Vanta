@@ -131,6 +131,7 @@ public partial class MainForm
 			mapFrame.Enabled = ready && mapEditorState?.HasSelection == true;
 		if (mapDrop != null)
 			mapDrop.Enabled = ready && mapEditorState?.CanEditSelection == true;
+		UpdateMapArrangeMenu(ready && mapEditorState?.CanEditSelection == true);
 	}
 
 	private static IMapEditorToolsSession MapTools(MapEditorState state) =>
@@ -182,7 +183,7 @@ public partial class MainForm
 		if (state.Session is not IMapEditorToolsSession)
 			return false;
 		await UseMapSessionAsync(state, (session, editor) => ((IMapEditorToolsSession)session).BeginGhostPlacement(editor, model));
-		UpdateStatus("Clique esquerdo posiciona (repete), Q/E giram, Shift ignora o snap, clique direito encerra.");
+		UpdateStatus(GhostHelp);
 		return true;
 	}
 
@@ -340,9 +341,14 @@ public partial class MainForm
 					search.Text = "Buscar";
 			}
 		};
+		if (await OnMapEditorThreadAsync(editor => editor.CurrentSelection?.Items is { Length: > 0 } items ? items[0].Entity?.Name : null) is { Length: > 0 } selected)
+		{
+			// The model of the selected object, already looked for; typing replaces it.
+			query.Text = selected;
+			dialog.Shown += (_, _) => { query.SelectAll(); search.PerformClick(); };
+		}
 		Theme.Apply(dialog);
 		dialog.ShowDialog(this);
-		await Task.CompletedTask;
 	}
 
 	// ------------------------------------------------------------------ Blender round-trip

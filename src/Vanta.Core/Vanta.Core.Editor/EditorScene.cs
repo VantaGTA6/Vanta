@@ -239,6 +239,8 @@ public class EditorScene : Scene
 		inputMan.RegisterKeyShortcut("MapPlaces", () => MapCommandRequested?.Invoke("Places"), InputKeys.G, InputKeys.Control);
 		inputMan.RegisterKeyShortcut("MapNew", () => MapCommandRequested?.Invoke("New"), InputKeys.N, InputKeys.Control);
 		inputMan.RegisterKeyShortcut("MapOpen", () => MapCommandRequested?.Invoke("Open"), InputKeys.O, InputKeys.Control);
+		inputMan.RegisterKeyShortcut("MapMore", () => MapCommandRequested?.Invoke("More"), InputKeys.M, InputKeys.Control);
+		inputMan.RegisterKeyShortcut("MapRepeat", () => MapCommandRequested?.Invoke("Repeat"), InputKeys.R, InputKeys.Control);
 		inputMan.RegisterKeyShortcut("Save", () => SaveProject(), InputKeys.S, InputKeys.Control);
 		inputMan.RegisterKeyShortcut("SaveAll", () => SaveProject(saveAll: true), InputKeys.S, InputKeys.Shift | InputKeys.Control);
 	}
@@ -829,6 +831,18 @@ public class EditorScene : Scene
 		{
 			(OverlayView.FindProjection(e.Level) ?? OverlayView.GetFirstProjection())?.Entities.Add(e);
 		}
+	}
+
+	/// <summary>
+	/// Shows an entity among those of the scene for this frame, with an outline. The overlay is not for models of the game:
+	/// it has no pass that draws their materials.
+	/// </summary>
+	public void RenderPreviewEntity(Entity e)
+	{
+		if (e?.Level is not { } level || CurrentScene?.DefaultView?.FindProjection(level) is not { } projection)
+			return;
+		projection.Entities.Add(e);
+		RenderEntityOutline(e);
 	}
 
 	public void RenderHelperEntity(Entity e)

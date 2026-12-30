@@ -32,7 +32,7 @@ public partial class MainForm
 
 	private sealed record MapEditorState(IMapEditSession Session, string ProjectPath, bool IsDirty,
 		bool IsEditing, bool CanEditSelection, bool CanPaste, bool CanUndo, bool CanRedo,
-		bool PhysicsPreviewAvailable, bool PhysicsPreviewActive, bool HasSelection, object EditStamp, bool CanOpenProject, CameraView? View);
+		bool PhysicsPreviewAvailable, bool PhysicsPreviewActive, bool HasSelection, object EditStamp, bool CanOpenProject, CameraView? View, bool ObjectPanel);
 
 	private void InitializeMapProjectMenu()
 	{
@@ -101,13 +101,17 @@ public partial class MainForm
 		items.Add(mapCopy = Edit("Copiar seleção", (session, editor) => session.CopySelection(editor), "Seleção copiada.", "Ctrl+C"));
 		items.Add(mapPaste = Edit("Colar objetos", (session, editor) => session.PasteSelection(editor), "Objetos colados.", "Ctrl+V"));
 		items.Add(mapDuplicate = Edit("Duplicar seleção", (session, editor) => session.Duplicate(editor), "Seleção duplicada.", "Ctrl+D"));
+		items.Add(mapMore = MapItem("Colocar mais iguais", PlaceMoreMapObjectsAsync, "Ctrl+M"));
+		items.Add(mapRepeat = MapItem("Repetir em linha…", RepeatMapSelectionAsync, "Ctrl+R"));
 		items.Add(mapDelete = Edit("Excluir seleção", (session, editor) => session.Delete(editor), "Seleção excluída.", "Del"));
 		items.Add(mapDrop = MapItem("Encostar no chão", DropMapSelectionAsync, "End"));
+		items.Add(mapRevert = MapItem("Voltar ao original", RevertMapSelectionAsync));
 		items.Add(BuildMapSnappingMenu());
 		items.Add(mapUndo = MapItem("Desfazer", state => ReplayMapEditAsync(state, redo: false), "Ctrl+Z"));
 		items.Add(mapRedo = MapItem("Refazer", state => ReplayMapEditAsync(state, redo: true), "Ctrl+Y"));
 		items.Add(new ToolStripSeparator());
 
+		items.Add(mapObjectPanel = MapItem("Painel do objeto", ToggleMapObjectPanelAsync, "N"));
 		items.Add(BuildMapLayersMenu());
 		items.Add(BuildMapHourMenu());
 		items.Add(MapItem("Estados de interiores…", PreviewInteriorsAsync));
@@ -145,13 +149,15 @@ public partial class MainForm
 		return menu;
 	}
 
-	/// <summary>Ctrl+G, Ctrl+N and Ctrl+O, pressed over the map.</summary>
+	/// <summary>The Ctrl shortcuts of the menu, pressed over the map.</summary>
 	private void RequestMapCommand(string command)
 	{
 		Func<MapEditorState, Task> action = command switch
 		{
 			"New" => NewMapProjectAsync,
 			"Open" => OpenMapProjectAsync,
+			"More" => PlaceMoreMapObjectsAsync,
+			"Repeat" => RepeatMapSelectionAsync,
 			_ => state => { ShowMapPlaces(state); return Task.CompletedTask; }
 		};
 		if (!IsDisposed && !Disposing && IsHandleCreated)
@@ -183,6 +189,8 @@ public partial class MainForm
 			mapSelectReady = session;
 			if (editor.CurrentTool == null)
 				editor.SetSelectEnabled(true);
+			if (watched && MapObjectPanelSetting.GetBool())
+				editor.EditorUI?.Sidebar?.ShowPage("Item");
 		}
 		var selection = editor.CurrentSelection?.Items;
 		bool canEditSelection = selection is { Length: > 0 } && selection.All(item =>
@@ -193,7 +201,8 @@ public partial class MainForm
 			canEditSelection, session.HasCopiedPlacements,
 			editor.UndoStack.Count > 0, editor.RedoStack.Count > 0,
 			physicsPreview?.PhysicsPreviewAvailable == true, physicsPreview?.PhysicsPreviewStatus != null, selection is { Length: > 0 },
-			(session as IMapRecoverySession)?.EditStamp, session is not IMapRecoverySession { CanOpenProject: false }, editor.GetView());
+			(session as IMapRecoverySession)?.EditStamp, session is not IMapRecoverySession { CanOpenProject: false }, editor.GetView(),
+			editor.EditorUI?.Sidebar?.Visible == true);
 	}
 
 	private async Task<T> OnMapEditorThreadAsync<T>(Func<EditorScene, T> action)

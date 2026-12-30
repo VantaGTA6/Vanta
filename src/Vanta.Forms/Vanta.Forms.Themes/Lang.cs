@@ -267,7 +267,7 @@ public static class Lang
 			int at = text.IndexOf(" : ", StringComparison.Ordinal);
 			if (at > 0 && _exact.TryGetValue(text[..at], out to)) return to + text[at..];
 			at = char.IsAsciiDigit(text[0]) ? text.IndexOf(' ') : -1;
-			return at > 0 && _exact.TryGetValue(text[(at + 1)..], out to) ? text[..(at + 1)] + to : text;
+			return at > 0 ? text[..(at + 1)] + FindExact(text[(at + 1)..]) : text; // "5× Entity : name"
 		}
 
 		public string Find(string text)

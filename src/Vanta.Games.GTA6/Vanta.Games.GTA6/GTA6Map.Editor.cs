@@ -161,7 +161,7 @@ public partial class GTA6Map : IMapAuthoredTerrainSession
 	public bool Duplicate(EditorScene editor)
 	{
 		var selected = GetEditableSelection(editor);
-		return selected != null && CreatePlacementCopies(editor, selected, Vector3.UnitX * 2f);
+		return selected != null && CreatePlacementCopies(editor, selected, MapArrange.Beside(DescribeSelection(editor)));
 	}
 
 	public bool Delete(EditorScene editor)

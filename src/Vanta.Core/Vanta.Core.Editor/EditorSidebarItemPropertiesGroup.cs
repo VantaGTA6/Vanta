@@ -50,7 +50,7 @@ public class EditorSidebarItemPropertiesGroup : UIFieldGroup
 			obj = reference.Object;
 			if (array.Length > 1)
 			{
-				text = $"({array.Length} items) {text}";
+				text = $"{array.Length}× {text}";
 			}
 		}
 		SetTitleText(text);

@@ -139,9 +139,16 @@ Portuguese ones, with the English ones in brackets.
    `Vanta.exe my-map.vanta-map.json` opens a project from the start.
 2. **Mapa → Ir para…** [Go to] or **Ctrl+G** takes the camera to an interior, a mission scene, a place you saved or pasted
    coordinates. The search also reads the names of the rooms: "bank" stops inside the bank.
-3. Right-click an object to select it and use the viewport gizmos to move, rotate and scale it.
-4. **Mapa → Adicionar objeto…** [Add object] searches archetypes by name or model id and places the object in front
-   of the camera. Copy, paste, duplicate, delete, undo and redo are in the same menu.
+3. Right-click an object to select it and use the viewport gizmos to move, rotate and scale it. The panel on the right
+   (**N** shows and hides it) has its position, rotation and scale to type or drag.
+4. **Mapa → Adicionar objeto…** [Add object] searches archetypes by name or model id. The object follows the mouse until you
+   click; **Q** and **E** turn it, and every click places another one. Copy, paste, duplicate, delete, undo and redo are in the
+   same menu, and with an object selected:
+   - **Colocar mais iguais** [Place more like it] (**Ctrl+M**) puts the same object, turned and scaled the same way, at the mouse.
+   - **Repetir em linha…** [Repeat in a row] (**Ctrl+R**) makes a fence, a wall or a line of posts, one right after the other
+     or at the distance you choose.
+   - **Voltar ao original** [Back to the original] undoes the changes to that object only.
+   - **Onde está…** [Where is] opens with the other places where the game uses the same model.
 5. **Mapa → Alterações do projeto…** [Project changes] lists what was added, moved or deleted, takes you to each one and
    puts back only the ones you choose.
 6. **Mapa → Salvar projeto** [Save project] or **Ctrl+S**. The title of the window has the name of the project, and an asterisk

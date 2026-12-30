@@ -26,18 +26,22 @@ public partial class GTA6Map : IMapEditorToolsSession
 			return false;
 		var model = ResolvePlacementModel(modelId?.Trim() ?? "")
 			?? throw new InvalidOperationException($"Modelo não encontrado no catálogo do mapa: {modelId}.");
-		var piece = Cache.ReadPiece(model.ModelId, model.Name, LoadTexturesSetting.GetBool())
-			?? throw new InvalidOperationException($"Não foi possível carregar o modelo {model.Name ?? model.ModelId}.");
+		return BeginGhost(editor, model.ModelId, model.Name, Quaternion.Identity, Vector3.One);
+	}
+
+	private bool BeginGhost(EditorScene editor, string id, string name, Quaternion rotation, Vector3 scale)
+	{
+		var piece = Cache.ReadPiece(id, name, LoadTexturesSetting.GetBool())
+			?? throw new InvalidOperationException($"Não foi possível carregar o modelo {name ?? id}.");
+		name ??= id;
 		var ghost = new Entity(piece, Vector3.Zero, Quaternion.Identity, Vector3.One)
 		{
 			Level = this,
-			Name = model.Name ?? model.ModelId,
+			Name = name,
 			EditorLocked = true,
 			DisablePhysics = true,
 			StreamAutoCleanup = false,
 		};
-		string name = model.Name ?? model.ModelId;
-		string id = model.ModelId;
 		int generation = Volatile.Read(ref _editState).Generation;
 		_ghostTool ??= new EditorGhostPlacementTool(editor);
 		_ghostTool.Begin(ghost, transform =>
@@ -55,7 +59,7 @@ public partial class GTA6Map : IMapEditorToolsSession
 				AssetName = name,
 				InstanceData = new PlacementAsset(id)
 			}]) == 1;
-		});
+		}, rotation, scale);
 		return true;
 	}
 

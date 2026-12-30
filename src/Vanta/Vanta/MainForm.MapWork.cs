@@ -27,7 +27,7 @@ public partial class MainForm
 	private string mapRecovered;
 
 	private readonly string projectAtStart;
-	private readonly bool offerLostWork;
+	private readonly bool watched;
 
 	private static string MapProjectName(string path)
 	{
@@ -135,7 +135,7 @@ public partial class MainForm
 		if (!mapWorkStarted)
 		{
 			mapWorkStarted = true;
-			if (projectAtStart != null || offerLostWork)
+			if (projectAtStart != null || watched)
 				await RunMapCommandAsync(StartMapWorkAsync);
 			return;
 		}
@@ -179,7 +179,7 @@ public partial class MainForm
 
 	private async Task StartMapWorkAsync(MapEditorState state)
 	{
-		var lost = offerLostWork ? await Task.Run(() => MapRecovery.Find(MapRecovery.DefaultFolder)) : [];
+		var lost = watched ? await Task.Run(() => MapRecovery.Find(MapRecovery.DefaultFolder)) : [];
 		foreach (var copy in lost)
 		{
 			string name = copy.Project != null ? MapProjectName(copy.Project) : Lang.T("Projeto sem nome");

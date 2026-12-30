@@ -36,7 +36,7 @@ internal static class Program
 		if (bench == null)
 		{
 			Application.Run(new MainForm(Array.Find(args, a => a.EndsWith(".vanta-map.json", StringComparison.OrdinalIgnoreCase)),
-				offerLostWork: Array.IndexOf(args, "--diagnostics") < 0));
+				watched: Array.IndexOf(args, "--diagnostics") < 0));
 			return;
 		}
 

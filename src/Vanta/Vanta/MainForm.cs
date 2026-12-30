@@ -13,11 +13,11 @@ public partial class MainForm : SceneForm
 	private IContainer components;
 
 	/// <param name="projectAtStart">A project to open once the map is ready.</param>
-	/// <param name="offerLostWork">Whether to offer the work an earlier run left unsaved. Off for runs nobody watches.</param>
-	public MainForm(string projectAtStart = null, bool offerLostWork = false)
+	/// <param name="watched">Whether somebody is at the window: offers the work an earlier run left unsaved and opens the object panel.</param>
+	public MainForm(string projectAtStart = null, bool watched = false)
 	{
 		this.projectAtStart = projectAtStart;
-		this.offerLostWork = offerLostWork;
+		this.watched = watched;
 		InitializeComponent();
 		InitializeMapProjectMenu();
 		EngineConsole.OnMessage += Console_OnMessage;
