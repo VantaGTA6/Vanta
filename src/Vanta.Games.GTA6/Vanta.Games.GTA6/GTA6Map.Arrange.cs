@@ -41,6 +41,21 @@ public partial class GTA6Map : IMapArrangeSession
 		return copies.Length > 0 && CreatePlacementCopies(editor, copies, Vector3.Zero) ? copies.Length : 0;
 	}
 
+	public int SelectNear(EditorScene editor, float radius, bool sameModel)
+	{
+		if (GetEditableSelection(editor) is not { } selected)
+			return 0;
+		var models = selected.Select(p => p.ModelId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+		var centres = selected.Select(p => p.Position).ToArray();
+		var near = (RenderData?.Entities ?? []).OfType<EditablePlacement>().Where(e => Owns(e) && !e.Accepted.Deleted && !e.EditorLocked)
+			.Where(e => sameModel
+				? models.Contains(e.ModelId) && EditorArea.Within([e.Position], centres, radius)
+				: e.Piece != null && EditorArea.Within(EditorArea.Corners(e.Piece.BoundingBox, new Transform(e.Position, e.Orientation, e.Scale)), centres, radius))
+			// The nearest first: when there are too many, those stay.
+			.OrderBy(e => centres.Min(c => Vector3.DistanceSquared(c, e.Position))).ToArray();
+		return editor.SelectEntities(near, add: true);
+	}
+
 	public int RevertSelection(EditorScene editor)
 	{
 		if (GetEditableSelection(editor) is not { } selected)

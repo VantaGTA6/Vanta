@@ -18,6 +18,9 @@ public class EditorScene : Scene
 	/// <summary>A key of the map menu: "Places", "New" or "Open".</summary>
 	public event Action<string> MapCommandRequested;
 
+	/// <summary>Raised after a rectangle was drawn, with how many objects are selected.</summary>
+	public event Action<int> AreaSelected;
+
 	public string[] AvailableSelectionModes;
 
 	public string[] DefaultSelectionModes = new string[5] { "Entity", "Light", "Physics", "Navmesh", "Skeleton" };
@@ -1286,6 +1289,74 @@ public class EditorScene : Scene
 			}
 			RaiseNotify(EditorNotifyType.SelectionChanged, CurrentSelection);
 		}
+	}
+
+	/// <summary>Most objects one command selects: every selected object is outlined at every frame.</summary>
+	public const int MaxSelected = 1000;
+
+	/// <summary>
+	/// Selects the objects that are whole inside a rectangle of the screen, in pixels, and can be seen from here. Returns how many
+	/// objects are selected.
+	/// </summary>
+	public int SelectArea(Vector2 from, Vector2 to, bool add)
+	{
+		if (CurrentScene?.DefaultView is not { Params: { Width: > 0, Height: > 0 } } view)
+			return 0;
+		var (min, max) = EditorArea.ToView(from, to, view.Params.Width, view.Params.Height);
+		var found = new List<Entity>();
+		foreach (SceneViewProjection projection in view.Projections)
+		{
+			if (projection.Level is not { Use64bitCoords: false } level)
+				continue;
+			List<Entity> shown = level.RenderData?.Entities;
+			IEnumerable<Entity> entities = shown == null ? projection.Entities : projection.EntityInds.Select(i => shown[i.Item1]).Concat(projection.Entities);
+			foreach (Entity entity in entities)
+				if (found.Count < MaxSelected && entity is { Piece: { } piece, EditorLocked: false, DisableMouseSelect: false, Distant: DistantModel.None }
+					&& entity.GetBatch() == null
+					&& EditorArea.Contains(min, max, EditorArea.Corners(piece.BoundingBox, new Transform(entity.Position, entity.Orientation, entity.Scale)),
+						projection.Params.Position, projection.Params.ViewProjMatrix)
+					&& CanSee(projection, entity))
+					found.Add(entity);
+		}
+		int count = SelectEntities(found, add);
+		AreaSelected?.Invoke(count);
+		return count;
+	}
+
+	/// <summary>Selects entities, or adds them to the selection. Returns how many objects are selected.</summary>
+	public int SelectEntities(IEnumerable<Entity> entities, bool add)
+	{
+		var items = add ? new List<EditorSelectionItem>(SelectionItems) : [];
+		var known = items.Where(item => item.InstanceID < 0).Select(item => item.Entity).ToHashSet();
+		foreach (Entity entity in entities)
+			if (items.Count < MaxSelected && known.Add(entity))
+				items.Add(new EditorSelectionItem(entity.Level, entity));
+		if (items.Count == 0)
+			ClearSelection();
+		else
+			Select(items);
+		return items.Count;
+	}
+
+	/// <summary>Whether nothing stands in front of the middle of an object, or of a point above or below it.</summary>
+	private static bool CanSee(SceneViewProjection projection, Entity entity)
+	{
+		Vector3 camera = projection.Params.Position;
+		BoundingBox box = entity.BoundingBox;
+		Vector3 middle = (box.Minimum + box.Maximum) * 0.5f;
+		float up = (box.Maximum.Z - box.Minimum.Z) * 0.35f;
+		foreach (float offset in new[] { 0f, up, -up })
+		{
+			Vector3 to = middle + Vector3.UnitZ * offset - camera;
+			float distance = to.Length();
+			if (!(distance > 1e-3f))
+				return true;
+			var hit = new SceneRayIntersection { Ray = new Ray(camera, to / distance) };
+			projection.RayIntersect(hit, dynamicOnly: false);
+			if (hit.CurrentHitEntity == null || hit.CurrentHitEntity == entity || hit.CurrentHitDist >= distance)
+				return true;
+		}
+		return false;
 	}
 
 	public void ClearSelection()

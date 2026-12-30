@@ -140,7 +140,11 @@ Portuguese ones, with the English ones in brackets.
 2. **Mapa → Ir para…** [Go to] or **Ctrl+G** takes the camera to an interior, a mission scene, a place you saved or pasted
    coordinates. The search also reads the names of the rooms: "bank" stops inside the bank.
 3. Right-click an object to select it and use the viewport gizmos to move, rotate and scale it. The panel on the right
-   (**N** shows and hides it) has its position, rotation and scale to type or drag.
+   (**N** shows and hides it) has its position, rotation and scale to type or drag. To select several:
+   - **Shift** and drag with the right button to draw a rectangle: the objects that are whole inside it and in sight are
+     selected. **Ctrl** adds to what is already selected, here and in a single click.
+   - **Mapa → Selecionar** [Select] adds the objects of the same model around the selected one, or everything up to 5 or 15 m
+     from it.
 4. **Mapa → Adicionar objeto…** [Add object] searches archetypes by name or model id. The object follows the mouse until you
    click; **Q** and **E** turn it, and every click places another one. Copy, paste, duplicate, delete, undo and redo are in the
    same menu, and with an object selected:

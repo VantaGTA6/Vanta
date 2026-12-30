@@ -1,6 +1,7 @@
 using Vanta.Forms;
 using Vanta.Forms.Themes;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -20,8 +21,50 @@ public partial class MainForm
 	private ToolStripMenuItem mapRevert;
 	private ToolStripMenuItem mapObjectPanel;
 
+	private readonly List<ToolStripMenuItem> mapSelectNear = [];
+
+	private ToolStripMenuItem BuildMapSelectMenu()
+	{
+		ToolStripMenuItem Near(string text, float radius, bool sameModel)
+		{
+			var item = MapItem(text, async state =>
+			{
+				int count = await ArrangeAsync(state, (session, editor) => session.SelectNear(editor, radius, sameModel));
+				UpdateStatus($"{count} objeto(s) selecionados.");
+			});
+			mapSelectNear.Add(item);
+			return item;
+		}
+		return MapSubMenu("Selecionar",
+			MapItem("Uma área da tela", SelectMapAreaAsync, "Shift+arrastar"),
+			new ToolStripSeparator(),
+			Near("Iguais até 25 m", 25f, true),
+			Near("Iguais até 100 m", 100f, true),
+			Near("Todos os iguais carregados", float.PositiveInfinity, true),
+			new ToolStripSeparator(),
+			Near("Tudo até 5 m", 5f, false),
+			Near("Tudo até 15 m", 15f, false),
+			new ToolStripSeparator(),
+			MapItem("Limpar seleção", _ => OnMapEditorThreadAsync(editor => { editor.ClearSelection(); return true; })));
+	}
+
+	private void ShowAreaSelected(int count) => UpdateStatus(count == 0
+		? "Nenhum objeto inteiro nessa área." : $"{count} objeto(s) selecionados.");
+
+	private async Task SelectMapAreaAsync(MapEditorState state)
+	{
+		await OnMapEditorThreadAsync(editor =>
+		{
+			editor.SetSelectEnabled(true);
+			return editor.SelectTool.AreaNext = true;
+		});
+		UpdateStatus("Arraste com o botão direito em volta dos objetos. Ctrl soma à seleção.");
+	}
+
 	private void UpdateMapArrangeMenu(bool canEdit)
 	{
+		foreach (var item in mapSelectNear)
+			item.Enabled = canEdit;
 		mapMore.Enabled = mapRepeat.Enabled = mapRevert.Enabled = canEdit;
 		bool panel = mapEditorState?.ObjectPanel == true;
 		mapObjectPanel.Checked = panel;

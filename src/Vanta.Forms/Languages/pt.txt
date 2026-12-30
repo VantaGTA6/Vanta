@@ -1547,3 +1547,5 @@ Not decoded => Som não lido
 Could not decode => Não foi possível ler o som
 Export {0} sounds to a folder => Exportar {0} sons para uma pasta
 Exporting: {0} of {1} => Exportando: {0} de {1}
+Hold to add to the selection => Segure para somar à seleção
+Drag to select an area => Arraste para selecionar uma área

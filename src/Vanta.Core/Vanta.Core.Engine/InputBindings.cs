@@ -102,6 +102,7 @@ public static class InputBindings
 		Register("Slot12", "Slot12", "Slot12", InputKeys.Oemplus);
 		Register("Select", "Select", "Select the currently hovered item in the editor", InputMouseButtons.Right, GamepadButtonFlags.LeftShoulder);
 		Register("SelectAdd", "SelectAdd", "Hold to add the current item when selecting", InputKeys.Control);
+		Register("SelectArea", "SelectArea", "Hold and drag to select the objects inside a rectangle", InputKeys.Shift);
 		Register("TimeOfDay", "TimeOfDay", "Hold to change the time of day (editor mode only)", InputMouseButtons.Right);
 		Register("ToolModeUp", "Tool Mode Change Up", "Change the current build tool's mode", InputMouseAxes.WheelUp, GamepadButtonFlags.DPadUp);
 		Register("ToolModeDown", "Tool Mode Change Down", "Change the current build tool's mode", InputMouseAxes.WheelDown, GamepadButtonFlags.DPadDown);

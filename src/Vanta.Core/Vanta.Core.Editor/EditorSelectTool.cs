@@ -132,11 +132,26 @@ public class EditorSelectTool : EditorRayTool
 		}
 	}
 
-	private static readonly (string, string)[] SelectHints = [("Select", "Select Items")];
+	private static readonly (string, string)[] SelectHints = [("Select", "Select Items"), ("SelectAdd", "Hold to add to the selection"),
+		("SelectArea", "Drag to select an area")];
+
+	private static readonly (string, string)[] AreaHints = [("Select", "Drag to select an area")];
 
 	private static readonly (string, string)[] TooFarHints = [("", "Too far away: move closer to select")];
 
+	/// <summary>Drags shorter than this, in pixels, are clicks.</summary>
+	private const float MinArea = 5f;
+
 	public SelectToolUI UI;
+
+	/// <summary>The next drag selects an area, without holding a key.</summary>
+	public bool AreaNext;
+
+	private readonly UIMarquee _marquee = new();
+
+	private Vector2? _areaStart;
+
+	private Vector2 _areaStartOnCanvas;
 
 	public EditorSelectTool(EditorScene editor)
 		: base(editor, "Select", "Select", "Select objects")
@@ -151,7 +166,52 @@ public class EditorSelectTool : EditorRayTool
 		InputBindingState sel = input.GetState("Select");
 		bool add = input.IsButtonPressed("SelectAdd");
 		UpdateHoveredItem(input, sel.ButtonJustReleased);
-		UpdateInputHints(TooFarToSelect ? TooFarHints : SelectHints);
-		TryDoSelect(in sel, add);
+		UpdateInputHints(AreaNext || _areaStart != null ? AreaHints : TooFarToSelect ? TooFarHints : SelectHints);
+		if (!UpdateArea(input, in sel, add))
+			TryDoSelect(in sel, add);
+	}
+
+	public override void Unequip()
+	{
+		base.Unequip();
+		EndArea();
+	}
+
+	/// <summary>Draws the rectangle while the button is held and selects on release. Returns whether the button is taken by it.</summary>
+	private bool UpdateArea(InputManager input, in InputBindingState sel, bool add)
+	{
+		var mouse = new Vector2(input.MouseX, input.MouseY);
+		if (_areaStart is not { } start)
+		{
+			if (!sel.ButtonJustPressed || !input.MouseCursorVisible || !(AreaNext || input.IsButtonPressed("SelectArea"))
+				|| Editor.EditorUI?.Background is not { Canvas: { } canvas } background)
+				return false;
+			_areaStart = mouse;
+			_areaStartOnCanvas = canvas.MousePosition;
+			_marquee.UpdateMarquee(in _areaStartOnCanvas, in _areaStartOnCanvas);
+			_marquee.Visible = true;
+			background.Add(_marquee);
+			return true;
+		}
+		if (sel.ButtonPressed)
+		{
+			if (_marquee.Canvas is { } canvas)
+				_marquee.UpdateMarquee(in _areaStartOnCanvas, in canvas.MousePosition);
+			return true;
+		}
+		EndArea();
+		if (Vector2.Distance(start, mouse) < MinArea)
+			Editor.Select(HoveredItem, add);
+		else
+			Editor.SelectArea(start, mouse, add);
+		return true;
+	}
+
+	private void EndArea()
+	{
+		AreaNext = false;
+		_areaStart = null;
+		_marquee.Visible = false;
+		_marquee.Parent?.Remove(_marquee);
 	}
 }

@@ -53,12 +53,14 @@ public partial class MainForm
 		var editor = Editor;
 		editor.MapSaveRequested += RequestMapSave;
 		editor.MapCommandRequested += RequestMapCommand;
+		editor.AreaSelected += ShowAreaSelected;
 		// The handles show from the start: without them a selected object cannot be moved with the mouse.
 		editor.Invoke(() => editor.SetGizmoMode(GizmoMode.Transform));
 		Disposed += (_, _) =>
 		{
 			editor.MapSaveRequested -= RequestMapSave;
 			editor.MapCommandRequested -= RequestMapCommand;
+			editor.AreaSelected -= ShowAreaSelected;
 			mapRecovery.Dispose();
 		};
 		var timer = new System.Windows.Forms.Timer(components) { Interval = 300 };
@@ -92,6 +94,7 @@ public partial class MainForm
 		items.Add(mapFrame = MapItem("Enquadrar seleção", state => OnMapEditorThreadAsync(editor => editor.FrameSelection()), "Home"));
 		items.Add(new ToolStripSeparator());
 
+		items.Add(BuildMapSelectMenu());
 		items.Add(MapItem("Adicionar objeto…", AddMapObjectAsync));
 		items.Add(MapItem("Biblioteca de modelos (com miniaturas)", _ =>
 		{

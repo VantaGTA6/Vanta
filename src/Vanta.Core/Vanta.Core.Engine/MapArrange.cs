@@ -21,6 +21,12 @@ public interface IMapArrangeSession
 
 	/// <summary>Puts the selected objects of the base map back where the game has them. Returns how many had changes.</summary>
 	int RevertSelection(EditorScene editor);
+
+	/// <summary>
+	/// Adds to the selection what is near it: every object of the same models, or every object that fits whole in that distance.
+	/// Only what the map shows in detail now. Returns how many objects are selected.
+	/// </summary>
+	int SelectNear(EditorScene editor, float radius, bool sameModel);
 }
 
 /// <summary>
@@ -45,11 +51,9 @@ public static class MapArrange
 		var max = new Vector3(float.MinValue);
 		var inverse = Quaternion.Inverse(axes);
 		foreach (var (box, transform) in objects)
-			for (int corner = 0; corner < 8; corner++)
+			foreach (var corner in EditorArea.Corners(box, transform))
 			{
-				var local = new Vector3((corner & 1) == 0 ? box.Minimum.X : box.Maximum.X,
-					(corner & 2) == 0 ? box.Minimum.Y : box.Maximum.Y, (corner & 4) == 0 ? box.Minimum.Z : box.Maximum.Z);
-				var point = Vector3.Transform(transform.Position + Vector3.Transform(local * transform.Scale, transform.Orientation), inverse);
+				var point = Vector3.Transform(corner, inverse);
 				min = Vector3.Min(min, point);
 				max = Vector3.Max(max, point);
 			}
