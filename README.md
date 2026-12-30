@@ -83,7 +83,7 @@ The two apps are released apart, each with its own version (up to 0.5.0 they sha
 | App | Downloads | File |
 |---|---|---|
 | Vanta Explorer | [Newest Explorer](https://github.com/VantaGTA6/Vanta/releases/latest) | `Vanta-Explorer-<version>-win-x64.zip` |
-| Vanta World Editor | [World Editor 0.5.1](https://github.com/VantaGTA6/Vanta/releases/tag/world-editor-v0.5.1) | `Vanta-WorldEditor-<version>-win-x64.zip` |
+| Vanta World Editor | [World Editor 0.6.0](https://github.com/VantaGTA6/Vanta/releases/tag/world-editor-v0.6.0) | `Vanta-WorldEditor-<version>-win-x64.zip` |
 
 Every version is in [Releases](https://github.com/VantaGTA6/Vanta/releases). Check the zip against the `SHA256SUMS.txt` of the same page
 (`Get-FileHash <zip> -Algorithm SHA256`), unzip it anywhere and start the `.exe`. The apps need the
